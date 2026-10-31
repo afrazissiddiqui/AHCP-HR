@@ -1,4 +1,5 @@
 const API_BASE_URL = 'http://alhafiz.vdc.services:8084/ahcp/public';
+"Test Connection"
 
 
 /** Pioneer attendance API (proxied in local dev via proxy.conf.json). */
