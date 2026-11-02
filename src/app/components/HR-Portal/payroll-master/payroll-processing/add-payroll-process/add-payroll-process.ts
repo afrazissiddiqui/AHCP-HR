@@ -64,7 +64,7 @@ import {
   computeGratuity,
   computeGrossSalary,
   computeGrossSalaryBreakdown,
-  computeGrossSalaryPayable,
+  computeGrossSalaryPayables,
   computeMedicalAllowance,
   computeOvertimeAmount,
   computeOvertimeRate,
@@ -322,11 +322,11 @@ export class AddPayrollProcessComponent implements OnInit {
     { key: 'loanAdvForm', label: 'Advance Deduction', groupId: 'loan', type: 'currency', minWidth: 152 },
     { key: 'lateAttendDeduction', label: 'Leaves Deduction', groupId: 'loan', type: 'currency', minWidth: 182 },
     // { key: 'costToCompany', label: 'Cost to Company', groupId: 'final', type: 'currency', minWidth: 168 },
-    { key: 'netPayable', label: 'Gross Payable', groupId: 'final', type: 'readonly', minWidth: 160 },
+    { key: 'netPayable', label: 'Gross Payable Bank', groupId: 'final', type: 'readonly', minWidth: 160 },
+    { key: 'grossPayableCash', label: 'Gross Payable Cash', groupId: 'final', type: 'readonly', minWidth: 176 },
     { key: 'taxDeduction', label: 'Tax Deduction', groupId: 'final', type: 'readonly', minWidth: 160 },
     { key: 'netPayableAfterTax', label: 'Net Payable (TAX)', groupId: 'final', type: 'readonly', minWidth: 160 },
     { key: 'netPayableManagement', label: 'Net Payable (Management)', groupId: 'final', type: 'readonly', minWidth: 240 },
-    { key: 'grossPayableCash', label: 'Gross Payable Cash', groupId: 'final', type: 'readonly', minWidth: 176 },
     // { key: 'totalEarnings', label: 'Total Earnings', groupId: 'final', type: 'readonly-pill', minWidth: 168 },
     // { key: 'finalGrossSalary', label: 'Gross Salary', groupId: 'final', type: 'readonly', minWidth: 152 },
     { key: 'approved', label: 'Approval', groupId: 'approval', type: 'approval', minWidth: 96 },
@@ -425,6 +425,7 @@ export class AddPayrollProcessComponent implements OnInit {
       costToCompany: 0,
       taxDeduction: 0,
       netPayable: 0,
+      grossPayableCash: 0,
       netPayableAfterTax: 0,
       netPayableManagement: 0,
       totalEarnings: 0,
@@ -464,6 +465,7 @@ export class AddPayrollProcessComponent implements OnInit {
       totals.costToCompany += row.costToCompany;
       totals.taxDeduction += row.taxDeduction;
       totals.netPayable += this.grossPayableForRow(row);
+      totals.grossPayableCash += this.grossPayableCashForRow(row);
       totals.netPayableAfterTax += this.netPayableAfterTaxForRow(row);
       totals.netPayableManagement += this.netPayableManagementForRow(row);
       totals.totalEarnings += this.totalEarningsForRow(row);
@@ -688,8 +690,20 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   grossPayableForRow(row: PayrollProcessRow): number {
-    return computeGrossSalaryPayable({
+    return this.grossPayablesForRow(row).grossPayableBank;
+  }
+
+  grossPayableCashForRow(row: PayrollProcessRow): number {
+    return this.grossPayablesForRow(row).grossPayableCash;
+  }
+
+  private grossPayablesForRow(row: PayrollProcessRow): {
+    grossPayableBank: number;
+    grossPayableCash: number;
+  } {
+    return computeGrossSalaryPayables({
       grossSalaryInBank: row.grossSalaryInBank,
+      grossSalaryInCash: row.grossSalaryInCash,
       fuelAllowance: row.fuelAllowance,
       mobileAllowance: row.mobileAllowance,
       carAllowance: row.carAllowance,
@@ -731,7 +745,7 @@ export class AddPayrollProcessComponent implements OnInit {
       return this.netPayableManagementForRow(row);
     }
     if (column.key === 'grossPayableCash') {
-      return row.grossSalaryInCash;
+      return this.grossPayableCashForRow(row);
     }
     if (column.key === 'totalEarnings') {
       return this.totalEarningsForRow(row);
@@ -818,7 +832,7 @@ export class AddPayrollProcessComponent implements OnInit {
       return this.groupTotals().netPayableManagement;
     }
     if (column.key === 'grossPayableCash') {
-      return this.groupTotals().grossSalaryInCash;
+      return this.groupTotals().grossPayableCash;
     }
     if (column.key === 'totalEarnings') {
       return this.groupTotals().totalEarnings;
@@ -965,7 +979,7 @@ export class AddPayrollProcessComponent implements OnInit {
       ['Leaves Deduction', this.formatMoney(row.lateAttendDeduction)],
       ['Tax Deduction', this.formatMoney(row.taxDeduction)],
       ['Total Earnings', this.formatMoney(totalEarnings)],
-      ['Gross Payable', this.formatMoney(grossPayable)],
+      ['Gross Payable Bank', this.formatMoney(grossPayable)],
       ['Net Payable', this.formatMoney(netPayable)],
       ['Approved', row.approved ? 'Yes' : 'No'],
     ];
@@ -1012,7 +1026,7 @@ export class AddPayrollProcessComponent implements OnInit {
               </div>
               <div class="totals">
                 <div class="total-line"><span>Total Earnings</span><strong>${escapeHtml(this.formatMoney(totalEarnings))}</strong></div>
-                <div class="total-line"><span>Gross Payable</span><strong>${escapeHtml(this.formatMoney(grossPayable))}</strong></div>
+                <div class="total-line"><span>Gross Payable Bank</span><strong>${escapeHtml(this.formatMoney(grossPayable))}</strong></div>
                 <div class="total-line"><span>Net Payable</span><strong>${escapeHtml(this.formatMoney(netPayable))}</strong></div>
               </div>
             </div>
@@ -1284,6 +1298,7 @@ export class AddPayrollProcessComponent implements OnInit {
         grossSalary: row.grossSalary,
         grossSalaryInCash: row.grossSalaryInCash,
         grossSalaryInBank: row.grossSalaryInBank,
+        grossPayableCash: this.grossPayableCashForRow(row),
         paymentMode: row.paymentMode,
         medicalAllowance: row.medicalAllowance,
         allowedLiters: row.allowedLiters,

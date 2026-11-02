@@ -5,6 +5,7 @@ import {
   computeEobiEmployerContribution,
   computeGratuity,
   computeGrossSalaryPayable,
+  computeGrossSalaryPayables,
   computeGrossSalaryBreakdown,
   computeMedicalAllowance,
   computeNetPayable,
@@ -231,5 +232,52 @@ describe('computeGrossSalaryPayable', () => {
     };
     expect(computeGrossSalaryPayable(amounts)).toBe(100.13);
     expect(computeGrossSalaryPayable({ ...amounts, providentFund: 200 })).toBe(0);
+  });
+});
+
+describe('computeGrossSalaryPayables', () => {
+  const adjustments = {
+    fuelAllowance: 5000,
+    mobileAllowance: 2000,
+    carAllowance: 3000,
+    otherAllowances: 1000,
+    bonus: 4000,
+    overtime: 6000,
+    arrears: 7000,
+    providentFund: 8000,
+    eobiEmployee: 1000,
+    loanDeduction: 3000,
+    advanceDeduction: 1500,
+    lateAttendanceDeduction: 500,
+  };
+
+  it('calculates only bank payable when the employee has both bank and cash salary', () => {
+    expect(
+      computeGrossSalaryPayables({
+        ...adjustments,
+        grossSalaryInBank: 100000,
+        grossSalaryInCash: 50000,
+      }),
+    ).toEqual({ grossPayableBank: 114000, grossPayableCash: 0 });
+  });
+
+  it('calculates only cash payable when the employee has cash salary and no bank salary', () => {
+    expect(
+      computeGrossSalaryPayables({
+        ...adjustments,
+        grossSalaryInBank: 0,
+        grossSalaryInCash: 100000,
+      }),
+    ).toEqual({ grossPayableBank: 0, grossPayableCash: 114000 });
+  });
+
+  it('calculates only bank payable when the employee has bank salary and no cash salary', () => {
+    expect(
+      computeGrossSalaryPayables({
+        ...adjustments,
+        grossSalaryInBank: 100000,
+        grossSalaryInCash: 0,
+      }),
+    ).toEqual({ grossPayableBank: 114000, grossPayableCash: 0 });
   });
 });

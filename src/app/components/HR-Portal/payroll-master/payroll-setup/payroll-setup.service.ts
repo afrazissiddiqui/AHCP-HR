@@ -98,8 +98,7 @@ export function computeNetPayable(amounts: PayrollSetupAmounts): number {
   return Math.max(0, earnings - deductions + amounts.gratuity);
 }
 
-export interface GrossSalaryPayableAmounts {
-  grossSalaryInBank: number;
+export interface GrossSalaryPayableAdjustments {
   fuelAllowance: number;
   mobileAllowance: number;
   carAllowance: number;
@@ -114,9 +113,47 @@ export interface GrossSalaryPayableAmounts {
   lateAttendanceDeduction: number;
 }
 
+export interface GrossSalaryPayableAmounts extends GrossSalaryPayableAdjustments {
+  grossSalaryInBank: number;
+}
+
+export interface GrossSalaryPayablesAmounts extends GrossSalaryPayableAdjustments {
+  grossSalaryInBank: number;
+  grossSalaryInCash: number;
+}
+
 export function computeGrossSalaryPayable(amounts: GrossSalaryPayableAmounts): number {
+  return computeGrossSalaryPayableFromSalary(amounts.grossSalaryInBank, amounts);
+}
+
+export function computeGrossSalaryPayables(amounts: GrossSalaryPayablesAmounts): {
+  grossPayableBank: number;
+  grossPayableCash: number;
+} {
+  if (amounts.grossSalaryInBank > 0) {
+    return {
+      grossPayableBank: computeGrossSalaryPayable(amounts),
+      grossPayableCash: 0,
+    };
+  }
+  if (amounts.grossSalaryInCash > 0) {
+    return {
+      grossPayableBank: 0,
+      grossPayableCash: computeGrossSalaryPayable({
+        ...amounts,
+        grossSalaryInBank: amounts.grossSalaryInCash,
+      }),
+    };
+  }
+  return { grossPayableBank: 0, grossPayableCash: 0 };
+}
+
+function computeGrossSalaryPayableFromSalary(
+  salary: number,
+  amounts: GrossSalaryPayableAdjustments,
+): number {
   const earnings =
-    amounts.grossSalaryInBank +
+    salary +
     amounts.fuelAllowance +
     amounts.mobileAllowance +
     amounts.carAllowance +
