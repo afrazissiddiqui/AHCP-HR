@@ -704,6 +704,7 @@ export class AddPayrollProcessComponent implements OnInit {
     return computeGrossSalaryPayables({
       grossSalaryInBank: row.grossSalaryInBank,
       grossSalaryInCash: row.grossSalaryInCash,
+      paymentMode: row.paymentMode,
       fuelAllowance: row.fuelAllowance,
       mobileAllowance: row.mobileAllowance,
       carAllowance: row.carAllowance,
@@ -724,7 +725,7 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   netPayableManagementForRow(row: PayrollProcessRow): number {
-    return this.netPayableAfterTaxForRow(row) + row.grossSalaryInCash;
+    return this.netPayableAfterTaxForRow(row) + this.grossPayableCashForRow(row);
   }
 
   earningsRatioForRow(row: PayrollProcessRow): number {

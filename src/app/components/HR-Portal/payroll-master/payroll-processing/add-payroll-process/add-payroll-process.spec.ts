@@ -261,6 +261,17 @@ describe('computeGrossSalaryPayables', () => {
     ).toEqual({ grossPayableBank: 114000, grossPayableCash: 0 });
   });
 
+  it('sets hybrid cash payable to gross salary in cash', () => {
+    expect(
+      computeGrossSalaryPayables({
+        ...adjustments,
+        grossSalaryInBank: 100000,
+        grossSalaryInCash: 50000,
+        paymentMode: 'Hybrid',
+      }),
+    ).toEqual({ grossPayableBank: 114000, grossPayableCash: 50000 });
+  });
+
   it('calculates only cash payable when the employee has cash salary and no bank salary', () => {
     expect(
       computeGrossSalaryPayables({

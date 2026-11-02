@@ -90,42 +90,6 @@ const PAYROLL_DETAIL_COLUMNS: PayrollDetailColumn[] = [
   { key: 'approved', label: 'Approved', kind: 'boolean' },
 ];
 
-const PAYROLL_EXCEL_COLUMNS: PayrollDetailColumn[] = [
-  { key: 'employeeId', label: 'Employee ID', kind: 'text' },
-  { key: 'personName', label: 'Employee Name', kind: 'text' },
-  { key: 'basicSalary', label: 'Basic Salary', kind: 'amount' },
-  { key: 'grossSalary', label: 'Gross Salary', kind: 'amount' },
-  { key: 'grossSalaryInCash', label: 'Gross Salary in Cash', kind: 'amount' },
-  { key: 'grossSalaryInBank', label: 'Gross Salary in Bank', kind: 'amount' },
-  { key: 'medicalAllowance', label: 'Medical', kind: 'amount' },
-  { key: 'allowedLiters', label: 'Petrol Liters', kind: 'number' },
-  { key: 'fuelAllowance', label: 'Fuel', kind: 'amount' },
-  { key: 'mobileAllowance', label: 'Mobile', kind: 'amount' },
-  { key: 'carAllowance', label: 'Car', kind: 'amount' },
-  { key: 'otherAllowances', label: 'Other Allowances', kind: 'amount' },
-  { key: 'bonus', label: 'Bonus', kind: 'amount' },
-  { key: 'overtimeHours', label: 'Overtime Hours (Month Total)', kind: 'number' },
-  { key: 'overtime', label: 'Overtime', kind: 'amount' },
-  { key: 'providentFundEmployer', label: 'P.Fund (Employer)', kind: 'amount' },
-  { key: 'providentFund', label: 'P.Fund (Employee)', kind: 'amount' },
-  { key: 'socialSecurityPunjab', label: 'Punjab', kind: 'amount' },
-  { key: 'socialSecurityKpk', label: 'KPK', kind: 'amount' },
-  { key: 'eobiEmployer', label: 'EOBI (Employer)', kind: 'amount' },
-  { key: 'eobiEmployee', label: 'EOBI (Employee)', kind: 'amount' },
-  { key: 'arrears', label: 'Arrears', kind: 'amount' },
-  { key: 'gratuity', label: 'Gratuity', kind: 'amount' },
-  { key: 'paidLeaveDays', label: 'Paid', kind: 'number' },
-  { key: 'unpaidLeaveDays', label: 'Unpaid', kind: 'number' },
-  { key: 'loanAdjustment', label: 'Loan Deduction', kind: 'amount' },
-  { key: 'loanAdvForm', label: 'Advance Deduction', kind: 'amount' },
-  { key: 'lateAttendDeduction', label: 'Leaves Deduction', kind: 'amount' },
-  { key: 'netPayable', label: 'Gross Payable Bank', kind: 'amount' },
-  { key: 'taxDeduction', label: 'Tax Deduction', kind: 'amount' },
-  { key: 'netPayableAfterTax', label: 'Net Payable (TAX)', kind: 'amount' },
-  { key: 'netPayableManagement', label: 'Net Payable (Management)', kind: 'amount' },
-  { key: 'grossPayableCash', label: 'Gross Payable Cash', kind: 'amount' },
-];
-
 @Component({
   selector: 'app-payroll-processing',
   standalone: true,
@@ -462,10 +426,10 @@ export class PayrollProcessingComponent implements OnInit {
             return Number.isFinite(num) ? num.toFixed(2) : '';
           };
 
-          const headers = PAYROLL_EXCEL_COLUMNS.map((column) => column.label);
+          const headers = PAYROLL_DETAIL_COLUMNS.map((column) => column.label);
           const lines = [headers.join(',')];
           for (const r of rows) {
-            const line = PAYROLL_EXCEL_COLUMNS.map((column) => {
+            const line = PAYROLL_DETAIL_COLUMNS.map((column) => {
               const value = r[column.key];
               if (column.kind === 'boolean') {
                 return escape(value ? 'Yes' : 'No');

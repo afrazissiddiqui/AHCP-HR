@@ -120,6 +120,7 @@ export interface GrossSalaryPayableAmounts extends GrossSalaryPayableAdjustments
 export interface GrossSalaryPayablesAmounts extends GrossSalaryPayableAdjustments {
   grossSalaryInBank: number;
   grossSalaryInCash: number;
+  paymentMode?: string;
 }
 
 export function computeGrossSalaryPayable(amounts: GrossSalaryPayableAmounts): number {
@@ -130,6 +131,14 @@ export function computeGrossSalaryPayables(amounts: GrossSalaryPayablesAmounts):
   grossPayableBank: number;
   grossPayableCash: number;
 } {
+  if ((amounts.paymentMode ?? '').trim().toLowerCase() === 'hybrid') {
+    return {
+      grossPayableBank:
+        amounts.grossSalaryInBank > 0 ? computeGrossSalaryPayable(amounts) : 0,
+      grossPayableCash: amounts.grossSalaryInCash > 0 ? amounts.grossSalaryInCash : 0,
+    };
+  }
+
   if (amounts.grossSalaryInBank > 0) {
     return {
       grossPayableBank: computeGrossSalaryPayable(amounts),
