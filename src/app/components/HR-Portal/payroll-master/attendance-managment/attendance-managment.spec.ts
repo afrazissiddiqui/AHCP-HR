@@ -63,4 +63,16 @@ describe('indexLeaveDatesByType', () => {
     expect([...result.get('employee-293')?.paidDates ?? []]).toEqual([]);
     expect([...result.get('employee-293')?.unpaidDates ?? []]).toEqual([]);
   });
+
+  it('normalizes unannounced leave types consistently when matching daily attendance', () => {
+    const result = indexLeaveDatesByType(
+      [{ employeeKey: 'employee-3', employeeCode: 'Emp-00000003', absentDates: ['2026-10-07'] }],
+      [{ EmployeeId: '3', FromDate: '2026-10-07', ToDate: '2026-10-07', LeaveType: 'Unannounced-Leave' }],
+      '2026-10-07',
+      '2026-10-07',
+    );
+
+    expect([...result.get('employee-3')?.paidDates ?? []]).toEqual([]);
+    expect([...result.get('employee-3')?.unpaidDates ?? []]).toEqual(['2026-10-07']);
+  });
 });

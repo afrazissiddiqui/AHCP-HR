@@ -295,9 +295,16 @@
                   [ngClass]="[getColumnGroupClass(col.key), 'attendance-col--' + col.key]"
                 >
                   <ng-container [ngSwitch]="col.key">
-                    <span *ngSwitchCase="'AttendanceStatus'" class="attendance-status" [ngClass]="getStatusClass(row.AttendanceStatus)">
-                      {{ row.AttendanceStatus }}
-                    </span>
+                    <ng-container *ngSwitchCase="'AttendanceStatus'">
+                      <ng-container *ngIf="getAttendanceRecordLeaveStatus(row) as leaveStatus; else regularAttendanceStatus">
+                        <span class="attendance-status" [ngClass]="getStatusClass(leaveStatus)">{{ leaveStatus }}</span>
+                      </ng-container>
+                      <ng-template #regularAttendanceStatus>
+                        <span class="attendance-status" [ngClass]="getStatusClass(row.AttendanceStatus)">
+                          {{ row.AttendanceStatus }}
+                        </span>
+                      </ng-template>
+                    </ng-container>
                     <span *ngSwitchCase="'EmployeeId'" class="attendance-employee-chip">
                       {{ displayCellValue(row, col.key) }}
                     </span>

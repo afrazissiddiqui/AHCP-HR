@@ -130,7 +130,10 @@ export function indexLeaveDatesByType(
       continue;
     }
 
-    const leaveType = record.LeaveType.trim().toLowerCase() === 'unannounced leave' ? 'unpaid' : 'paid';
+    const leaveType =
+      record.LeaveType.trim().toLowerCase().replace(/[^a-z]/g, '') === 'unannouncedleave'
+        ? 'unpaid'
+        : 'paid';
     const groupKey = `${employee.employeeKey}|${leaveType}`;
     const intervals = intervalsByEmployeeAndType.get(groupKey) ?? [];
     intervals.push([startDay, endDay]);
@@ -268,6 +271,7 @@ export class AttendanceManagmentComponent implements OnInit {
   private readonly dateRangeUnpaidLeaveMap = new Map<string, number>();
   private readonly dateRangePaidLeaveDates = new Map<string, Set<string>>();
   private readonly dateRangeUnpaidLeaveDates = new Map<string, Set<string>>();
+  private readonly attendanceLeaveEmployeeKeyByCode = new Map<string, string>();
   private readonly failedLeaveEmployeeKeys = new Set<string>();
   private attendanceSearchTimeout: ReturnType<typeof setTimeout> | null = null;
   private attendanceSearchUserId = '';
@@ -849,6 +853,15 @@ export class AttendanceManagmentComponent implements OnInit {
     return this.isDatePaidLeave(employeeKey, date) ? 'Paid Leave' : null;
   }
 
+  getAttendanceRecordLeaveStatus(record: AttendanceDailyRecord): 'Paid Leave' | 'Unpaid Leave' | null {
+    if (record.AttendanceStatus !== 'Absent') {
+      return null;
+    }
+
+    const employeeKey = this.attendanceLeaveEmployeeKeyByCode.get(canonicalAttendanceKey(record.EmployeeId));
+    return employeeKey ? this.getDateRangeLeaveStatus(employeeKey, record.AttendanceDate) : null;
+  }
+
   closeViewDialog(): void {
     this.showViewDialog.set(false);
     this.selectedRecord.set(null);
@@ -878,6 +891,7 @@ export class AttendanceManagmentComponent implements OnInit {
     this.dateRangeUnpaidLeaveMap.clear();
     this.dateRangePaidLeaveDates.clear();
     this.dateRangeUnpaidLeaveDates.clear();
+    this.attendanceLeaveEmployeeKeyByCode.clear();
     this.failedLeaveEmployeeKeys.clear();
     if (this.attendanceSearchTimeout) {
       clearTimeout(this.attendanceSearchTimeout);
@@ -911,6 +925,7 @@ export class AttendanceManagmentComponent implements OnInit {
         this.dateRangeUnpaidLeaveMap.clear();
         this.dateRangePaidLeaveDates.clear();
         this.dateRangeUnpaidLeaveDates.clear();
+        this.attendanceLeaveEmployeeKeyByCode.clear();
         this.leaveSummaryRequested = false;
         this.failedLeaveEmployeeKeys.clear();
         this.pageRecords.set([]);
@@ -936,6 +951,7 @@ export class AttendanceManagmentComponent implements OnInit {
     this.dateRangeUnpaidLeaveMap.clear();
     this.dateRangePaidLeaveDates.clear();
     this.dateRangeUnpaidLeaveDates.clear();
+    this.attendanceLeaveEmployeeKeyByCode.clear();
     this.leaveSummaryRequested = false;
     this.failedLeaveEmployeeKeys.clear();
     this.attendanceService.clearSession();
@@ -954,7 +970,7 @@ export class AttendanceManagmentComponent implements OnInit {
     this.pageRecords.set(this.attendanceService.materializeSlots(slots));
     this.enrichCurrentPageEmployees(slots);
     if (this.attendanceSessionReady) {
-      this.refreshDateRangeLeaveSummary();
+      this.refreshAttendanceLeaveSummary();
     }
     queueMicrotask(() => this.resetTableScroll());
   }
@@ -1006,71 +1022,89 @@ export class AttendanceManagmentComponent implements OnInit {
     });
   }
 
-  private refreshDateRangeLeaveSummary(): void {
-    const employees = this.dateRangeRows;
-    if (this.queryMode !== 'dateRange' || !employees.length || this.leaveSummaryRequested) {
+  private refreshAttendanceLeaveSummary(): void {
+    const slots = this.attendanceService.slots();
+    if (!slots.length || this.leaveSummaryRequested) {
       return;
     }
 
     this.leaveSummaryRequested = true;
     this.loadingLeaveSummary.set(true);
-    const pendingRows = employees.filter((row) => row.absentDays > 0);
-    for (const row of employees) {
-      if (row.absentDays === 0) {
-        this.dateRangePaidLeaveMap.set(row.employeeKey, 0);
-        this.dateRangeUnpaidLeaveMap.set(row.employeeKey, 0);
-        this.dateRangePaidLeaveDates.set(row.employeeKey, new Set());
-        this.dateRangeUnpaidLeaveDates.set(row.employeeKey, new Set());
+    const employeesByKey = new Map<
+      string,
+      Pick<DateRangeAttendanceRow, 'employeeKey' | 'employeeCode'> & { absentDates: string[] }
+    >();
+    for (const slot of slots) {
+      this.attendanceLeaveEmployeeKeyByCode.set(canonicalAttendanceKey(slot.displayId), slot.employeeKey);
+      if (!employeesByKey.has(slot.employeeKey)) {
+        employeesByKey.set(slot.employeeKey, {
+          employeeKey: slot.employeeKey,
+          employeeCode: slot.displayId,
+          absentDates: [],
+        });
+        this.dateRangePaidLeaveMap.set(slot.employeeKey, 0);
+        this.dateRangeUnpaidLeaveMap.set(slot.employeeKey, 0);
+        this.dateRangePaidLeaveDates.set(slot.employeeKey, new Set());
+        this.dateRangeUnpaidLeaveDates.set(slot.employeeKey, new Set());
+      }
+      if (slot.status === 'Absent') {
+        employeesByKey.get(slot.employeeKey)?.absentDates.push(slot.date);
       }
     }
 
-    if (pendingRows.length === 0) {
+    const employeesWithAbsences = [...employeesByKey.values()].filter((employee) => employee.absentDates.length > 0);
+    if (employeesWithAbsences.length === 0) {
       this.loadingLeaveSummary.set(false);
       return;
     }
 
-    const employeesWithAbsences = pendingRows.map((row) => ({
-      employeeKey: row.employeeKey,
-      employeeCode: row.employeeCode,
-      absentDates: Object.values(row.recordsByDate)
-        .filter((record) => record.status === 'Absent')
-        .map((record) => record.date),
-    }));
+    const rangeFromDate =
+      this.queryMode === 'dateRange'
+        ? this.fromDate
+        : this.queryMode === 'date'
+          ? this.selectedDate
+          : slots[0].date;
+    const rangeToDate =
+      this.queryMode === 'dateRange'
+        ? this.toDate
+        : this.queryMode === 'date'
+          ? this.selectedDate
+          : slots[0].date;
 
     this.leaveSummarySub = this.leaveApplicationService
-      .fetchLeaveApplicationsForDateRange(this.fromDate, this.toDate)
+      .fetchLeaveApplicationsForDateRange(rangeFromDate, rangeToDate)
       .subscribe({
-      next: (records) => {
-        const leaveDatesByEmployee = indexLeaveDatesByType(
-          employeesWithAbsences,
-          records,
-          this.fromDate,
-          this.toDate,
-        );
-        for (const row of pendingRows) {
-          const leaveDates = leaveDatesByEmployee.get(row.employeeKey) ?? {
-            paidDates: new Set<string>(),
-            unpaidDates: new Set<string>(),
-          };
-          this.dateRangePaidLeaveMap.set(row.employeeKey, leaveDates.paidDates.size);
-          this.dateRangeUnpaidLeaveMap.set(row.employeeKey, leaveDates.unpaidDates.size);
-          this.dateRangePaidLeaveDates.set(row.employeeKey, leaveDates.paidDates);
-          this.dateRangeUnpaidLeaveDates.set(row.employeeKey, leaveDates.unpaidDates);
-        }
-        this.loadingLeaveSummary.set(false);
-      },
-      error: (error: unknown) => {
-        pendingRows.forEach((row) => this.failedLeaveEmployeeKeys.add(row.employeeKey));
-        this.loadingLeaveSummary.set(false);
-        void this.alertService.error(
-          'Leave Summary Failed',
-          `Leave summaries for ${pendingRows.length} employee(s) could not be loaded. ${formatApiErrorMessage(
-            error,
-            'The leave service could not load records for the selected date range.',
-          )}`,
-        );
-      },
-    });
+        next: (records) => {
+          const leaveDatesByEmployee = indexLeaveDatesByType(
+            employeesWithAbsences,
+            records,
+            rangeFromDate,
+            rangeToDate,
+          );
+          for (const employee of employeesWithAbsences) {
+            const leaveDates = leaveDatesByEmployee.get(employee.employeeKey) ?? {
+              paidDates: new Set<string>(),
+              unpaidDates: new Set<string>(),
+            };
+            this.dateRangePaidLeaveMap.set(employee.employeeKey, leaveDates.paidDates.size);
+            this.dateRangeUnpaidLeaveMap.set(employee.employeeKey, leaveDates.unpaidDates.size);
+            this.dateRangePaidLeaveDates.set(employee.employeeKey, leaveDates.paidDates);
+            this.dateRangeUnpaidLeaveDates.set(employee.employeeKey, leaveDates.unpaidDates);
+          }
+          this.loadingLeaveSummary.set(false);
+        },
+        error: (error: unknown) => {
+          employeesWithAbsences.forEach((employee) => this.failedLeaveEmployeeKeys.add(employee.employeeKey));
+          this.loadingLeaveSummary.set(false);
+          void this.alertService.error(
+            'Leave Summary Failed',
+            `Leave summaries for ${employeesWithAbsences.length} employee(s) could not be loaded. ${formatApiErrorMessage(
+              error,
+              'The leave service could not load records for the selected attendance period.',
+            )}`,
+          );
+        },
+      });
   }
 
   private getSlotSortableValue(row: AttendanceSlotRef, key: AttendanceColumnKey): string | number {

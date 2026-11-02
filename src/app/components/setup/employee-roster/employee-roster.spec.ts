@@ -6,6 +6,8 @@ import {
   filterShiftApplicableRosterRecords,
   findUnassignedEmployees,
   employeeShiftIsNotApplicable,
+  isDuplicateFormNumberError,
+  isUnpaidLeaveReportEmployeeIncluded,
   rosterPaidLeaveDates,
   rosterPaidLeaveDays,
   matchesRosterBranch,
@@ -436,6 +438,27 @@ describe('findUnassignedEmployees', () => {
   });
 });
 
+describe('isDuplicateFormNumberError', () => {
+  it('detects a duplicate form number in an HTTP validation response', () => {
+    expect(isDuplicateFormNumberError({
+      status: 422,
+      message: 'Http failure response for /leave-application-add: 422 Unprocessable Entity',
+      error: {
+        errors: {
+          'headerInfo.formNumber': ['The header info.form number has already been taken.'],
+        },
+      },
+    })).toBe(true);
+  });
+
+  it('does not classify unrelated validation errors as duplicate form numbers', () => {
+    expect(isDuplicateFormNumberError({
+      status: 422,
+      error: { errors: { employeeId: ['The employee id is invalid.'] } },
+    })).toBe(false);
+  });
+});
+
 describe('employeeShiftIsNotApplicable', () => {
   it('matches employees explicitly marked as not shift applicable', () => {
     expect(employeeShiftIsNotApplicable({
@@ -456,6 +479,37 @@ describe('employeeShiftIsNotApplicable', () => {
     expect(employeeShiftIsNotApplicable({
       EmployeeCode: 'EMP-00000042',
     } as ApplicationFormRecord)).toBe(false);
+  });
+});
+
+describe('isUnpaidLeaveReportEmployeeIncluded', () => {
+  it('shows only shift-applicable employees in the employee roster unpaid leave popup', () => {
+    const applicableEmployee = {
+      EmployeeCode: 'EMP-00000041',
+      detail: { hrSettings: { attendanceShiftManagement: 'Yes' } },
+    } as ApplicationFormRecord;
+    const inapplicableEmployee = {
+      EmployeeCode: 'EMP-00000042',
+      detail: { hrSettings: { attendanceShiftManagement: 'No' } },
+    } as ApplicationFormRecord;
+    const employeeWithoutApplicability = {
+      EmployeeCode: 'EMP-00000043',
+    } as ApplicationFormRecord;
+
+    expect(isUnpaidLeaveReportEmployeeIncluded(applicableEmployee, false)).toBe(true);
+    expect(isUnpaidLeaveReportEmployeeIncluded(inapplicableEmployee, false)).toBe(false);
+    expect(isUnpaidLeaveReportEmployeeIncluded(employeeWithoutApplicability, false)).toBe(false);
+  });
+
+  it('preserves the payroll unpaid leave view for non-shift employees', () => {
+    expect(isUnpaidLeaveReportEmployeeIncluded({
+      EmployeeCode: 'EMP-00000042',
+      detail: { hrSettings: { attendanceShiftManagement: 'No' } },
+    } as ApplicationFormRecord, true)).toBe(true);
+    expect(isUnpaidLeaveReportEmployeeIncluded({
+      EmployeeCode: 'EMP-00000041',
+      detail: { hrSettings: { attendanceShiftManagement: 'Yes' } },
+    } as ApplicationFormRecord, true)).toBe(false);
   });
 });
 

@@ -110,9 +110,13 @@ function isRateLimitError(error: unknown): boolean {
   return failure.status === 429 || /too many attempts|too many requests/i.test(message);
 }
 
-function isDuplicateFormNumberError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? '');
-  return /form number.*(already been taken|already exists|duplicate)|duplicate.*form number/i.test(message);
+export function isDuplicateFormNumberError(error: unknown): boolean {
+  const message = [
+    formatApiErrorMessage(error, ''),
+    error instanceof Error ? error.message : '',
+    String(error ?? ''),
+  ].join('\n').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ');
+  return /form\s*number.*(already been taken|already exists|duplicate)|duplicate.*form\s*number/i.test(message);
 }
 
 function retryRateLimitedRequest<T>(): MonoTypeOperatorFunction<T> {
@@ -205,6 +209,15 @@ export function employeeShiftIsNotApplicable(employee: ApplicationFormRecord): b
     return false;
   }
   return String(employee.detail?.hrSettings?.attendanceShiftManagement ?? '').trim().toLowerCase() === 'no';
+}
+
+export function isUnpaidLeaveReportEmployeeIncluded(
+  employee: ApplicationFormRecord,
+  unpaidLeaveOnly: boolean,
+): boolean {
+  return unpaidLeaveOnly
+    ? employeeShiftIsNotApplicable(employee)
+    : employeeShiftIsApplicable(employee);
 }
 
 function buildEmployeeRosterProfileIndex(
@@ -1130,7 +1143,7 @@ export class EmployeeRosterComponent implements OnInit {
       dates.flatMap((date) => this.publicHolidayDatesForMonth(this.monthLabelForDate(date))),
     );
     return this.unpaidLeaveReportEmployees()
-      .filter((employee) => !this.unpaidLeaveOnly || employeeShiftIsNotApplicable(employee))
+      .filter((employee) => isUnpaidLeaveReportEmployeeIncluded(employee, this.unpaidLeaveOnly))
       .map((employee) => ({
         employee,
         dates: unannouncedLeaveDatesNotCoveredByApplications(

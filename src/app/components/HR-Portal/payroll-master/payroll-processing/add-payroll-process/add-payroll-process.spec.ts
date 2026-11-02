@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeBasicSalary,
+  computeEobiEmployeeContribution,
+  computeEobiEmployerContribution,
   computeGratuity,
   computeGrossSalaryPayable,
   computeGrossSalaryBreakdown,
@@ -8,6 +10,7 @@ import {
   computeNetPayable,
   computeOvertimeAmount,
   computeOvertimeRate,
+  DEFAULT_MINIMUM_WAGE,
 } from '../../payroll-setup/payroll-setup.service';
 import { sumSubmittedOvertimeHours } from '../payroll-overtime.util';
 
@@ -23,6 +26,13 @@ describe('computeOvertimeRate', () => {
 
   it('calculates overtime pay from the hourly rate and overtime hours', () => {
     expect(computeOvertimeAmount(computeOvertimeRate(30000), 5)).toBe(721.15);
+  });
+});
+
+describe('EOBI contributions', () => {
+  it('calculates employee and employer contributions from the configured minimum wage', () => {
+    expect(computeEobiEmployeeContribution(DEFAULT_MINIMUM_WAGE)).toBe(370);
+    expect(computeEobiEmployerContribution(DEFAULT_MINIMUM_WAGE)).toBe(1850);
   });
 });
 

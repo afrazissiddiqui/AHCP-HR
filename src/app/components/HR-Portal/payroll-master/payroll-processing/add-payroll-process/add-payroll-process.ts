@@ -238,7 +238,7 @@ export class AddPayrollProcessComponent implements OnInit {
   readonly pageSizeOptions = [10, 25, 50, 100];
   readonly remarks = signal('');
   readonly fuelPriceAdjust = signal(0);
-  readonly minimumWageAdjust = signal(0);
+  readonly minimumWageAdjust = this.payrollSetupService.minimumWage;
   readonly searchText = signal('');
   readonly selectedBranch = signal('');
   readonly branchOptions = GL_ACCOUNT_BRANCH_OPTIONS;
@@ -279,7 +279,6 @@ export class AddPayrollProcessComponent implements OnInit {
   private readonly lastMonthGrossSalaryCache = new Map<string, number>();
   private readonly approvalOverrides = signal<Map<string, boolean>>(new Map());
 
-  readonly minimumWage = this.payrollSetupService.minimumWage;
   readonly currencyCode = 'PKR';
 
   readonly columnGroups: PayrollColumnGroup[] = [
@@ -318,7 +317,7 @@ export class AddPayrollProcessComponent implements OnInit {
     { key: 'arrears', label: 'Arrears', groupId: 'other', type: 'currency', minWidth: 145 },
     { key: 'gratuity', label: 'Gratuity', groupId: 'other', type: 'currency', minWidth: 145 },
     { key: 'paidLeaveDays', label: 'Paid', groupId: 'loan', type: 'readonly', minWidth: 110 },
-    { key: 'unpaidLeaveDays', label: 'Unpaid', groupId: 'loan', type: 'readonly', minWidth: 110 },
+    { key: 'unpaidLeaveDays', label: 'Unpaid Leave', groupId: 'loan', type: 'readonly', minWidth: 130 },
     { key: 'loanAdjustment', label: 'Loan Deduction', groupId: 'loan', type: 'currency', minWidth: 158 },
     { key: 'loanAdvForm', label: 'Advance Deduction', groupId: 'loan', type: 'currency', minWidth: 152 },
     { key: 'lateAttendDeduction', label: 'Leaves Deduction', groupId: 'loan', type: 'currency', minWidth: 182 },
@@ -544,14 +543,7 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   onMinimumWageAdjustChange(value: string | number): void {
-    this.minimumWageAdjust.set(this.parseAmount(value));
-    this.rowCache.update((cache) => {
-      const next = new Map(cache);
-      for (const [id, row] of next) {
-        next.set(id, this.recalculateRow(row));
-      }
-      return next;
-    });
+    this.onMinimumWageChange(value);
   }
 
   isLastPageActive(): boolean {
@@ -804,9 +796,6 @@ export class AddPayrollProcessComponent implements OnInit {
     }
     if (!row.overtimeApplicable && (column.key === 'overtimeHours' || column.key === 'overtime')) {
       return 'Overtime not applicable for this employee';
-    }
-    if (!row.eobiApplicable && (column.key === 'eobiEmployee' || column.key === 'eobiEmployer')) {
-      return 'EOBI not applicable for this employee';
     }
     return '';
   }
