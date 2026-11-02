@@ -262,6 +262,7 @@ export class AgpComponent implements OnInit {
           <td>${index + 1}</td>
           <td>${this.escapeHtml(line.itemCode ?? '—')}</td>
           <td>${this.escapeHtml(line.itemName ?? '—')}</td>
+          ${record.type === 'Purchase Request' ? `<td>${this.escapeHtml(line.vendor ?? '—')}</td>` : ''}
           <td>${this.escapeHtml(line.serialNumbers ?? '—')}</td>
           <td>${this.escapeHtml(line.category ?? '—')}</td>
           <td>${this.escapeHtml(line.packingCondition ?? '—')}</td>
@@ -326,6 +327,7 @@ export class AgpComponent implements OnInit {
                     <th>Sr.#</th>
                     <th>Item code</th>
                     <th>Item name</th>
+                    ${record.type === 'Purchase Request' ? '<th>Vendor</th>' : ''}
                     <th>Batch #</th>
                     <th>Category</th>
                     <th>Packing</th>
@@ -334,7 +336,7 @@ export class AgpComponent implements OnInit {
                     <th>Qty received</th>
                   </tr>
                 </thead>
-                <tbody>${lineItems || '<tr><td colspan="9">No line items available.</td></tr>'}</tbody>
+                <tbody>${lineItems || `<tr><td colspan="${record.type === 'Purchase Request' ? 10 : 9}">No line items available.</td></tr>`}</tbody>
               </table>
             </div>
           </div>

@@ -44,7 +44,7 @@ describe('AgpService', () => {
       requestedBy: '',
       issuedTo: '',
       articleOutDate: '',
-      articleReturnedDate: null,
+      articleReturnedDate: undefined,
       issueResolved: 'No',
       transporterName: '',
       transporterCnic: '',
@@ -65,6 +65,7 @@ describe('AgpService', () => {
     expect(req.request.method).toBe('POST');
     const body = JSON.parse(req.request.body as string) as Record<string, unknown>;
     expect(body).not.toHaveProperty('baseDocNo');
+    expect(body).not.toHaveProperty('articleReturnedDate');
     expect(body['referenceNo']).toBe(payload.referenceNo);
     req.flush({ success: true });
 

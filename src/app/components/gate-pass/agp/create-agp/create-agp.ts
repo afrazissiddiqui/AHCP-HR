@@ -548,6 +548,7 @@ export class CreateAgpComponent implements OnInit {
       doc.lines?.map((l) => ({
         itemCode: l.itemCode,
         itemName: l.itemName,
+        vendor: l.vendor ?? '',
         oitmCode: l.itemCode,
         serialNumbers: '',
         category: l.category,
@@ -606,7 +607,10 @@ export class CreateAgpComponent implements OnInit {
       return;
     }
 
-    if (!this.documentDate?.trim() || !this.requestingDepartment?.trim() || !this.businessPartnerName?.trim()) {
+    if (
+      this.type !== 'Purchase Request' &&
+      (!this.documentDate?.trim() || !this.requestingDepartment?.trim() || !this.businessPartnerName?.trim())
+    ) {
       void this.alertService.validation(
         'Please ensure Date, Requesting department, and Business partner name are filled.',
       );
@@ -708,7 +712,7 @@ export class CreateAgpComponent implements OnInit {
       requestedBy: this.requestedBy.trim(),
       issuedTo: this.issuedTo.trim(),
       articleOutDate: this.articleOutDate.trim(),
-      articleReturnedDate: this.articleReturnedDate.trim() || null,
+      articleReturnedDate: this.articleReturnedDate.trim() || undefined,
       issueResolved: this.issueResolved,
       transporterName: this.driverName.trim(),
       transporterCnic: this.driverCnic.trim(),

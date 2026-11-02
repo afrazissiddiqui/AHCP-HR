@@ -603,12 +603,16 @@
           </div>
 
           <div class="igp-lines-scroll">
-            <table class="igp-lines-table igp-lines-table--agp">
+            <table
+              class="igp-lines-table igp-lines-table--agp"
+              [class.igp-lines-table--agp-purchase-request]="type === 'Purchase Request'"
+            >
               <thead>
                 <tr>
                   <th class="igp-col-sr">Sr.#</th>
                   <th>Item code</th>
                   <th>Item name</th>
+                  <th class="igp-col-vendor" *ngIf="type === 'Purchase Request'">Vendor</th>
                   <th>Batch #</th>
                   <th>Category</th>
                   <th>Packing condition</th>
@@ -623,7 +627,9 @@
               </thead>
               <tbody>
                 <tr *ngIf="lines.length === 0" class="igp-lines-empty">
-                  <td colspan="13">No line items yet. Click “Add line” to add rows.</td>
+                  <td [attr.colspan]="type === 'Purchase Request' ? 14 : 13">
+                    No line items yet. Click “Add line” to add rows.
+                  </td>
                 </tr>
                 <tr
                   *ngFor="let line of lines; let i = index; trackBy: trackByIndex"
@@ -654,6 +660,7 @@
                       placeholder="Search code or name"
                     />
                   </td>
+                  <td class="igp-col-vendor" *ngIf="type === 'Purchase Request'">{{ line.vendor || '—' }}</td>
                   <td>
                     <input
                       type="text"
@@ -689,7 +696,7 @@
               </tbody>
               <tfoot>
                 <tr class="igp-total-row">
-                  <td colspan="8" class="igp-total-label">Total</td>
+                  <td [attr.colspan]="type === 'Purchase Request' ? 9 : 8" class="igp-total-label">Total</td>
                   <td class="igp-col-qty"><strong>{{ totalQtySent }}</strong></td>
                   <td class="igp-col-qty"><strong>{{ totalQtyReceived }}</strong></td>
                   <td colspan="3"></td>

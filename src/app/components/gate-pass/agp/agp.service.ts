@@ -7,6 +7,7 @@ import { AuthService } from '../../../services/auth.service';
 export interface AgpLineItem {
   itemCode: string;
   itemName: string;
+  vendor: string;
   /** SAP Item Master (OITM) linkage */
   oitmCode: string;
   serialNumbers: string;
@@ -51,7 +52,7 @@ export interface AgpAddPayload {
   requestedBy: string;
   issuedTo: string;
   articleOutDate: string;
-  articleReturnedDate: string | null;
+  articleReturnedDate?: string;
   issueResolved: 'Yes' | 'No';
   transporterName: string;
   transporterCnic: string;
@@ -146,6 +147,7 @@ function emptyLine(): AgpLineItem {
   return {
     itemCode: '',
     itemName: '',
+    vendor: '',
     oitmCode: '',
     serialNumbers: '',
     category: '',
@@ -455,6 +457,7 @@ export class AgpService {
       oitmCode: this.pickString([raw], ['oitmCode', 'oitm_code', 'OitmCode']),
       itemCode: this.pickString([raw], ['itemCode', 'item_code', 'ItemCode']),
       itemName: this.pickString([raw], ['itemName', 'item_name', 'ItemName']),
+      vendor: this.pickString([raw], ['LineVendorName', 'lineVendorName', 'vendor', 'Vendor']),
       serialNumbers: this.pickString([raw], ['serialNumbers', 'serial_numbers', 'SerialNumbers', 'batchNo', 'batch_no', 'BatchNo']),
       category: this.pickString([raw], ['category', 'Category']),
       packingCondition: this.pickString([raw], ['packingCondition', 'packing_condition']),

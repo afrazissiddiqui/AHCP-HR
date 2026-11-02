@@ -926,6 +926,16 @@
   min-width: 1280px;
 }
 
+.igp-lines-table--agp-purchase-request {
+  min-width: 1600px;
+}
+
+.igp-lines-table--agp-purchase-request .igp-col-vendor {
+  width: 170px;
+  min-width: 170px;
+  white-space: nowrap;
+}
+
 .gate-pass-page-loader {
   position: absolute;
   inset: 0;

@@ -34,7 +34,12 @@ describe('OpenBaseDocumentsService', () => {
         docNum: 'PR-1001',
         cardName: 'Test Vendor',
         docDate: '2026-08-12',
-        lines: [{ itemCode: 'ITM-01', itemName: 'Item 1', quantity: 2 }],
+        lines: [{
+          itemCode: 'ITM-01',
+          itemName: 'Item 1',
+          quantity: 2,
+          LineVendorName: 'AT2E China Co. Ltd.',
+        }],
       },
     ];
 
@@ -42,6 +47,7 @@ describe('OpenBaseDocumentsService', () => {
       expect(documents.length).toBe(1);
       expect(documents[0].number).toBe('PR-1001');
       expect(documents[0].partner).toBe('Test Vendor');
+      expect(documents[0].lines?.[0]?.vendor).toBe('AT2E China Co. Ltd.');
     });
 
     const req = httpMock.expectOne(apiUrl('purchase_requests'));
