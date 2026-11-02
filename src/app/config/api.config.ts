@@ -21,4 +21,4 @@ function resolveBiometricsApiBaseUrl(): string {
 export function apiUrl(endpoint: string, baseUrl = API_BASE_URL): string {
   const path = endpoint.replace(/^\/+/, '');
   return `${baseUrl}/api/${path}`;
-}
+} 

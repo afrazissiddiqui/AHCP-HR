@@ -85,6 +85,7 @@ const PAYROLL_DETAIL_COLUMNS: PayrollDetailColumn[] = [
   { key: 'netPayable', label: 'Gross Payable', kind: 'amount' },
   { key: 'netPayableAfterTax', label: 'Net Payable (Tax)', kind: 'amount' },
   { key: 'netPayableManagement', label: 'Net Payable (Management)', kind: 'amount' },
+  { key: 'grossSalaryInCash', label: 'Gross Payable Cash', kind: 'amount' },
   { key: 'finalGrossSalary', label: 'Final Gross Salary', kind: 'amount' },
   { key: 'approved', label: 'Approved', kind: 'boolean' },
 ];
@@ -122,6 +123,7 @@ const PAYROLL_EXCEL_COLUMNS: PayrollDetailColumn[] = [
   { key: 'taxDeduction', label: 'Tax Deduction', kind: 'amount' },
   { key: 'netPayableAfterTax', label: 'Net Payable (TAX)', kind: 'amount' },
   { key: 'netPayableManagement', label: 'Net Payable (Management)', kind: 'amount' },
+  { key: 'grossSalaryInCash', label: 'Gross Payable Cash', kind: 'amount' },
 ];
 
 @Component({

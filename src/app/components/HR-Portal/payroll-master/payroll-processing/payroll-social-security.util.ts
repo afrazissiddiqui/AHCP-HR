@@ -6,14 +6,14 @@ function normalizeBranchCode(location: string): string {
 
 export function computeSocialSecurityPunjab(
   minimumWage: number,
-  grossSalaryInBank: number,
+  grossSalary: number,
   location: string,
 ): number {
-  if (grossSalaryInBank <= 0) {
+  if (grossSalary <= 0) {
     return 0;
   }
   const branchCode = normalizeBranchCode(location);
-  if (['2', '3'].includes(branchCode) && grossSalaryInBank <= minimumWage * 1.4) {
+  if (['2', '3'].includes(branchCode) && grossSalary <= minimumWage * 1.4) {
     return minimumWage * 0.06;
   }
   return 0;
@@ -21,14 +21,14 @@ export function computeSocialSecurityPunjab(
 
 export function computeSocialSecurityKpk(
   minimumWage: number,
-  grossSalaryInBank: number,
+  grossSalary: number,
   location: string,
 ): number {
-  if (grossSalaryInBank <= 0) {
+  if (grossSalary <= 0) {
     return 0;
   }
   const branchCode = normalizeBranchCode(location);
-  if (branchCode === '1' && grossSalaryInBank <= minimumWage * 1.6) {
+  if (branchCode === '1' && grossSalary <= minimumWage * 1.6) {
     return minimumWage * 0.06;
   }
   return 0;

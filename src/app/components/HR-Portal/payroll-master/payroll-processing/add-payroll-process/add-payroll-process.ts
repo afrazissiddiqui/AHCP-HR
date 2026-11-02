@@ -326,6 +326,7 @@ export class AddPayrollProcessComponent implements OnInit {
     { key: 'taxDeduction', label: 'Tax Deduction', groupId: 'final', type: 'readonly', minWidth: 160 },
     { key: 'netPayableAfterTax', label: 'Net Payable (TAX)', groupId: 'final', type: 'readonly', minWidth: 160 },
     { key: 'netPayableManagement', label: 'Net Payable (Management)', groupId: 'final', type: 'readonly', minWidth: 240 },
+    { key: 'grossPayableCash', label: 'Gross Payable Cash', groupId: 'final', type: 'readonly', minWidth: 176 },
     // { key: 'totalEarnings', label: 'Total Earnings', groupId: 'final', type: 'readonly-pill', minWidth: 168 },
     // { key: 'finalGrossSalary', label: 'Gross Salary', groupId: 'final', type: 'readonly', minWidth: 152 },
     { key: 'approved', label: 'Approval', groupId: 'approval', type: 'approval', minWidth: 96 },
@@ -729,6 +730,9 @@ export class AddPayrollProcessComponent implements OnInit {
     if (column.key === 'netPayableManagement') {
       return this.netPayableManagementForRow(row);
     }
+    if (column.key === 'grossPayableCash') {
+      return row.grossSalaryInCash;
+    }
     if (column.key === 'totalEarnings') {
       return this.totalEarningsForRow(row);
     }
@@ -812,6 +816,9 @@ export class AddPayrollProcessComponent implements OnInit {
     }
     if (column.key === 'netPayableManagement') {
       return this.groupTotals().netPayableManagement;
+    }
+    if (column.key === 'grossPayableCash') {
+      return this.groupTotals().grossSalaryInCash;
     }
     if (column.key === 'totalEarnings') {
       return this.groupTotals().totalEarnings;
@@ -1750,12 +1757,12 @@ export class AddPayrollProcessComponent implements OnInit {
     // Social Security calculation based on branch
     const socialSecurityPunjab = this.calculateSocialSecurityPunjab(
       minimumWage,
-      grossSalaryBreakdown.grossSalaryInBank,
+      grossSalary,
       row.location,
     );
     const socialSecurityKpk = this.calculateSocialSecurityKpk(
       minimumWage,
-      grossSalaryBreakdown.grossSalaryInBank,
+      grossSalary,
       row.location,
     );
     const leaveDeduction = Math.trunc(((grossSalary * 12) / 365) * row.unpaidLeaveDays);
@@ -1830,21 +1837,21 @@ export class AddPayrollProcessComponent implements OnInit {
 
   private calculateSocialSecurityPunjab(
     minimumWage: number,
-    grossSalaryInBank: number,
+    grossSalary: number,
     location: string,
   ): number {
     return this.parseAmount(
-      computeSocialSecurityPunjab(minimumWage, grossSalaryInBank, location || ''),
+      computeSocialSecurityPunjab(minimumWage, grossSalary, location || ''),
     );
   }
 
   private calculateSocialSecurityKpk(
     minimumWage: number,
-    grossSalaryInBank: number,
+    grossSalary: number,
     location: string,
   ): number {
     return this.parseAmount(
-      computeSocialSecurityKpk(minimumWage, grossSalaryInBank, location || ''),
+      computeSocialSecurityKpk(minimumWage, grossSalary, location || ''),
     );
   }
 
