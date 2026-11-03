@@ -294,6 +294,7 @@ describe('AddOvertimeComponent', () => {
     }]));
     const monthStart = '2026-10-01';
     const secondWorkedDate = '2026-10-02';
+    const punchOnlyDate = '2026-10-03';
     const outsideWorkedDate = '2026-11-03';
     applicationFormService.fetchEmployeeRosterList.and.returnValue(of([{
       employee_id: 'EMP-001',
@@ -314,6 +315,17 @@ describe('AddOvertimeComponent', () => {
       employment_status: 'Active',
       shift_date: secondWorkedDate,
       shift: '2',
+      role: '',
+      hub: '',
+      note: null,
+    }, {
+      employee_id: 'EMP-001',
+      employee_name: 'Ayesha Khan',
+      department: 'Finance',
+      designation: 'Analyst',
+      employment_status: 'Active',
+      shift_date: punchOnlyDate,
+      shift: '1',
       role: '',
       hub: '',
       note: null,
@@ -349,8 +361,10 @@ describe('AddOvertimeComponent', () => {
       },
     ]));
     attendanceService.fetchCalculatedWorkingHoursByDate.and.returnValue(of([
-      { date: monthStart, hoursWorked: '10h' },
-      { date: secondWorkedDate, hoursWorked: '7h' },
+      { date: monthStart, hoursWorked: '10h', hasPunch: true },
+      { date: secondWorkedDate, hoursWorked: '7h', hasPunch: true },
+      { date: punchOnlyDate, hoursWorked: '', hasPunch: true },
+      { date: '2026-10-04', hoursWorked: '0h' },
       { date: outsideWorkedDate, hoursWorked: '20h' },
     ]));
 
@@ -362,9 +376,12 @@ describe('AddOvertimeComponent', () => {
       { mode: 'dateRange', fromDate: '2026-10-01', toDate: '2026-10-31' },
       '4023',
     );
+    expect(fixture.componentInstance.employees()[0].workingHours).toBe('17h');
+    expect(fixture.componentInstance.employees()[0].shiftHours).toBe('25h');
+    expect(fixture.componentInstance.employees()[0].calculatedOvertimeHours).toBe('0h');
     expect(fixture.nativeElement.textContent).toContain('17h');
-    expect(fixture.nativeElement.textContent).toContain('16h 30m');
-    expect(fixture.nativeElement.textContent).toContain('30m');
+    expect(fixture.nativeElement.textContent).toContain('25h');
+    expect(fixture.nativeElement.textContent).toContain('0h');
   });
 
   it('shows no overtime when working hours do not exceed shift hours', () => {

@@ -93,6 +93,10 @@ interface BiometricsPunchApiRecord {
   punchDate?: unknown;
   punch_in?: string | null;
   punch_out?: string | null;
+  PunchIn?: string | null;
+  PunchOut?: string | null;
+  punchIn?: string | null;
+  punchOut?: string | null;
   machine_id?: string | number;
   'Employee ID'?: string;
   'User ID'?: string;
@@ -101,9 +105,13 @@ interface BiometricsPunchApiRecord {
   UserId?: string;
   userId?: string;
   PunchDatetime?: string;
+  PunchDateTime?: string;
   punch_datetime?: string;
   punchDatetime?: string;
+  punchDateTime?: string;
   'Punch Datetime'?: string;
+  DateTime?: string;
+  dateTime?: string;
   'Device No'?: string;
   DeviceNo?: string;
   deviceNo?: string;
@@ -612,7 +620,7 @@ export class AttendanceManagementService {
   fetchCalculatedWorkingHoursByDate(
     query: AttendanceQuery,
     extEmpNo: string,
-  ): Observable<Array<{ date: string; hoursWorked: string }>> {
+  ): Observable<Array<{ date: string; hoursWorked: string; hasPunch?: boolean }>> {
     if (!extEmpNo.trim()) {
       return of([]);
     }
@@ -634,7 +642,9 @@ export class AttendanceManagementService {
           return this.extractApiItems(parsed).flatMap((item) => {
             const dateValue = item.date ?? item.Date ?? item.attendance_date ?? item.AttendanceDate ??
               item.attendanceDate ?? item.punch_date ?? item.PunchDate ?? item.punchDate ??
-              item.PunchDatetime ?? item.punch_in;
+              item.PunchDatetime ?? item.PunchDateTime ?? item.punch_datetime ?? item.punchDatetime ??
+              item.punchDateTime ?? item['Punch Datetime'] ?? item.DateTime ?? item.dateTime ??
+              item.punch_in ?? item.punch_out ?? item.PunchIn ?? item.PunchOut ?? item.punchIn ?? item.punchOut;
             const date = typeof dateValue === 'string'
               ? dateValue.trim().match(/^\d{4}-\d{2}-\d{2}/)?.[0]
               : undefined;
@@ -642,7 +652,25 @@ export class AttendanceManagementService {
             const hoursWorked = typeof hoursValue === 'string' || typeof hoursValue === 'number'
               ? String(hoursValue).trim()
               : '';
-            return date && hoursWorked ? [{ date, hoursWorked }] : [];
+            const hasPunch = [
+              item.punch_in,
+              item.punch_out,
+              item.PunchIn,
+              item.PunchOut,
+              item.punchIn,
+              item.punchOut,
+              item.PunchDatetime,
+              item.PunchDateTime,
+              item.punch_datetime,
+              item.punchDatetime,
+              item.punchDateTime,
+              item['Punch Datetime'],
+              item.DateTime,
+              item.dateTime,
+            ].some((value) => typeof value === 'string' && !!value.trim());
+            return date && (hoursWorked || hasPunch)
+              ? [{ date, hoursWorked, ...(hasPunch ? { hasPunch: true } : {}) }]
+              : [];
           });
         }),
         catchError(() => of([])),

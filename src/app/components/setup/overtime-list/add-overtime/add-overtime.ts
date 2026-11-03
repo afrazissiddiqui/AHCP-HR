@@ -640,21 +640,32 @@ export class AddOvertimeComponent implements OnInit {
 
   private calculateMonthlyHours(
     employee: OvertimeEmployee,
-    hoursByDate: Array<{ date: string; hoursWorked: string }>,
+    hoursByDate: Array<{ date: string; hoursWorked: string; hasPunch?: boolean }>,
     fromDate: string,
     toDate: string,
   ): Pick<OvertimeEmployee, 'workingHours' | 'shiftHours' | 'calculatedOvertimeHours'> {
-    const dailyHours = new Map(hoursByDate.map((item) => [item.date, item.hoursWorked]));
+    const dailyHours = new Map<string, { hoursWorked: string; hasPunch: boolean }>();
+    for (const item of hoursByDate) {
+      const previous = dailyHours.get(item.date);
+      dailyHours.set(item.date, {
+        hoursWorked: item.hoursWorked || previous?.hoursWorked || '',
+        hasPunch: !!item.hasPunch || !!previous?.hasPunch,
+      });
+    }
+    const presentDates = new Set<string>();
     let totalWorkingMinutes = 0;
     let totalShiftMinutes = 0;
     let hasWorkingHours = false;
     let hasShiftHours = false;
 
-    for (const [date, hoursWorked] of dailyHours) {
+    for (const [date, attendance] of dailyHours) {
       if (date < fromDate || date > toDate) {
         continue;
       }
-      const workedMinutes = this.durationToMinutes(hoursWorked);
+      if (attendance.hasPunch) {
+        presentDates.add(date);
+      }
+      const workedMinutes = this.durationToMinutes(attendance.hoursWorked);
       if (workedMinutes === null) {
         continue;
       }
@@ -675,6 +686,9 @@ export class AddOvertimeComponent implements OnInit {
     }
 
     for (const [date, shift] of shiftsByDate) {
+      if (!presentDates.has(date)) {
+        continue;
+      }
       const shiftMinutes = this.durationToMinutes(
         this.shiftHoursForAssignment(shift, this.shiftAllocations, this.workstations),
       );

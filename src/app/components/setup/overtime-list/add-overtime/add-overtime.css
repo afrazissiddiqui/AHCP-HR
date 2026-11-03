@@ -1,14 +1,23 @@
 :host {
   background: #f3f6fb;
-  display: block;
-  min-height: calc(100vh - 52px);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
 }
 
 .add-overtime-page {
   box-sizing: border-box;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   margin: 0 auto;
   max-width: 1400px;
+  min-height: 0;
+  overflow: hidden;
   padding: 20px;
+  width: 100%;
 }
 
 .add-overtime-toolbar,
@@ -85,6 +94,10 @@
 }
 
 .add-overtime-content {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -194,11 +207,15 @@
 }
 
 .add-overtime-table-wrap {
-  overflow-x: auto;
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  overflow: auto;
 }
 
 .add-overtime-table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   min-width: 900px;
   width: 100%;
 }
@@ -215,6 +232,9 @@
   color: #1d2d3e;
   font-size: 13px;
   font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .add-overtime-table td {

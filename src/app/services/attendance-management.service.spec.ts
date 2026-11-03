@@ -61,7 +61,7 @@ describe('AttendanceManagementService calculated working hours', () => {
   });
 
   it('fetches daily working hours for a date range with the employee legacy code', () => {
-    let dailyHours: Array<{ date: string; hoursWorked: string }> = [];
+    let dailyHours: Array<{ date: string; hoursWorked: string; hasPunch?: boolean }> = [];
     service.fetchCalculatedWorkingHoursByDate(
       { mode: 'dateRange', fromDate: '2026-09-01', toDate: '2026-09-30' },
       '4023',
@@ -76,12 +76,19 @@ describe('AttendanceManagementService calculated working hours', () => {
       data: [
         { date: '2026-09-01', hours_worked: '8h 30m' },
         { attendance_date: '2026-09-02T00:00:00', hours_worked: 9 },
+        { date: '2026-09-03', punch_in: '2026-09-03 09:00:00' },
+        { date: '2026-09-04', punch_out: '2026-09-04 17:00:00' },
+        { date: '2026-09-05', PunchDatetime: '2026-09-05T09:00:00' },
+        { date: '2026-09-06' },
       ],
     }));
 
     expect(dailyHours).toEqual([
       { date: '2026-09-01', hoursWorked: '8h 30m' },
       { date: '2026-09-02', hoursWorked: '9' },
+      { date: '2026-09-03', hoursWorked: '', hasPunch: true },
+      { date: '2026-09-04', hoursWorked: '', hasPunch: true },
+      { date: '2026-09-05', hoursWorked: '', hasPunch: true },
     ]);
   });
 

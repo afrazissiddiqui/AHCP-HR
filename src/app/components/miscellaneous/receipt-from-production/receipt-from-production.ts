@@ -103,6 +103,10 @@ export class ReceiptFromProduction implements OnInit {
     this.showDetailDialog.set(true);
   }
 
+  printRecord(_row: ReceiptFromProductionListItem): void {
+    window.print();
+  }
+
   closeDetailDialog(): void {
     this.selectedRow.set(null);
     this.showDetailDialog.set(false);
