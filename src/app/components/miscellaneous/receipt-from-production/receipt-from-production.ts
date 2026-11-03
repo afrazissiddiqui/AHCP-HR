@@ -2,7 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import * as QRCode from 'qrcode';
 import { formatBranchNameForDisplay } from '../../../utils/branch-name.util';
+import { AlertService } from '../../../services/alert.service';
 import { MiscellaneousLayoutService } from '../miscellaneous-layout.service';
 import { ReceiptFromProductionListItem, ReceiptFromProductionService } from './receipt-from-production.service';
 
@@ -22,6 +24,7 @@ interface ReceiptFromProductionColumn {
 export class ReceiptFromProduction implements OnInit {
   private readonly router = inject(Router);
   private readonly receiptService = inject(ReceiptFromProductionService);
+  private readonly alertService = inject(AlertService);
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly searchText = signal('');
@@ -103,8 +106,131 @@ export class ReceiptFromProduction implements OnInit {
     this.showDetailDialog.set(true);
   }
 
-  printRecord(_row: ReceiptFromProductionListItem): void {
-    window.print();
+  async printRecord(row: ReceiptFromProductionListItem): Promise<void> {
+    if (row.items.length === 0) {
+      this.alertService.warning('Print', 'No receipt line items are available to print.');
+      return;
+    }
+
+    const printWindow = window.open('', '_blank', 'width=500,height=500');
+    if (!printWindow) {
+      this.alertService.warning('Print', 'Your browser blocked the print window. Please allow pop-ups and try again.');
+      return;
+    }
+
+    try {
+      const printDocument = await this.buildReceiptPrintDocument(row);
+      printWindow.onload = () => {
+        printWindow.focus();
+        printWindow.print();
+      };
+      printWindow.document.open();
+      printWindow.document.write(printDocument);
+      printWindow.document.close();
+    } catch (error) {
+      printWindow.close();
+      this.alertService.error('Print', 'Could not generate the production sticker QR codes.');
+    }
+  }
+
+  private async buildReceiptPrintDocument(row: ReceiptFromProductionListItem): Promise<string> {
+    const escapeHtml = (value: string | number | null | undefined): string =>
+      String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    const displayValue = (value: string | number | null | undefined): string =>
+      escapeHtml(value === null || value === undefined || value === '' ? '—' : value);
+    const stickers = (await Promise.all(row.items.map(async (item, index) => {
+      const stickerId = `P-${row.docNum}-${String(index + 1).padStart(3, '0')}`;
+      const productionDate = item.manufacturingDate || row.docDate;
+      const qrCode = await QRCode.toDataURL(JSON.stringify({
+        stickerId,
+        receiptNumber: row.docNum,
+        docEntry: row.docEntry,
+        lineNumber: item.lineNum || String(index + 1),
+        itemCode: item.itemCode,
+        productDescription: item.itemDescription,
+        colour: item.itemColor,
+        material: item.material,
+        machine: row.machineName,
+        productionDate,
+        productionTime: row.productionTime,
+        shift: row.shift,
+        quantity: item.quantity,
+        batchNumber: item.batchNumber,
+        bestBefore: item.expiryDate || row.docDueDate,
+      }), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
+
+      return `
+        <section class="sticker">
+          <header class="sticker-heading"><span></span><h1>PRODUCTION STICKER</h1><span></span></header>
+          <div class="sticker-code">${escapeHtml(stickerId)}</div>
+          <div class="sticker-content">
+            <div class="sticker-details">
+              <div class="sticker-field"><label>Product Description</label><strong>${displayValue(item.itemDescription || item.itemCode)}</strong></div>
+              <div class="sticker-field"><label>Colour</label><strong>${displayValue(item.itemColor)}</strong></div>
+              <div class="sticker-field"><label>Machine</label><strong>${displayValue(row.machineName)}</strong></div>
+              <div class="sticker-field"><label>Material</label><strong>${displayValue(item.material)}</strong></div>
+              <div class="sticker-field"><label>Production Date &amp; Time</label><strong>${displayValue(this.formatStickerDate(productionDate))} ${displayValue(this.formatStickerTime(row.productionTime))}</strong></div>
+              <div class="sticker-field"><label>Shift</label><strong>${displayValue(row.shift)}</strong></div>
+              <div class="sticker-field"><label>Quantity (PCS)</label><strong>${displayValue(item.quantity.toLocaleString('en-US', { maximumFractionDigits: 2 }))}</strong></div>
+              <div class="sticker-field"><label>Best Before</label><strong>${displayValue(this.formatStickerDate(item.expiryDate || row.docDueDate))}</strong></div>
+            </div>
+            <div class="sticker-qr"><img src="${qrCode}" alt="QR code for ${escapeHtml(stickerId)}"></div>
+          </div>
+        </section>`;
+    }))).join('');
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Production Stickers #${escapeHtml(row.docNum)}</title>
+  <style>
+    @page { size: 4in 4in; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { color: #111; font: 7pt Arial, sans-serif; margin: 0; }
+    .sticker { border: 1px solid #111; border-radius: 0.1in; display: flex; flex-direction: column; height: 4in; padding: 0.12in; page-break-after: always; width: 4in; }
+    .sticker:last-child { page-break-after: auto; }
+    .sticker-heading { align-items: center; display: flex; gap: 0.12in; justify-content: center; margin-bottom: 0.12in; }
+    .sticker-heading span { background: #111; height: 1px; flex: 1; }
+    .sticker-heading h1 { font-size: 10pt; margin: 0; white-space: nowrap; }
+    .sticker-code { align-items: center; border: 1px solid #111; border-radius: 0.08in; display: flex; font-size: 22pt; font-weight: 700; justify-content: center; margin-bottom: 0.1in; min-height: 0.52in; overflow-wrap: anywhere; text-align: center; }
+    .sticker-content { display: grid; flex: 1; gap: 0.08in; grid-template-columns: minmax(0, 1fr) 0.83in; min-height: 0; }
+    .sticker-details { border: 1px solid #111; border-radius: 0.08in; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); min-height: 0; overflow: hidden; }
+    .sticker-field { border-bottom: 1px solid #777; min-width: 0; padding: 0.07in 0.1in; overflow-wrap: anywhere; }
+    .sticker-field:nth-child(odd) { border-right: 1px solid #777; }
+    .sticker-field:nth-last-child(-n + 2) { border-bottom: 0; }
+    .sticker-field label { display: block; font-size: 6.5pt; margin-bottom: 0.035in; }
+    .sticker-field strong { display: block; font-size: 8pt; line-height: 1.12; }
+    .sticker-qr { align-items: center; border: 1px solid #111; border-radius: 0.08in; display: flex; justify-content: center; min-width: 0; }
+    .sticker-qr img { height: 0.72in; image-rendering: pixelated; width: 0.72in; }
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+  </style>
+</head>
+<body>
+  ${stickers}
+</body>
+</html>`;
+  }
+
+  private formatStickerDate(value: string): string {
+    const date = value.split('T')[0];
+    const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
+  }
+
+  private formatStickerTime(value: string): string {
+    const match = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (!match) {
+      return value;
+    }
+
+    const hour = Number(match[1]);
+    return `${String(hour % 12 || 12).padStart(2, '0')}:${match[2]} ${hour >= 12 ? 'PM' : 'AM'}`;
   }
 
   closeDetailDialog(): void {

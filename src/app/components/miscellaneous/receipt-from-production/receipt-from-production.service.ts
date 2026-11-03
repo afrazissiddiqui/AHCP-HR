@@ -214,6 +214,9 @@ export interface ReceiptFromProductionListLineItem {
   lineTotal: number;
   batchNumber: string;
   itemColor: string;
+  material: string;
+  manufacturingDate: string;
+  expiryDate: string;
 }
 
 export interface ReceiptFromProductionListItem {
@@ -233,6 +236,7 @@ export interface ReceiptFromProductionListItem {
   transporterName: string;
   shift: string;
   machineName: string;
+  productionTime: string;
   items: ReceiptFromProductionListLineItem[];
   itemCount: number;
 }
@@ -574,6 +578,11 @@ export class ReceiptFromProductionService {
                 ? this.pickString(firstBatch, ['BatchNum', 'batchNumber', 'batch_number'])
                 : this.pickString(line, ['SerialNum', 'batchNumber', 'BatchNum']),
               itemColor: this.pickString(line, ['U_ItemColor', 'itemColor', 'Colour', 'Color']),
+              material: this.pickString(line, ['U_Material', 'material', 'Material']),
+              manufacturingDate: this.pickDate(line, ['MnfDate', 'ManufactureDate', 'MfgDate', 'manufacturingDate']) ||
+                (firstBatch ? this.pickDate(firstBatch, ['MnfDate', 'ManufactureDate', 'MfgDate', 'manufacturingDate']) : ''),
+              expiryDate: this.pickDate(line, ['ExpiryDate', 'expiry_date', 'expiryDate']) ||
+                (firstBatch ? this.pickDate(firstBatch, ['ExpiryDate', 'expiry_date', 'expiryDate']) : ''),
             };
           });
 
@@ -594,8 +603,9 @@ export class ReceiptFromProductionService {
           driverName: this.pickString(item, ['U_DriverName', 'driverName']),
           vehicleNo: this.pickString(item, ['U_VehicleNo', 'vehicleNo']),
           transporterName: this.pickString(item, ['U_TransporterName', 'transporterName']),
-          shift: this.pickString(item, ['U_Shift', 'Shift', 'shift']),
-          machineName: this.pickString(item, ['U_MAC_Name', 'U_Machine', 'machineName', 'Machine']),
+          shift: this.pickString(item, ['U_Shift', 'U_EmployeeShift', 'Shift', 'shift']),
+          machineName: this.pickString(item, ['U_MachineName', 'U_MAC_Name', 'U_Machine', 'machineName', 'MachineName', 'Machine']),
+          productionTime: this.pickString(item, ['ProductionTime', 'U_ProductionTime', 'productionTime', 'production_time']),
           items: lines,
           itemCount: lines.length,
         };

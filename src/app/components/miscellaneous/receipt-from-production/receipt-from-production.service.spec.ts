@@ -150,4 +150,46 @@ describe('ReceiptFromProductionService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(response);
   });
+
+  it('maps header and line fields used by production stickers', () => {
+    const response = {
+      data: [
+        {
+          DocEntry: '42',
+          DocNum: 'P-10726',
+          DocDate: '2026-07-01',
+          ProductionTime: '09:30',
+          U_MachineName: 'H-1',
+          U_EmployeeShift: 'A',
+          items: [
+            {
+              LineNum: '0',
+              ItemCode: 'P-100',
+              Dscription: 'Preform 41.50 GMS PCO 1881',
+              Quantity: '8448',
+              U_ItemColor: 'Flint',
+              U_Material: 'IR',
+              MnfDate: '2026-07-01',
+              ExpiryDate: '2027-01-01',
+            },
+          ],
+        },
+      ],
+    };
+
+    service.list().subscribe((rows) => {
+      expect(rows[0].productionTime).toBe('09:30');
+      expect(rows[0].machineName).toBe('H-1');
+      expect(rows[0].shift).toBe('A');
+      expect(rows[0].items[0]).toEqual(jasmine.objectContaining({
+        itemColor: 'Flint',
+        material: 'IR',
+        manufacturingDate: '2026-07-01',
+        expiryDate: '2027-01-01',
+      }));
+    });
+
+    const req = httpMock.expectOne((request) => request.url.includes('receipt_from_production'));
+    req.flush(response);
+  });
 });

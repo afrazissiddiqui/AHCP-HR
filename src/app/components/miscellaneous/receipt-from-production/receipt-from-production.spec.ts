@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import * as QRCode from 'qrcode';
 import { of } from 'rxjs';
+import { AlertService } from '../../../services/alert.service';
 import { ReceiptFromProduction } from './receipt-from-production';
 import { ReceiptFromProductionService } from './receipt-from-production.service';
 
@@ -8,14 +10,19 @@ describe('ReceiptFromProduction', () => {
   let fixture: ComponentFixture<ReceiptFromProduction>;
   let component: ReceiptFromProduction;
   let service: jasmine.SpyObj<ReceiptFromProductionService>;
+  let alertService: jasmine.SpyObj<AlertService>;
 
   beforeEach(async () => {
     service = jasmine.createSpyObj('ReceiptFromProductionService', ['list']);
     service.list.and.returnValue(of([]));
+    alertService = jasmine.createSpyObj('AlertService', ['warning', 'error']);
 
     await TestBed.configureTestingModule({
       imports: [RouterTestingModule, ReceiptFromProduction],
-      providers: [{ provide: ReceiptFromProductionService, useValue: service }],
+      providers: [
+        { provide: ReceiptFromProductionService, useValue: service },
+        { provide: AlertService, useValue: alertService },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReceiptFromProduction);
@@ -28,36 +35,83 @@ describe('ReceiptFromProduction', () => {
     expect(button?.textContent).toContain('Add Receipt from Production');
   });
 
-  it('renders a Print action for each receipt and prints when clicked', () => {
-    component.rows.set([
-      {
-        docEntry: '1',
-        docNum: '1001',
-        docDate: '2026-11-03',
-        docDueDate: '2026-11-03',
-        seriesName: '',
-        branch: '',
-        warehouse: '',
-        remarks: '',
-        status: 'O',
-        customerCode: '',
-        customerName: '',
-        driverName: '',
-        vehicleNo: '',
-        transporterName: '',
-        shift: '',
-        machineName: '',
-        items: [],
-        itemCount: 0,
-      },
-    ]);
+  it('prints one 4x4-inch sticker with a unique QR code for each receipt line', async () => {
+    const row = {
+      docEntry: '1',
+      docNum: '1001',
+      docDate: '2026-11-03',
+      docDueDate: '2026-11-03',
+      seriesName: '',
+      branch: '',
+      warehouse: '',
+      remarks: '',
+      status: 'O',
+      customerCode: '',
+      customerName: '',
+      driverName: '',
+      vehicleNo: '',
+      transporterName: '',
+      shift: '',
+      machineName: 'H-1',
+      productionTime: '09:30',
+      items: [
+        {
+          lineNum: '0',
+          itemCode: 'P-100',
+          itemDescription: 'Preform 41.50 GMS PCO 1881',
+          quantity: 8448,
+          unitPrice: 1,
+          warehouse: 'FG',
+          lineTotal: 8448,
+          batchNumber: 'BATCH-1',
+          itemColor: 'Flint',
+          material: 'IR',
+          manufacturingDate: '2026-07-01',
+          expiryDate: '2027-01-01',
+        },
+        {
+          lineNum: '1',
+          itemCode: 'P-200',
+          itemDescription: 'Preform 30 GMS',
+          quantity: 1200,
+          unitPrice: 1,
+          warehouse: 'FG',
+          lineTotal: 1200,
+          batchNumber: 'BATCH-2',
+          itemColor: 'Clear',
+          material: 'PET',
+          manufacturingDate: '2026-07-01',
+          expiryDate: '2027-01-01',
+        },
+      ],
+      itemCount: 2,
+    };
+    const printDocument = jasmine.createSpyObj<Document>('PrintDocument', ['open', 'write', 'close']);
+    const printWindow = jasmine.createSpyObj<Window>('PrintWindow', ['focus', 'print', 'close'], ['document']);
+    Object.defineProperty(printWindow, 'document', { value: printDocument });
+    spyOn(window, 'open').and.returnValue(printWindow);
+    const qrSpy = spyOn(QRCode, 'toDataURL').and.callFake(async (text) =>
+      `data:image/png;base64,${btoa(typeof text === 'string' ? text : JSON.stringify(text) ?? '')}`,
+    );
+    component.rows.set([row]);
     fixture.detectChanges();
 
     const printButton = fixture.nativeElement.querySelector('.sir-row-actions .sir-action-button-primary') as HTMLButtonElement;
-    const printSpy = spyOn(window, 'print');
-
     expect(printButton?.textContent).toContain('Print');
-    printButton.click();
-    expect(printSpy).toHaveBeenCalled();
+    await component.printRecord(row);
+
+    const printedHtml = printDocument.write.calls.mostRecent().args[0] as string;
+    const qrPayloads = qrSpy.calls.allArgs().map(([payload]) => JSON.parse(payload as string));
+    expect(printedHtml).toContain('@page { size: 4in 4in;');
+    expect(printedHtml).toContain('Preform 41.50 GMS PCO 1881');
+    expect(printedHtml).toContain('Flint');
+    expect(printedHtml).toContain('H-1');
+    expect(printedHtml).toContain('IR');
+    expect(printedHtml.match(/class="sticker"/g)?.length).toBe(2);
+    expect(qrPayloads.map((payload) => payload.stickerId)).toEqual(['P-1001-001', 'P-1001-002']);
+    expect(qrPayloads[0].batchNumber).toBe('BATCH-1');
+    expect(qrPayloads[1].batchNumber).toBe('BATCH-2');
+    expect(printDocument.open).toHaveBeenCalled();
+    expect(printDocument.close).toHaveBeenCalled();
   });
 });
