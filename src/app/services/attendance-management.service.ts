@@ -681,9 +681,27 @@ export class AttendanceManagementService {
     id: string | number,
     payload: AttendanceRawPunchUpdatePayload,
   ): Observable<unknown> {
+    const {
+      card_no,
+      punch_in,
+      punch_out,
+      hours_worked,
+      machine_id,
+      status,
+      attendance_date,
+    } = payload;
+
     return this.http.put(
       `${apiUrl('attendance-raw-punch-update')}/${encodeURIComponent(String(id))}`,
-      payload,
+      {
+        card_no,
+        punch_in,
+        punch_out,
+        hours_worked,
+        machine_id,
+        status,
+        attendance_date,
+      },
     );
   }
 
