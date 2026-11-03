@@ -675,6 +675,33 @@ export function rosterUnannouncedLeaveDates(
   });
 }
 
+export function rosterUnannouncedLeaveDatesForMonth(
+  employeeCode: string,
+  shifts: ShiftCode[],
+  dates: string[],
+  attendance: ReadonlyMap<string, AttendanceDailyRecord>,
+  workstations: WorkstationRecord[] = [],
+  today = new Date(),
+  publicHolidayDates: Iterable<string> = [],
+): string[] {
+  return dates.filter((date) => {
+    const day = Number(date.match(/^\d{4}-\d{2}-(\d{2})$/)?.[1]);
+    if (!Number.isInteger(day) || day < 1 || day > shifts.length) {
+      return false;
+    }
+
+    return rosterUnannouncedLeaveDates(
+      employeeCode,
+      [shifts[day - 1]],
+      [date],
+      attendance,
+      workstations,
+      today,
+      publicHolidayDates,
+    ).length > 0;
+  });
+}
+
 export function nonShiftUnannouncedLeaveDates(
   employeeCode: string,
   dates: string[],
@@ -1168,7 +1195,7 @@ export class EmployeeRosterComponent implements OnInit {
         dates: unannouncedLeaveDatesNotCoveredByApplications(
           employee.EmployeeCode,
           dates.filter((date) => employeeShiftIsApplicable(employee as ApplicationFormRecord)
-            ? rosterUnannouncedLeaveDates(
+            ? rosterUnannouncedLeaveDatesForMonth(
               employee.EmployeeCode,
               this.unpaidLeaveReportShifts(employee, this.monthLabelForDate(date)),
               [date],

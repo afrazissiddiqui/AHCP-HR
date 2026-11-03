@@ -29,6 +29,7 @@ import {
   rosterUnannouncedLeaveApplicationBalance,
   rosterUnannouncedLeaveBalance,
   rosterUnannouncedLeaveDates,
+  rosterUnannouncedLeaveDatesForMonth,
   rosterUnannouncedLeaveDateRanges,
   unannouncedLeaveDatesNotCoveredByApplications,
   nonShiftUnannouncedLeaveDates,
@@ -647,6 +648,25 @@ describe('rosterUnannouncedLeaveDates', () => {
       [],
       new Date(2026, 9, 16),
     )).toEqual(['2026-10-14']);
+  });
+});
+
+describe('rosterUnannouncedLeaveDatesForMonth', () => {
+  it('uses the shift assigned to each calendar date and excludes dates with a punch', () => {
+    const attendance = new Map<string, AttendanceDailyRecord>([
+      ['emp-00000218|2026-09-01', { PunchIn: '2026-09-01T09:00:00', PunchOut: '2026-09-01T17:00:00' } as AttendanceDailyRecord],
+    ]);
+    const shifts = Array.from({ length: 30 }, () => 'M');
+    shifts[2] = 'OFF';
+
+    expect(rosterUnannouncedLeaveDatesForMonth(
+      'EMP-00000218',
+      shifts,
+      ['2026-09-01', '2026-09-03', '2026-09-04'],
+      attendance,
+      [],
+      new Date(2026, 8, 30),
+    )).toEqual(['2026-09-04']);
   });
 });
 
