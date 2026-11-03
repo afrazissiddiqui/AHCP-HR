@@ -29,6 +29,7 @@ import {
   rosterUnannouncedLeaveApplicationBalance,
   rosterUnannouncedLeaveBalance,
   rosterUnannouncedLeaveDates,
+  rosterUnannouncedLeaveDateRanges,
   unannouncedLeaveDatesNotCoveredByApplications,
   nonShiftUnannouncedLeaveDates,
   trackedEmployeeUnannouncedLeaveDates,
@@ -677,7 +678,7 @@ describe('non-shift unannounced leave detection', () => {
 });
 
 describe('unannounced leave posting helpers', () => {
-  it('collects all detected dates in one sorted leave application range', () => {
+  it('sorts and deduplicates detected leave dates', () => {
     expect(rosterUnannouncedLeaveDateRange([
       '2026-10-11',
       '2026-08-04',
@@ -687,6 +688,23 @@ describe('unannounced leave posting helpers', () => {
       '2026-08-04',
       '2026-10-04',
       '2026-10-11',
+    ]);
+  });
+
+  it('groups only consecutive detected dates into leave request ranges', () => {
+    expect(rosterUnannouncedLeaveDateRanges([
+      '2026-10-04',
+      '2026-10-03',
+      '2026-10-01',
+      '2026-10-02',
+      '2026-10-06',
+      '2026-10-08',
+      '2026-10-09',
+      '2026-10-04',
+    ])).toEqual([
+      ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04'],
+      ['2026-10-06'],
+      ['2026-10-08', '2026-10-09'],
     ]);
   });
 

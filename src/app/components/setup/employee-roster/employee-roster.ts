@@ -730,6 +730,25 @@ export function rosterUnannouncedLeaveDateRange(dates: string[]): string[] {
   return [...new Set(dates)].sort();
 }
 
+export function rosterUnannouncedLeaveDateRanges(dates: string[]): string[][] {
+  const sortedDates = rosterUnannouncedLeaveDateRange(dates);
+  const ranges: string[][] = [];
+
+  for (const date of sortedDates) {
+    const currentRange = ranges[ranges.length - 1];
+    const previousDate = currentRange?.[currentRange.length - 1];
+    const previousTime = previousDate ? Date.parse(`${previousDate}T00:00:00Z`) : Number.NaN;
+    const currentTime = Date.parse(`${date}T00:00:00Z`);
+    if (currentRange && currentTime - previousTime === 86_400_000) {
+      currentRange.push(date);
+    } else {
+      ranges.push([date]);
+    }
+  }
+
+  return ranges;
+}
+
 export function rosterUnannouncedLeaveBalance(
   detail: ApplicationFormDetail | undefined,
   additionalDays = 0,
@@ -1837,14 +1856,16 @@ export class EmployeeRosterComponent implements OnInit {
       return;
     }
 
-    const firstDate = dates[0];
-    const lastDate = dates[dates.length - 1];
+    const dateRanges = rosterUnannouncedLeaveDateRanges(dates);
+    const rangeLabel = dateRanges
+      .map(([firstDate, lastDate]) => firstDate === lastDate ? firstDate : `${firstDate} to ${lastDate}`)
+      .join(', ');
     this.confirmingUnannouncedLeave.set(true);
     let confirmed: boolean;
     try {
       confirmed = await this.alertService.confirmWarning(
         'Post Unannounced Leave?',
-        `Create one Unannounced Leave request for ${employee.EmployeeName} covering ${firstDate} to ${lastDate}, with ${dates.length} detected leave day(s)?`,
+        `Create ${dateRanges.length} Unannounced Leave request(s) for ${employee.EmployeeName} covering ${rangeLabel}, with ${dates.length} detected leave day(s)?`,
         'Post Leave Request',
       );
     } finally {
@@ -1921,12 +1942,16 @@ export class EmployeeRosterComponent implements OnInit {
       return;
     }
     const totalDays = selectedEntries.reduce((total, entry) => total + entry.pendingDates.length, 0);
+    const totalRequests = selectedEntries.reduce(
+      (total, entry) => total + rosterUnannouncedLeaveDateRanges(entry.pendingDates).length,
+      0,
+    );
     this.unpaidLeaveReportPosting.set(true);
     let confirmed = false;
     try {
       confirmed = await this.alertService.confirmWarning(
         'Post Unannounced Leave?',
-        `Create one leave request for each of ${selectedEntries.length} selected employee(s), covering ${totalDays} unposted leave day(s) in ${this.unpaidLeaveReportMonth()}?`,
+        `Create ${totalRequests} leave request(s) for ${selectedEntries.length} selected employee(s), covering ${totalDays} unposted leave day(s) in ${this.unpaidLeaveReportMonth()}?`,
         'Post Selected Leave',
       );
     } finally {
@@ -1947,6 +1972,7 @@ export class EmployeeRosterComponent implements OnInit {
               return of({
                 employee,
                 successfulDates: [],
+                successfulRequestCount: 0,
                 postingError: new Error('Employee profile details are unavailable.'),
                 profileError: null,
               });
@@ -1961,13 +1987,23 @@ export class EmployeeRosterComponent implements OnInit {
               switchMap((postResult) => {
                 const successfulDates = postResult.successfulDates;
                 const postingError = postResult.results.find((result) => result.error !== null)?.error ?? null;
+                const successfulRequestCount = postResult.results
+                  .filter((result) => result.error === null)
+                  .length;
                 if (!successfulDates.length) {
-                  return of({ employee, successfulDates, postingError, profileError: null });
+                  return of({
+                    employee,
+                    successfulDates,
+                    successfulRequestCount,
+                    postingError,
+                    profileError: null,
+                  });
                 }
                 return this.updateProfileAfterPostedUnannouncedLeave(employee, successfulDates).pipe(
                   map((profileResult) => ({
                     employee,
                     successfulDates,
+                    successfulRequestCount,
                     postingError,
                     profileError: profileResult.profileError,
                   })),
@@ -1976,6 +2012,7 @@ export class EmployeeRosterComponent implements OnInit {
               catchError((postingError: unknown) => of({
                 employee,
                 successfulDates: [],
+                successfulRequestCount: 0,
                 postingError,
                 profileError: null,
               })),
@@ -2014,15 +2051,17 @@ export class EmployeeRosterComponent implements OnInit {
         ];
         if (failures.length) {
           const successfulDays = successfulResults.reduce((total, result) => total + result.successfulDates.length, 0);
+          const successfulRequests = results.reduce((total, result) => total + result.successfulRequestCount, 0);
           this.alertService.error(
             'Unannounced Leave Posting Completed with Issues',
-            `${successfulResults.length} request(s) for ${successfulDays} day(s) posted. Issues:\n${failures.join('\n')}`,
+            `${successfulRequests} request(s) for ${successfulDays} day(s) posted. Issues:\n${failures.join('\n')}`,
           );
         } else {
           const postedDays = successfulResults.reduce((total, result) => total + result.successfulDates.length, 0);
+          const postedRequests = results.reduce((total, result) => total + result.successfulRequestCount, 0);
           this.alertService.success(
             'Unannounced Leave Posted',
-            `${successfulResults.length} request(s) for ${postedDays} day(s) were posted successfully.`,
+            `${postedRequests} request(s) for ${postedDays} day(s) were posted successfully.`,
           );
         }
       },
@@ -2062,11 +2101,14 @@ export class EmployeeRosterComponent implements OnInit {
     knownLeaveType?: string,
     refreshLeaveListAfterPost = true,
   ): Observable<UnannouncedLeavePostResult> {
-    const dateRange = rosterUnannouncedLeaveDateRange(dates);
+    const dateRanges = rosterUnannouncedLeaveDateRanges(dates);
     const leaveType$ = knownLeaveType ? of(knownLeaveType) : this.ensureUnannouncedLeaveType();
     return leaveType$.pipe(
       switchMap((leaveType) => {
-        const postWithAvailableFormNumber = (duplicateAttempts: number): Observable<unknown | null> => {
+        const postWithAvailableFormNumber = (
+          dateRange: string[],
+          duplicateAttempts: number,
+        ): Observable<unknown | null> => {
           const sequence = formNumberSequence.value;
           formNumberSequence.value = (sequence + 1) % 10_000;
           const payload = this.buildUnannouncedLeavePayload(employee, leaveType, dateRange, sequence, 0);
@@ -2075,18 +2117,24 @@ export class EmployeeRosterComponent implements OnInit {
             retryRateLimitedRequest(),
             catchError((error: unknown) => {
               if (isDuplicateFormNumberError(error) && duplicateAttempts < 3) {
-                return postWithAvailableFormNumber(duplicateAttempts + 1);
+                return postWithAvailableFormNumber(dateRange, duplicateAttempts + 1);
               }
               return of(error);
             }),
           );
         };
 
-        return postWithAvailableFormNumber(0).pipe(
-          map((error) => {
-            const result = { dateRange, error };
-            const results = [result];
-            const successfulDates = result.error === null ? dateRange : [];
+        return from(dateRanges).pipe(
+          concatMap((dateRange) =>
+            postWithAvailableFormNumber(dateRange, 0).pipe(
+              map((error) => ({ dateRange, error })),
+            ),
+          ),
+          toArray(),
+          map((results) => {
+            const successfulDates = results
+              .filter((result) => result.error === null)
+              .flatMap((result) => result.dateRange);
             this.postedUnannouncedLeaveDateKeys.update((current) => {
               const next = new Set(current);
               for (const date of successfulDates) {

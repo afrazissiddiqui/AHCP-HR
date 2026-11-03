@@ -205,12 +205,12 @@ describe('AttendanceManagementService calculated working hours', () => {
     };
     let updated = false;
 
-    service.updateAttendanceRecord(payload.card_no, payload).subscribe(() => {
+    service.updateAttendanceRecord(203, payload).subscribe(() => {
       updated = true;
     });
 
     const request = httpMock.expectOne(
-      'http://alhafiz.vdc.services:8084/ahcp/public/api/attendance-raw-punch-update/00000003',
+      'http://alhafiz.vdc.services:8084/ahcp/public/api/attendance-raw-punch-update/203',
     );
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual(payload);

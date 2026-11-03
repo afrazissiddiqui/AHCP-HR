@@ -716,21 +716,30 @@ export class AttendanceManagmentComponent implements OnInit {
   }
 
   canUpdateAttendance(record: AttendanceDailyRecord | null | undefined): boolean {
-    return !!record?.CardNo ||
-      !!record?.Punches.some((punch) => punch.RecordId !== undefined && punch.RecordId !== null);
+    return !!record?.Punches.some((punch) =>
+      punch.RecordId !== undefined &&
+      punch.RecordId !== null &&
+      String(punch.RecordId).trim() !== '',
+    );
   }
 
   openAttendanceUpdate(record: AttendanceDailyRecord): void {
     const sourcePunch = record.Punches.find(
-      (punch) => punch.RecordId !== undefined && punch.RecordId !== null,
+      (punch) =>
+        punch.RecordId !== undefined &&
+        punch.RecordId !== null &&
+        String(punch.RecordId).trim() !== '',
     );
     const cardNo = record.CardNo || sourcePunch?.EmployeeId;
-    if (!cardNo) {
-      void this.alertService.warning('Cannot Update Attendance', 'The employee card number is missing.');
+    if (sourcePunch?.RecordId === undefined || sourcePunch.RecordId === null || !cardNo) {
+      void this.alertService.warning(
+        'Cannot Update Attendance',
+        'The attendance record ID or employee card number is missing.',
+      );
       return;
     }
 
-    this.attendanceUpdateRecordId = cardNo;
+    this.attendanceUpdateRecordId = sourcePunch.RecordId;
     const attendanceDateTime = toApiDateTimeValue(
       toDateTimeLocalValue(record.PunchOut || record.PunchIn || record.AttendanceDate),
     );
