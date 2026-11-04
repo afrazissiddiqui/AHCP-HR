@@ -22,7 +22,8 @@
             "index": "src/index.html",
             "tsConfig": "tsconfig.app.json",
             "allowedCommonJsDependencies": [
-              "sweetalert2"
+              "sweetalert2",
+              "qrcode"
             ],
             "assets": [
               "src/assets",
