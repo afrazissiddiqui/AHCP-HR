@@ -3,8 +3,11 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { forkJoin, from, last, of, Subscription } from 'rxjs';
-import { catchError, concatMap, finalize, map, mergeMap, toArray } from 'rxjs/operators';
-import { AttendanceManagementService } from '../../../../services/attendance-management.service';
+import { catchError, concatMap, finalize, map, toArray } from 'rxjs/operators';
+import {
+  AttendanceDailyRecord,
+  AttendanceManagementService,
+} from '../../../../services/attendance-management.service';
 import { AlertService } from '../../../../services/alert.service';
 import {
   ApplicationFormRecord,
@@ -601,77 +604,58 @@ export class AddOvertimeComponent implements OnInit {
     }
 
     this.hoursLoading.set(true);
-    this.hoursSubscription = from(employees).pipe(
-      mergeMap((employee) => {
-        const legacyCode = employee.detail?.loginDetails?.legacyCode || employee.ExtEmpNo || '';
-        return this.attendanceService.fetchCalculatedWorkingHoursByDate(
-          { mode: 'dateRange', fromDate, toDate },
-          legacyCode,
-        ).pipe(
-          map((hoursByDate) => ({
-            employee,
-            ...this.calculateMonthlyHours(employee, hoursByDate, fromDate, toDate),
-          })),
-          catchError(() => of({
-            employee,
-            workingHours: null,
-            shiftHours: null,
-            calculatedOvertimeHours: null,
-          })),
+    this.hoursSubscription = this.attendanceService.fetchRosterAttendance(
+      employees,
+      fromDate,
+      toDate,
+    ).pipe(
+      map((attendanceByEmployeeDay) => employees.map((employee) => ({
+        employee,
+        ...this.calculateMonthlyHours(employee, attendanceByEmployeeDay, fromDate, toDate),
+      }))),
+      catchError((error: unknown) => {
+        void this.alertService.error(
+          'Attendance Data Unavailable',
+          formatApiErrorMessage(error, 'Attendance data could not be loaded to calculate monthly overtime hours.'),
         );
-      }, 6),
+        return of(employees.map((employee) => ({
+          employee,
+          workingHours: null,
+          shiftHours: null,
+          calculatedOvertimeHours: null,
+        })));
+      }),
       finalize(() => {
         if (requestId === this.hoursRequestId) {
           this.hoursLoading.set(false);
         }
       }),
-    ).subscribe(({ employee, workingHours, shiftHours, calculatedOvertimeHours }) => {
+    ).subscribe((monthlyHours) => {
       if (requestId !== this.hoursRequestId || month !== this.selectedMonth()) {
         return;
       }
-      const key = this.employeeKey(employee);
-      this.employees.update((current) => current.map((item) =>
-        this.employeeKey(item) === key
-          ? { ...item, workingHours, shiftHours, calculatedOvertimeHours }
-          : item,
-      ));
+      const hoursByEmployee = new Map(monthlyHours.map(({ employee, ...hours }) => [
+        this.employeeKey(employee),
+        hours,
+      ]));
+      this.employees.update((current) => current.map((employee) => {
+        const hours = hoursByEmployee.get(this.employeeKey(employee));
+        return hours ? { ...employee, ...hours } : employee;
+      }));
     });
   }
 
   private calculateMonthlyHours(
     employee: OvertimeEmployee,
-    hoursByDate: Array<{ date: string; hoursWorked: string; hasPunch?: boolean }>,
+    attendanceByEmployeeDay: Map<string, AttendanceDailyRecord>,
     fromDate: string,
     toDate: string,
   ): Pick<OvertimeEmployee, 'workingHours' | 'shiftHours' | 'calculatedOvertimeHours'> {
-    const dailyHours = new Map<string, { hoursWorked: string; hasPunch: boolean }>();
-    for (const item of hoursByDate) {
-      const previous = dailyHours.get(item.date);
-      dailyHours.set(item.date, {
-        hoursWorked: item.hoursWorked || previous?.hoursWorked || '',
-        hasPunch: !!item.hasPunch || !!previous?.hasPunch,
-      });
-    }
-    const presentDates = new Set<string>();
     let totalWorkingMinutes = 0;
     let totalShiftMinutes = 0;
-    let hasWorkingHours = false;
+    let hasAttendance = false;
     let hasShiftHours = false;
-
-    for (const [date, attendance] of dailyHours) {
-      if (date < fromDate || date > toDate) {
-        continue;
-      }
-      if (attendance.hasPunch) {
-        presentDates.add(date);
-      }
-      const workedMinutes = this.durationToMinutes(attendance.hoursWorked);
-      if (workedMinutes === null) {
-        continue;
-      }
-      hasWorkingHours = true;
-      totalWorkingMinutes += workedMinutes;
-    }
+    const employeeAttendanceKey = `${employee.EmployeeCode.trim().toLocaleLowerCase()}|`;
 
     const employeeCode = this.normalizeEmployeeKey(employee.EmployeeCode);
     const shiftsByDate = new Map<string, string>();
@@ -685,8 +669,19 @@ export class AddOvertimeComponent implements OnInit {
       }
     }
 
-    for (const [date, shift] of shiftsByDate) {
-      if (!presentDates.has(date)) {
+    for (const [key, attendance] of attendanceByEmployeeDay) {
+      if (!key.startsWith(employeeAttendanceKey)) {
+        continue;
+      }
+      const date = attendance.AttendanceDate;
+      if (date < fromDate || date > toDate) {
+        continue;
+      }
+
+      hasAttendance = true;
+      totalWorkingMinutes += attendance.WorkingMinutes;
+      const shift = shiftsByDate.get(date);
+      if (shift === undefined) {
         continue;
       }
       const shiftMinutes = this.durationToMinutes(
@@ -700,10 +695,9 @@ export class AddOvertimeComponent implements OnInit {
     }
 
     return {
-      workingHours: hasWorkingHours ? this.formatDuration(totalWorkingMinutes) : null,
+      workingHours: hasAttendance ? this.formatDuration(totalWorkingMinutes) : null,
       shiftHours: hasShiftHours ? this.formatDuration(totalShiftMinutes) : null,
-      calculatedOvertimeHours: hasShiftHours
-      && hasWorkingHours
+      calculatedOvertimeHours: hasAttendance && hasShiftHours
         ? this.formatDuration(Math.max(0, totalWorkingMinutes - totalShiftMinutes))
         : null,
     };

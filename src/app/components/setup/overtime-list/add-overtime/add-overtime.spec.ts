@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { AttendanceManagementService } from '../../../../services/attendance-management.service';
+import {
+  AttendanceDailyRecord,
+  AttendanceManagementService,
+} from '../../../../services/attendance-management.service';
 import { AlertService } from '../../../../services/alert.service';
 import {
   ApplicationFormDetail,
@@ -93,9 +96,9 @@ describe('AddOvertimeComponent', () => {
     overtimeListService.postOvertimeEmployee.and.returnValue(of({}));
     attendanceService = jasmine.createSpyObj<AttendanceManagementService>(
       'AttendanceManagementService',
-      ['fetchCalculatedWorkingHoursByDate'],
+      ['fetchRosterAttendance'],
     );
-    attendanceService.fetchCalculatedWorkingHoursByDate.and.returnValue(of([]));
+    attendanceService.fetchRosterAttendance.and.returnValue(of(new Map()));
     workstationService = jasmine.createSpyObj<WorkstationService>(
       'WorkstationService',
       ['fetchWorkstations'],
@@ -122,7 +125,7 @@ describe('AddOvertimeComponent', () => {
 
   it('displays only employees with shift and overtime applicability set to Yes', () => {
     expect(applicationFormService.fetchEmployeeProfiles).toHaveBeenCalled();
-    expect(attendanceService.fetchCalculatedWorkingHoursByDate).toHaveBeenCalledTimes(1);
+    expect(attendanceService.fetchRosterAttendance).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.textContent).toContain('Ayesha Khan');
     expect(fixture.nativeElement.textContent).not.toContain('Bilal Ahmed');
     expect(fixture.nativeElement.textContent).not.toContain('Sara Ali');
@@ -212,9 +215,10 @@ describe('AddOvertimeComponent', () => {
     fixture.componentInstance.onMonthChange('2026-10');
 
     expect(fixture.componentInstance.selectedMonth()).toBe('2026-10');
-    expect(attendanceService.fetchCalculatedWorkingHoursByDate).toHaveBeenCalledWith(
-      { mode: 'dateRange', fromDate: '2026-10-01', toDate: '2026-10-31' },
-      '4023',
+    expect(attendanceService.fetchRosterAttendance).toHaveBeenCalledWith(
+      jasmine.arrayContaining([jasmine.objectContaining({ EmployeeCode: 'EMP-001' })]),
+      '2026-10-01',
+      '2026-10-31',
     );
   });
 
@@ -273,7 +277,7 @@ describe('AddOvertimeComponent', () => {
     expect(component.selectedEmployeeKeys().has('EMP-006')).toBeFalse();
   });
 
-  it('loads monthly working hours using the employee legacy code', () => {
+  it('calculates monthly working and shift hours from attendance records', () => {
     applicationFormService.fetchEmployeeProfiles.and.returnValue(of([{
       EmployeeCode: 'EMP-001',
       EmployeeName: 'Ayesha Khan',
@@ -360,21 +364,36 @@ describe('AddOvertimeComponent', () => {
         endTime: '18:00',
       },
     ]));
-    attendanceService.fetchCalculatedWorkingHoursByDate.and.returnValue(of([
-      { date: monthStart, hoursWorked: '10h', hasPunch: true },
-      { date: secondWorkedDate, hoursWorked: '7h', hasPunch: true },
-      { date: punchOnlyDate, hoursWorked: '', hasPunch: true },
-      { date: '2026-10-04', hoursWorked: '0h' },
-      { date: outsideWorkedDate, hoursWorked: '20h' },
-    ]));
+    const attendanceForDay = (date: string, workingMinutes: number): AttendanceDailyRecord => ({
+      EmployeeId: 'EMP-001',
+      EmployeeName: 'Ayesha Khan',
+      AttendanceDate: date,
+      PunchIn: '',
+      PunchOut: '',
+      PunchInDevice: '',
+      PunchOutDevice: '',
+      WorkingMinutes: workingMinutes,
+      WorkingHours: '',
+      AttendanceStatus: 'Present',
+      PunchCount: 1,
+      Punches: [],
+    });
+    attendanceService.fetchRosterAttendance.and.returnValue(of(new Map([
+      [`emp-001|${monthStart}`, attendanceForDay(monthStart, 600)],
+      [`emp-001|${secondWorkedDate}`, attendanceForDay(secondWorkedDate, 420)],
+      [`emp-001|${punchOnlyDate}`, attendanceForDay(punchOnlyDate, 0)],
+      ['emp-001|2026-10-04', attendanceForDay('2026-10-04', 0)],
+      [`emp-001|${outsideWorkedDate}`, attendanceForDay(outsideWorkedDate, 1200)],
+    ])));
 
     fixture.componentInstance.onMonthChange('2026-10');
     fixture.componentInstance.ngOnInit();
     fixture.detectChanges();
 
-    expect(attendanceService.fetchCalculatedWorkingHoursByDate).toHaveBeenCalledWith(
-      { mode: 'dateRange', fromDate: '2026-10-01', toDate: '2026-10-31' },
-      '4023',
+    expect(attendanceService.fetchRosterAttendance).toHaveBeenCalledWith(
+      jasmine.arrayContaining([jasmine.objectContaining({ EmployeeCode: 'EMP-001' })]),
+      '2026-10-01',
+      '2026-10-31',
     );
     expect(fixture.componentInstance.employees()[0].workingHours).toBe('17h');
     expect(fixture.componentInstance.employees()[0].shiftHours).toBe('25h');
