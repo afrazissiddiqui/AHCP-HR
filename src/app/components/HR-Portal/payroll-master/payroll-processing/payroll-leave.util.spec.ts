@@ -1,11 +1,29 @@
 import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
-import { countPayrollLeaveDays, payrollLeaveSearchEmployeeCode } from './payroll-leave.util';
+import {
+  computePayrollLeaveDeduction,
+  countPayrollLeaveDays,
+  payrollLeaveSearchEmployeeCode,
+} from './payroll-leave.util';
 
 describe('payrollLeaveSearchEmployeeCode', () => {
   it('formats numeric employee codes for the leave search API', () => {
     expect(payrollLeaveSearchEmployeeCode('EMP-00000033')).toBe('emp-00000033');
     expect(payrollLeaveSearchEmployeeCode('Emp-00000115')).toBe('emp-00000115');
+  });
+});
+
+describe('computePayrollLeaveDeduction', () => {
+  it('calculates the deduction using the selected month day count', () => {
+    expect(computePayrollLeaveDeduction(62000, 2, 2026, 10)).toBe(4000);
+  });
+
+  it('uses the leap-year day count for February', () => {
+    expect(computePayrollLeaveDeduction(29000, 1, 2024, 2)).toBe(1000);
+  });
+
+  it('returns zero for an invalid month', () => {
+    expect(computePayrollLeaveDeduction(62000, 2, 2026, 13)).toBe(0);
   });
 });
 

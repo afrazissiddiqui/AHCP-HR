@@ -6,6 +6,20 @@ export interface PayrollLeaveDayCounts {
   unpaid: number;
 }
 
+export function computePayrollLeaveDeduction(
+  grossSalary: number,
+  unpaidLeaveDays: number,
+  year: number,
+  month: number,
+): number {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    return 0;
+  }
+
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Math.trunc(unpaidLeaveDays * (grossSalary / daysInMonth));
+}
+
 export function payrollLeaveSearchEmployeeCode(employeeCode: string): string {
   const normalized = canonicalAttendanceKey(employeeCode);
   return /^\d+$/.test(normalized) ? `emp-${normalized}` : employeeCode.trim().toLowerCase();

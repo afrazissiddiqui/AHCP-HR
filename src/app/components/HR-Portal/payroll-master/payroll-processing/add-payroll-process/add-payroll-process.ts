@@ -51,6 +51,7 @@ import {
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
 import { sumSubmittedOvertimeHours } from '../payroll-overtime.util';
 import {
+  computePayrollLeaveDeduction,
   countPayrollLeaveDays,
   PayrollLeaveDayCounts,
   payrollLeaveSearchEmployeeCode,
@@ -1781,7 +1782,12 @@ export class AddPayrollProcessComponent implements OnInit {
       grossSalary,
       row.location,
     );
-    const leaveDeduction = Math.trunc(((grossSalary * 12) / 365) * row.unpaidLeaveDays);
+    const leaveDeduction = computePayrollLeaveDeduction(
+      grossSalary,
+      row.unpaidLeaveDays,
+      this.selectedYear(),
+      this.selectedMonth(),
+    );
     const costToCompany =
       grossSalary +
       fuelAllowance +
