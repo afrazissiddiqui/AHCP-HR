@@ -47,7 +47,6 @@ export interface AttendanceRawPunchUpdatePayload {
   card_no: string;
   punch_in: string;
   punch_out: string;
-  hours_worked: string;
   machine_id: string;
   status: string;
   attendance_date: string;
@@ -685,7 +684,6 @@ export class AttendanceManagementService {
       card_no,
       punch_in,
       punch_out,
-      hours_worked,
       machine_id,
       status,
       attendance_date,
@@ -697,10 +695,9 @@ export class AttendanceManagementService {
         card_no,
         punch_in,
         punch_out,
-        hours_worked,
         machine_id,
         status,
-        attendance_date,
+        attendance_date: attendance_date.slice(0, 10),
       },
     );
   }

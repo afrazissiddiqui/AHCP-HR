@@ -193,38 +193,38 @@ describe('AttendanceManagementService calculated working hours', () => {
     }
   });
 
-  it('updates an attendance record using its API ID and the supplied payload', () => {
+  it('updates an attendance record using its API ID and only supported fields', () => {
     const payload = {
       card_no: '00000003',
-      punch_in: '2026-10-28 09:00:00',
-      punch_out: '2026-10-28 17:30:00',
+      punch_in: '2026-11-04 09:00:00',
+      punch_out: '2026-11-04 17:30:00',
       hours_worked: '8h 30m',
       machine_id: '3',
       status: '01',
-      attendance_date: '2026-10-28 17:30:00',
-      Id: 203,
-      punch_id: 'punch-203',
-      created_at: '2026-10-01 08:00:00',
-      updated_at: '2026-10-27 12:00:00',
+      attendance_date: '2026-11-04 17:30:00',
+      Id: 23548,
+      id: 23548,
+      punch_id: 'punch-23548',
+      created_at: '2026-11-04 08:00:00',
+      updated_at: '2026-11-04 12:00:00',
     };
     let updated = false;
 
-    service.updateAttendanceRecord(203, payload).subscribe(() => {
+    service.updateAttendanceRecord(payload.id, payload).subscribe(() => {
       updated = true;
     });
 
     const request = httpMock.expectOne(
-      'http://alhafiz.vdc.services:8084/ahcp/public/api/attendance-raw-punch-update/203',
+      'http://alhafiz.vdc.services:8084/ahcp/public/api/attendance-raw-punch-update/23548',
     );
     expect(request.request.method).toBe('PUT');
     expect(request.request.body).toEqual({
       card_no: '00000003',
-      punch_in: '2026-10-28 09:00:00',
-      punch_out: '2026-10-28 17:30:00',
-      hours_worked: '8h 30m',
+      punch_in: '2026-11-04 09:00:00',
+      punch_out: '2026-11-04 17:30:00',
       machine_id: '3',
       status: '01',
-      attendance_date: '2026-10-28 17:30:00',
+      attendance_date: '2026-11-04',
     });
     request.flush({ message: 'updated' });
     expect(updated).toBe(true);

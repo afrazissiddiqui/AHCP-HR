@@ -179,15 +179,6 @@ export function indexLeaveDatesByType(
   return leaveDatesByEmployee;
 }
 
-function toDateTimeLocalValue(value: string): string {
-  const match = value.trim().match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
-  if (match) {
-    return `${match[1]}T${match[2]}`;
-  }
-  const date = value.trim().match(/^(\d{4}-\d{2}-\d{2})/);
-  return date ? `${date[1]}T00:00` : '';
-}
-
 function toApiDateTimeValue(value: string): string {
   const trimmed = value.trim();
   const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?/);
@@ -740,17 +731,13 @@ export class AttendanceManagmentComponent implements OnInit {
     }
 
     this.attendanceUpdateRecordId = sourcePunch.RecordId;
-    const attendanceDateTime = toApiDateTimeValue(
-      toDateTimeLocalValue(record.PunchOut || record.PunchIn || record.AttendanceDate),
-    );
     this.attendanceUpdateForm = {
       card_no: cardNo,
       punch_in: toApiDateTimeValue(record.PunchIn),
       punch_out: toApiDateTimeValue(record.PunchOut),
-      hours_worked: record.WorkingHours || formatWorkingDuration(record.WorkingMinutes),
       machine_id: sourcePunch?.DeviceNo ?? record.PunchInDevice ?? '',
       status: sourcePunch?.Status ?? '',
-      attendance_date: attendanceDateTime,
+      attendance_date: record.AttendanceDate.slice(0, 10),
     };
     this.attendanceUpdatePunchIn = toTimeInputValue(record.PunchIn);
     this.attendanceUpdatePunchOut = toTimeInputValue(record.PunchOut);
@@ -883,7 +870,6 @@ export class AttendanceManagmentComponent implements OnInit {
       card_no: '',
       punch_in: '',
       punch_out: '',
-      hours_worked: '',
       machine_id: '',
       status: '',
       attendance_date: '',
