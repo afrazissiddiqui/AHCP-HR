@@ -732,7 +732,11 @@ export class AttendanceManagementService {
     }
 
     return this.http
-      .get(`${apiUrl('attendance-raw-punch-list')}?${params.toString()}`, { responseType: 'text' })
+      .get(`${apiUrl('attendance-raw-punch-list')}?${params.toString()}`, {
+        responseType: 'text',
+        cache: 'no-store',
+        headers: new HttpHeaders({ 'Cache-Control': 'no-cache' }),
+      })
       .pipe(
         retry({
           count: ATTENDANCE_RATE_LIMIT_RETRIES,

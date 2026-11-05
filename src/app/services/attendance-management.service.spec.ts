@@ -278,6 +278,8 @@ describe('AttendanceManagementService calculated working hours', () => {
     const request = httpMock.expectOne((req) => req.urlWithParams.includes('from_date=2026-10-01'));
     const requestParams = new URL(request.request.urlWithParams).searchParams;
     expect(requestParams.get('to_date')).toBe('2026-10-31');
+    expect(request.request.cache).toBe('no-store');
+    expect(request.request.headers.get('Cache-Control')).toBe('no-cache');
     request.flush(JSON.stringify({
       data: [{
         card_no: '00001161',
