@@ -55,6 +55,28 @@ describe('OpenBaseDocumentsService', () => {
     req.flush(response);
   });
 
+  it('maps OpenCreQty from a purchase order line for Add IGP remaining quantity', () => {
+    service.fetchPurchaseOrders().subscribe((documents) => {
+      expect(documents).toHaveLength(1);
+      expect(documents[0].lines?.[0]?.remainingQuantity).toBe(90);
+    });
+
+    const req = httpMock.expectOne(apiUrl('get_po_records'));
+    req.flush([
+      {
+        DocNum: 'PO-1001',
+        DocumentLines: [
+          {
+            ItemCode: 'ITM-01',
+            Dscription: 'Item 1',
+            Quantity: 10,
+            OpenCreQty: '90.000000',
+          },
+        ],
+      },
+    ]);
+  });
+
   it('normalizes open delivery status so OGP can show the document', () => {
     service.fetchDeliveries().subscribe((documents) => {
       expect(documents).toHaveLength(1);

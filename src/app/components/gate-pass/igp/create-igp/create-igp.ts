@@ -43,6 +43,31 @@ export function normalizeGatePassString(value: string | number | null | undefine
   return text === '—' ? '' : text;
 }
 
+function normalizedQuantity(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+export function calculateIgpMaximumQuantity(documentQuantity: number): number {
+  return Number((normalizedQuantity(documentQuantity) * 1.1).toFixed(6));
+}
+
+export function calculateIgpQuantityLimit(remainingQuantity: number | null, documentQuantity: number): number {
+  return Number(
+    (normalizedQuantity(remainingQuantity ?? 0) + normalizedQuantity(documentQuantity) * 0.1).toFixed(6),
+  );
+}
+
+export function clampIgpQuantity(
+  quantity: number,
+  remainingQuantity: number | null,
+  documentQuantity: number,
+): number {
+  return Math.min(
+    normalizedQuantity(quantity),
+    calculateIgpQuantityLimit(remainingQuantity, documentQuantity),
+  );
+}
+
 function numericFieldFromDoc(value: string | undefined): string {
   const parsed = parseFloat(String(value ?? '').replace(/[^\d.]/g, ''));
   return Number.isFinite(parsed) ? String(parsed) : '';
@@ -399,7 +424,37 @@ export class CreateIgpComponent implements OnInit {
   }
 
   addLine(): void {
-    this.lines = [...this.lines, createEmptyIgpLineItem()];
+    const line = createEmptyIgpLineItem();
+    line.maximumQuantity = calculateIgpMaximumQuantity(line.qty);
+    this.lines = [...this.lines, line];
+  }
+
+  onDocumentQuantityChange(line: IgpLineItem, value: number | null): void {
+    line.qty = normalizedQuantity(Number(value) || 0);
+    line.maximumQuantity = calculateIgpMaximumQuantity(line.qty);
+    if (line.quantity !== null) {
+      line.quantity = clampIgpQuantity(line.quantity, line.remainingQuantity, line.qty);
+    }
+  }
+
+  onQuantityInput(line: IgpLineItem, event: Event): void {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) {
+      return;
+    }
+
+    const value = input.value === '' ? null : input.valueAsNumber;
+    if (value === null || !Number.isFinite(value)) {
+      line.quantity = null;
+      return;
+    }
+
+    line.quantity = clampIgpQuantity(value, line.remainingQuantity, line.qty);
+    input.value = String(line.quantity);
+  }
+
+  getQuantityLimit(line: IgpLineItem): number {
+    return calculateIgpQuantityLimit(line.remainingQuantity, line.qty);
   }
 
   removeLine(index: number): void {
@@ -530,8 +585,8 @@ export class CreateIgpComponent implements OnInit {
         packingCondition: l.packingCondition,
         productQuality: l.productQuality,
         uom: l.uom,
-        maximumQuantity: null,
-        remainingQuantity: null,
+        maximumQuantity: calculateIgpMaximumQuantity(Number(l.qty) || 0),
+        remainingQuantity: l.remainingQuantity ?? null,
         qty: Number(l.qty) || 0,
         quantity: null,
         info: l.info ?? '',
@@ -555,6 +610,15 @@ export class CreateIgpComponent implements OnInit {
 
     if (!this.lines.some((line) => !line.deleted)) {
       void this.alertService.validation('At least one line item is required.');
+      return;
+    }
+
+    const quantityExceedsLimit = this.lines.some((line) => {
+      const limit = this.getQuantityLimit(line);
+      return !line.deleted && limit !== null && line.quantity !== null && line.quantity > limit;
+    });
+    if (quantityExceedsLimit) {
+      void this.alertService.validation('Quantity cannot exceed Remaining Quantity plus 10% of Doc Quantity.');
       return;
     }
 
@@ -613,7 +677,12 @@ export class CreateIgpComponent implements OnInit {
     this.location = resolveGatePassLocation(emptyIfDash(record.location));
     this.employee = emptyIfDash(record.employee);
     this.remarks = emptyIfDash(record.remarks ?? '');
-    this.lines = record.lines.length ? record.lines.map((line) => ({ ...line })) : [];
+    this.lines = record.lines.length
+      ? record.lines.map((line) => ({
+          ...line,
+          maximumQuantity: calculateIgpMaximumQuantity(Number(line.qty) || 0),
+        }))
+      : [];
     this.hydrateLinesFromItemMaster();
   }
 

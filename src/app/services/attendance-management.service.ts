@@ -52,6 +52,14 @@ export interface AttendanceRawPunchUpdatePayload {
   attendance_date: string;
 }
 
+export interface AttendanceRawPunchAddPayload {
+  card_no: string;
+  punch_in: string;
+  punch_out: string;
+  machine_id: string;
+  attendance_date: string;
+}
+
 /** Lightweight row used for filtering, sorting, and pagination before page materialization. */
 export interface AttendanceSlotRef {
   employeeKey: string;
@@ -700,6 +708,17 @@ export class AttendanceManagementService {
         attendance_date: attendance_date.slice(0, 10),
       },
     );
+  }
+
+  addAttendanceRecord(payload: AttendanceRawPunchAddPayload): Observable<unknown> {
+    const { card_no, punch_in, punch_out, machine_id, attendance_date } = payload;
+    return this.http.post(apiUrl('attendance-raw-punch-add'), {
+      card_no,
+      punch_in,
+      punch_out,
+      machine_id,
+      attendance_date: attendance_date.slice(0, 10),
+    });
   }
 
   private fetchPunches(

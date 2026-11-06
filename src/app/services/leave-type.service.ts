@@ -8,6 +8,7 @@ export interface LeaveTypeRecord {
   name: string;
   code: string;
   description: string;
+  type?: string;
   status: number | string;
   [key: string]: unknown;
 }
@@ -19,6 +20,7 @@ export interface LeaveTypePayload {
   name: string;
   code: string;
   description: string;
+  type?: string;
   status: number;
 }
 
@@ -71,6 +73,7 @@ export class LeaveTypeService {
       name: payload.name,
       code: payload.code,
       description: payload.description,
+      type: payload.type,
       status: payload.status,
     });
   }
@@ -121,6 +124,7 @@ export class LeaveTypeService {
       name: this.pickString(item, ['name', 'Name']) || '',
       code: this.pickString(item, ['code', 'Code']) || '',
       description: this.pickString(item, ['description', 'Description']) || '',
+      type: this.pickString(item, ['type', 'Type', 'leave_type', 'leaveType']) || '',
       status: this.pickString(item, ['status', 'Status']) || 1,
     };
   }

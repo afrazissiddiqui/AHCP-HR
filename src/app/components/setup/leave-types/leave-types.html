@@ -44,6 +44,19 @@
               placeholder="Description"
             />
           </label>
+
+          <label class="field-block">
+            <span class="field-label">Type</span>
+            <select
+              class="field-input"
+              [ngModel]="formType()"
+              (ngModelChange)="formType.set($event)"
+              name="leave-type-type"
+            >
+              <option value="Paid">Paid</option>
+              <option value="Unpaid">Unpaid</option>
+            </select>
+          </label>
         </div>
 
         <div class="form-actions">
@@ -80,6 +93,7 @@
                   <th>Name</th>
                   <th>Code</th>
                   <th>Description</th>
+                  <th>Type</th>
                   <th>Status</th>
                   <th class="col-action">Action</th>
                 </tr>
@@ -91,6 +105,7 @@
                     <td>{{ cellValue(record, 'name') }}</td>
                     <td>{{ cellValue(record, 'code') }}</td>
                     <td>{{ cellValue(record, 'description') }}</td>
+                    <td>{{ cellValue(record, 'type') }}</td>
                     <td>{{ cellValue(record, 'status') }}</td>
                     <td class="col-action">
                       <div class="action-buttons">

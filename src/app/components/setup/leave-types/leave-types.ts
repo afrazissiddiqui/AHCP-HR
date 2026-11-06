@@ -27,6 +27,7 @@ export class LeaveTypesComponent implements OnInit {
   readonly editingId = signal<string | number | null>(null);
   readonly formName = signal('');
   readonly formDescription = signal('');
+  readonly formType = signal('Paid');
   readonly totalLeaveTypes = computed(() => this.leaveTypes().length);
 
   ngOnInit(): void {
@@ -119,6 +120,7 @@ export class LeaveTypesComponent implements OnInit {
           this.editingId.set(id);
           this.formName.set(detail.name || this.valueToText(record.name));
           this.formDescription.set(detail.description || this.valueToText(record.description));
+          this.formType.set(detail.type || this.valueToText(record.type) || 'Paid');
         },
         error: (error: unknown) => {
           void this.alertService.error(
@@ -171,7 +173,7 @@ export class LeaveTypesComponent implements OnInit {
       });
   }
 
-  cellValue(record: LeaveTypeRecord, field: 'name' | 'code' | 'description' | 'status'): string {
+  cellValue(record: LeaveTypeRecord, field: 'name' | 'code' | 'description' | 'type' | 'status'): string {
     const value = record[field];
     if (value === null || value === undefined || value === '') {
       return '—';
@@ -189,6 +191,7 @@ export class LeaveTypesComponent implements OnInit {
       name,
       code: name,
       description,
+      type: this.formType(),
       status: 1,
     };
 
@@ -215,6 +218,7 @@ export class LeaveTypesComponent implements OnInit {
     this.editingId.set(null);
     this.formName.set('');
     this.formDescription.set('');
+    this.formType.set('Paid');
   }
 
   private valueToText(value: unknown): string {

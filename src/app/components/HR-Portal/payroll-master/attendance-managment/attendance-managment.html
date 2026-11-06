@@ -191,6 +191,15 @@
           <span class="attendance-legend__item attendance-legend__item--time">Punch In / Out</span>
           <span class="attendance-legend__item attendance-legend__item--device">Status</span>
         </div>
+        <button
+          type="button"
+          class="attendance-export-btn"
+          (click)="exportToExcel()"
+          [disabled]="isExportDisabled"
+        >
+          <ui5-icon name="download" class="attendance-btn-icon" aria-hidden="true"></ui5-icon>
+          Import to Excel
+        </button>
       </header>
 
       <div
@@ -333,10 +342,10 @@
                     class="attendance-update-btn"
                     [disabled]="!canUpdateAttendance(row)"
                     (click)="openAttendanceUpdate(row)"
-                    title="Update existing attendance"
+                    [title]="isNewAttendanceRecord(row) ? 'Add attendance' : 'Update existing attendance'"
                   >
                     <ui5-icon name="edit" class="attendance-btn-icon" aria-hidden="true"></ui5-icon>
-                    Update
+                    {{ isNewAttendanceRecord(row) ? 'Add' : 'Update' }}
                   </button>
                 </td>
               </tr>
@@ -617,10 +626,10 @@
                     class="attendance-update-btn"
                     [disabled]="!canUpdateAttendance(dailyRecord)"
                     (click)="openAttendanceUpdate(dailyRecord)"
-                    title="Update attendance for this date"
+                    [title]="isNewAttendanceRecord(dailyRecord) ? 'Add attendance for this date' : 'Update attendance for this date'"
                   >
                     <ui5-icon name="edit" class="attendance-btn-icon" aria-hidden="true"></ui5-icon>
-                    Update
+                    {{ isNewAttendanceRecord(dailyRecord) ? 'Add' : 'Update' }}
                   </button>
                 </td>
               </tr>
@@ -702,7 +711,7 @@
       (click)="$event.stopPropagation()"
     >
       <div class="attendance-detail-modal__header js-modal-header">
-        <h2 id="attendance-update-title">Update Attendance</h2>
+        <h2 id="attendance-update-title">{{ attendanceUpdateIsNewRecord ? 'Add Attendance' : 'Update Attendance' }}</h2>
         <button
           type="button"
           class="attendance-close-btn"
@@ -729,7 +738,7 @@
         <div class="attendance-update-form__actions">
           <button type="button" class="btn-secondary" (click)="closeAttendanceUpdate()" [disabled]="updatingAttendance()">Cancel</button>
           <button type="submit" class="attendance-update-btn" [disabled]="updatingAttendance() || !isAttendanceUpdateValid()">
-            {{ updatingAttendance() ? 'Updating…' : 'Update Attendance' }}
+            {{ updatingAttendance() ? (attendanceUpdateIsNewRecord ? 'Adding…' : 'Updating…') : (attendanceUpdateIsNewRecord ? 'Add Attendance' : 'Update Attendance') }}
           </button>
         </div>
       </form>

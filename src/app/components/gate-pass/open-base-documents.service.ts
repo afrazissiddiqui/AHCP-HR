@@ -22,6 +22,7 @@ export interface BaseDocLinePayload {
   productQuality: string;
   uom: string;
   qty: number;
+  remainingQuantity?: number | null;
   lineTotal?: number;
   info: string;
   remarks: string;
@@ -1194,6 +1195,12 @@ export class OpenBaseDocumentsService {
         productQuality: this.pickString([line], ['productQuality', 'product_quality', 'ProductQuality']),
         uom: this.pickString([line], ['uom', 'UOM', 'Uom', 'unit']),
         qty: this.pickNumber([line], ['qty', 'quantity', 'Qty', 'Quantity']),
+        remainingQuantity: this.pickOptionalNumber([line], [
+          'remainingQuantity',
+          'remaining_quantity',
+          'RemainingQuantity',
+          'OpenCreQty',
+        ]),
         lineTotal: this.pickNumber([line], ['lineTotal', 'LineTotal', 'total', 'Total']),
         info: this.pickString([line], ['info', 'Info']),
         remarks: this.pickString([line], ['remarks', 'Remarks', 'Comments', 'comments', 'U_Remarks']),
@@ -1216,5 +1223,15 @@ export class OpenBaseDocumentsService {
     const text = this.pickString(sources, keys);
     const parsed = Number.parseFloat(text);
     return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  private pickOptionalNumber(sources: Array<Record<string, unknown>>, keys: string[]): number | null {
+    const text = this.pickString(sources, keys);
+    if (!text) {
+      return null;
+    }
+
+    const parsed = Number.parseFloat(text);
+    return Number.isFinite(parsed) ? parsed : null;
   }
 }

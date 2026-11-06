@@ -9,6 +9,7 @@ import { ApplicationFormDetail, ApplicationFormRecord, ApplicationFormService } 
 import {
   AttendanceDailyRecord,
   AttendanceManagementService,
+  AttendanceRawPunchAddPayload,
   formatPunchTime,
   parseWorkingDurationMinutes,
 } from './attendance-management.service';
@@ -228,6 +229,29 @@ describe('AttendanceManagementService calculated working hours', () => {
     });
     request.flush({ message: 'updated' });
     expect(updated).toBe(true);
+  });
+
+  it('adds an attendance record for an employee with no punches using the add API', () => {
+    const payload: AttendanceRawPunchAddPayload = {
+      card_no: '00000003',
+      punch_in: '2026-11-06 09:15:00',
+      punch_out: '2026-11-06 18:00:00',
+      machine_id: '1',
+      attendance_date: '2026-11-06',
+    };
+    let added = false;
+
+    service.addAttendanceRecord(payload).subscribe(() => {
+      added = true;
+    });
+
+    const request = httpMock.expectOne(
+      'http://alhafiz.vdc.services:8084/ahcp/public/api/attendance-raw-punch-add',
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(payload);
+    request.flush({ message: 'added' });
+    expect(added).toBe(true);
   });
 
   it('keeps the employee card number on generated absent attendance slots', () => {

@@ -19,6 +19,7 @@ import {
   AttendanceManagementService,
   AttendanceQuery,
   AttendanceQueryMode,
+  AttendanceRawPunchAddPayload,
   AttendanceRawPunchUpdatePayload,
   AttendanceSlotRef,
   formatIsoDate,
@@ -66,6 +67,18 @@ interface DateRangeAttendanceRow {
 export function attendanceSearchUserId(searchText: string, queryMode: AttendanceQueryMode): string {
   const search = searchText.trim();
   return queryMode === 'dateRange' && /^(?:emp-)?\d+$/i.test(search) ? search : '';
+}
+
+export function buildAttendanceCsv(headers: readonly string[], rows: readonly (readonly unknown[])[]): string {
+  const escapeValue = (value: unknown): string => {
+    let text = value == null ? '' : String(value);
+    if (/^[\t\r ]*[=+\-@]/.test(text)) {
+      text = `'${text}`;
+    }
+    return `"${text.replaceAll('"', '""')}"`;
+  };
+
+  return `\uFEFF${[headers, ...rows].map((row) => row.map(escapeValue).join(',')).join('\r\n')}`;
 }
 
 export function calculateLeaveOverlapDays(
@@ -270,6 +283,7 @@ export class AttendanceManagmentComponent implements OnInit {
   attendanceUpdateForm: AttendanceRawPunchUpdatePayload = this.emptyAttendanceUpdateForm();
   attendanceUpdatePunchIn = '';
   attendanceUpdatePunchOut = '';
+  attendanceUpdateIsNewRecord = false;
   showAttendanceUpdateDialog = false;
 
   Math = Math;
@@ -529,6 +543,98 @@ export class AttendanceManagmentComponent implements OnInit {
     return !!this.selectedStatus || !!this.searchText.trim();
   }
 
+  get isExportDisabled(): boolean {
+    return this.loading() ||
+      this.loadingLeaveSummary() ||
+      (this.queryMode === 'dateRange' ? this.dateRangeRows.length === 0 : this.filteredSlotCount === 0);
+  }
+
+  exportToExcel(): void {
+    let headers: string[];
+    let rows: unknown[][];
+
+    if (this.queryMode === 'dateRange') {
+      const dates = this.dateRangeDates;
+      headers = [
+        'Employee Code',
+        'Employee Name',
+        ...dates.flatMap((date) => {
+          const label = this.formatDateRangeHeader(date);
+          return [`${label} Status`, `${label} Punch In`, `${label} Punch Out`, `${label} Working Hours`];
+        }),
+        'Total Working Hours',
+        'Working Days',
+        'Paid Leaves',
+        'Unpaid Leaves',
+      ];
+      rows = this.dateRangeRows.map((row) => [
+        row.employeeCode,
+        row.employeeName || '—',
+        ...dates.flatMap((date) => {
+          const slot = row.recordsByDate[date];
+          const leaveStatus = this.getDateRangeLeaveStatus(row.employeeKey, date);
+          return [
+            leaveStatus ?? slot?.status ?? '—',
+            slot?.punchIn ? formatPunchTime(slot.punchIn) : '—',
+            slot?.punchOut ? formatPunchTime(slot.punchOut) : '—',
+            slot ? slot.workingHours || formatWorkingDuration(slot.workingMinutes) : '—',
+          ];
+        }),
+        formatWorkingDuration(row.totalWorkingMinutes),
+        row.workingDays,
+        this.getDateRangePaidLeaveCount(row.employeeKey),
+        this.getDateRangeUnpaidLeaveCount(row.employeeKey),
+      ]);
+    } else {
+      headers = [
+        'User ID',
+        'Card No',
+        'Employee Name',
+        'Date',
+        'Punch In',
+        'Punch Out',
+        'In Device',
+        'Out Device',
+        'Working Minutes',
+        'Working Hours',
+        'Status',
+        'Punch Count',
+        'Punch Details',
+      ];
+      rows = this.attendanceService.materializeSlots(this.filteredSlots).map((record) => [
+        record.EmployeeId,
+        record.CardNo ?? '—',
+        record.EmployeeName || '—',
+        formatPunchDate(record.AttendanceDate),
+        formatPunchTime(record.PunchIn),
+        formatPunchTime(record.PunchOut),
+        record.PunchInDevice || '—',
+        record.PunchOutDevice || '—',
+        record.WorkingMinutes,
+        record.WorkingHours || formatWorkingDuration(record.WorkingMinutes),
+        this.getAttendanceRecordLeaveStatus(record) ?? record.AttendanceStatus,
+        record.PunchCount,
+        JSON.stringify(record.Punches),
+      ]);
+    }
+
+    const csv = buildAttendanceCsv(headers, rows);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const dateLabel = this.queryMode === 'dateRange'
+      ? `${this.fromDate}_${this.toDate}`
+      : this.queryMode === 'date'
+        ? this.selectedDate
+        : formatIsoDate(new Date());
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = `attendance_${dateLabel}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
   toggleSidebar(): void {
     this.layout.toggleSidebar();
   }
@@ -707,11 +813,25 @@ export class AttendanceManagmentComponent implements OnInit {
   }
 
   canUpdateAttendance(record: AttendanceDailyRecord | null | undefined): boolean {
-    return !!record?.Punches.some((punch) =>
+    if (!record) {
+      return false;
+    }
+
+    return record.Punches.some((punch) =>
       punch.RecordId !== undefined &&
       punch.RecordId !== null &&
       String(punch.RecordId).trim() !== '',
+    ) || (
+      this.isNewAttendanceRecord(record) &&
+      !!record.CardNo?.trim()
     );
+  }
+
+  isNewAttendanceRecord(record: AttendanceDailyRecord): boolean {
+    return record.AttendanceStatus === 'Absent' &&
+      record.Punches.length === 0 &&
+      !record.PunchIn &&
+      !record.PunchOut;
   }
 
   openAttendanceUpdate(record: AttendanceDailyRecord): void {
@@ -722,7 +842,8 @@ export class AttendanceManagmentComponent implements OnInit {
         String(punch.RecordId).trim() !== '',
     );
     const cardNo = record.CardNo || sourcePunch?.EmployeeId;
-    if (sourcePunch?.RecordId === undefined || sourcePunch.RecordId === null || !cardNo) {
+    const isNewRecord = !sourcePunch && this.isNewAttendanceRecord(record);
+    if ((!sourcePunch && !isNewRecord) || !cardNo) {
       void this.alertService.warning(
         'Cannot Update Attendance',
         'The attendance record ID or employee card number is missing.',
@@ -730,12 +851,13 @@ export class AttendanceManagmentComponent implements OnInit {
       return;
     }
 
-    this.attendanceUpdateRecordId = sourcePunch.RecordId;
+    this.attendanceUpdateIsNewRecord = isNewRecord;
+    this.attendanceUpdateRecordId = sourcePunch?.RecordId ?? null;
     this.attendanceUpdateForm = {
       card_no: cardNo,
       punch_in: toApiDateTimeValue(record.PunchIn),
       punch_out: toApiDateTimeValue(record.PunchOut),
-      machine_id: sourcePunch?.DeviceNo ?? record.PunchInDevice ?? '',
+      machine_id: sourcePunch?.DeviceNo || record.PunchInDevice || '1',
       status: sourcePunch?.Status ?? '',
       attendance_date: record.AttendanceDate.slice(0, 10),
     };
@@ -752,6 +874,7 @@ export class AttendanceManagmentComponent implements OnInit {
     this.attendanceUpdateRecordId = null;
     this.attendanceUpdatePunchIn = '';
     this.attendanceUpdatePunchOut = '';
+    this.attendanceUpdateIsNewRecord = false;
   }
 
   closeAttendanceUpdateFromBackdrop(event: MouseEvent): void {
@@ -761,7 +884,7 @@ export class AttendanceManagmentComponent implements OnInit {
   }
 
   isAttendanceUpdateValid(): boolean {
-    return this.attendanceUpdateRecordId !== null &&
+    return (this.attendanceUpdateIsNewRecord || this.attendanceUpdateRecordId !== null) &&
       !!this.attendanceUpdateForm.card_no.trim() &&
       !!this.attendanceUpdateForm.attendance_date.trim() &&
       (!!this.attendanceUpdatePunchIn || !!this.attendanceUpdatePunchOut);
@@ -769,36 +892,71 @@ export class AttendanceManagmentComponent implements OnInit {
 
   saveAttendanceUpdate(): void {
     const id = this.attendanceUpdateRecordId;
-    if (id === null || !this.isAttendanceUpdateValid()) {
+    if (!this.isAttendanceUpdateValid()) {
       void this.alertService.validation('Enter a punch-in or punch-out time to update attendance.');
       return;
     }
+    if (!this.attendanceUpdateIsNewRecord && id === null) {
+      void this.alertService.validation('The attendance record is missing.');
+      return;
+    }
 
+    const isNewRecord = this.attendanceUpdateIsNewRecord;
+    const punchIn = combineDateAndTime(this.attendanceUpdateForm.attendance_date, this.attendanceUpdatePunchIn);
+    const punchOut = combineDateAndTime(this.attendanceUpdateForm.attendance_date, this.attendanceUpdatePunchOut);
     const payload: AttendanceRawPunchUpdatePayload = {
       ...this.attendanceUpdateForm,
-      punch_in: combineDateAndTime(this.attendanceUpdateForm.attendance_date, this.attendanceUpdatePunchIn),
-      punch_out: combineDateAndTime(this.attendanceUpdateForm.attendance_date, this.attendanceUpdatePunchOut),
+      punch_in: punchIn,
+      punch_out: punchOut,
     };
+    const addPayload: AttendanceRawPunchAddPayload = {
+      card_no: payload.card_no,
+      punch_in: payload.punch_in,
+      punch_out: payload.punch_out,
+      machine_id: payload.machine_id,
+      attendance_date: payload.attendance_date,
+    };
+
     this.updatingAttendance.set(true);
-    this.attendanceService.updateAttendanceRecord(id, payload).subscribe({
+    const onSave = {
       next: () => {
         this.updatingAttendance.set(false);
         this.showAttendanceUpdateDialog = false;
         this.attendanceUpdateRecordId = null;
         this.attendanceUpdatePunchIn = '';
         this.attendanceUpdatePunchOut = '';
+        this.attendanceUpdateIsNewRecord = false;
         this.closeViewDialog();
-        this.alertService.success('Attendance Updated', 'The attendance record was updated successfully.');
+        this.alertService.success(
+          isNewRecord ? 'Attendance Added' : 'Attendance Updated',
+          isNewRecord
+            ? 'The attendance record was added successfully.'
+            : 'The attendance record was updated successfully.',
+        );
         this.loadRecords();
       },
       error: (error: unknown) => {
         this.updatingAttendance.set(false);
         void this.alertService.error(
-          'Update Failed',
-          formatApiErrorMessage(error, 'Failed to update the attendance record.'),
+          isNewRecord ? 'Add Failed' : 'Update Failed',
+          formatApiErrorMessage(
+            error,
+            isNewRecord
+              ? 'Failed to add the attendance record.'
+              : 'Failed to update the attendance record.',
+          ),
         );
       },
-    });
+    };
+
+    if (this.attendanceUpdateIsNewRecord) {
+      this.attendanceService.addAttendanceRecord(addPayload).subscribe(onSave);
+    } else if (id !== null) {
+      this.attendanceService.updateAttendanceRecord(id, payload).subscribe(onSave);
+    } else {
+      this.updatingAttendance.set(false);
+      void this.alertService.validation('The attendance record is missing.');
+    }
   }
 
   viewDateRangeRecord(row: DateRangeAttendanceRow): void {

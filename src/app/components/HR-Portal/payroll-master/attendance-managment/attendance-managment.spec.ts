@@ -1,6 +1,20 @@
 import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
-import { attendanceSearchUserId, calculateLeaveOverlapDays, indexLeaveDatesByType } from './attendance-managment';
+import {
+  attendanceSearchUserId,
+  buildAttendanceCsv,
+  calculateLeaveOverlapDays,
+  indexLeaveDatesByType,
+} from './attendance-managment';
+
+describe('buildAttendanceCsv', () => {
+  it('writes all columns, escapes CSV values, and prevents spreadsheet formula execution', () => {
+    expect(buildAttendanceCsv(
+      ['Employee Name', 'Punch Details'],
+      [['=HYPERLINK("https://example.com")', 'Device "A"']],
+    )).toBe('\uFEFF"Employee Name","Punch Details"\r\n"\'=HYPERLINK(""https://example.com"")","Device ""A"""');
+  });
+});
 
 describe('attendanceSearchUserId', () => {
   it('uses exact numeric employee searches to scope date-range requests', () => {
