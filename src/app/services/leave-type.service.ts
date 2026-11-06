@@ -8,7 +8,7 @@ export interface LeaveTypeRecord {
   name: string;
   code: string;
   description: string;
-  type?: string;
+  type: string;
   status: number | string;
   [key: string]: unknown;
 }

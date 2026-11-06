@@ -191,7 +191,7 @@ export class LeaveTypesComponent implements OnInit {
       name,
       code: name,
       description,
-      type: this.formType(),
+      type: this.formType().trim(),
       status: 1,
     };
 
