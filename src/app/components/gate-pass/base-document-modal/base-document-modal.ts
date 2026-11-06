@@ -185,9 +185,13 @@ export class BaseDocumentModalComponent implements OnChanges, OnDestroy {
 
   private filterOpenDocuments(documents: OpenBaseDocument[], branchCodes: string[]): OpenBaseDocument[] {
     const isOgpDelivery = this.gatePassModule === 'ogp' && this.documentType === 'Delivery';
+    const isIgpPurchaseOrder = this.gatePassModule === 'igp' && this.documentType === 'Purchase Order';
+    const documentsToShow = isIgpPurchaseOrder
+      ? documents.filter((doc) => doc.docType?.trim() === 'I')
+      : documents;
     const openDocs = isOgpDelivery
-      ? documents
-      : documents.filter((doc) => doc.status === undefined || doc.status === 'O');
+      ? documentsToShow
+      : documentsToShow.filter((doc) => doc.status === undefined || doc.status === 'O');
     if (!branchCodes.length) {
       return openDocs;
     }

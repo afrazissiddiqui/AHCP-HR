@@ -63,9 +63,9 @@
               <input
                 id="crushed-risen-crc-number"
                 type="text"
-                [readonly]="isEditing()"
+                readonly
+                [placeholder]="isEditing() ? '' : 'System generated'"
                 [ngModel]="headerForm().crcNumber"
-                (ngModelChange)="updateHeaderField('crcNumber', $event)"
               />
             </div>
             <div class="sir-field-row">
@@ -73,9 +73,9 @@
               <input
                 id="crushed-risen-series"
                 type="text"
-                [readonly]="isEditing()"
+                readonly
+                [placeholder]="isEditing() ? '' : 'System generated'"
                 [ngModel]="headerForm().series"
-                (ngModelChange)="updateHeaderField('series', $event)"
               />
             </div>
             <div class="sir-field-row">

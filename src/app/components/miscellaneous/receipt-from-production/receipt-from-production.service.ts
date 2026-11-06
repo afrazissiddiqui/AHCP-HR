@@ -578,11 +578,11 @@ export class ReceiptFromProductionService {
                 ? this.pickString(firstBatch, ['BatchNum', 'batchNumber', 'batch_number'])
                 : this.pickString(line, ['SerialNum', 'batchNumber', 'BatchNum']),
               itemColor: this.pickString(line, ['U_ItemColor', 'itemColor', 'Colour', 'Color']),
-              material: this.pickString(line, ['U_Material', 'material', 'Material']),
+              material: this.pickString(line, ['SWW', 'U_Material', 'material', 'Material']),
               manufacturingDate: this.pickDate(line, ['MnfDate', 'ManufactureDate', 'MfgDate', 'manufacturingDate']) ||
                 (firstBatch ? this.pickDate(firstBatch, ['MnfDate', 'ManufactureDate', 'MfgDate', 'manufacturingDate']) : ''),
-              expiryDate: this.pickDate(line, ['ExpiryDate', 'expiry_date', 'expiryDate']) ||
-                (firstBatch ? this.pickDate(firstBatch, ['ExpiryDate', 'expiry_date', 'expiryDate']) : ''),
+              expiryDate: this.pickDate(line, ['ExpDate', 'ExpiryDate', 'expiry_date', 'expiryDate']) ||
+                (firstBatch ? this.pickDate(firstBatch, ['ExpDate', 'ExpiryDate', 'expiry_date', 'expiryDate']) : ''),
             };
           });
 

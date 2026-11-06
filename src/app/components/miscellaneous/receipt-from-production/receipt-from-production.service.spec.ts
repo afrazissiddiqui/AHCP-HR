@@ -167,10 +167,12 @@ describe('ReceiptFromProductionService', () => {
               ItemCode: 'P-100',
               Dscription: 'Preform 41.50 GMS PCO 1881',
               Quantity: '8448',
+              BatchNum: 'FSD-26-000001',
+              SWW: '19.5 ',
               U_ItemColor: 'Flint',
               U_Material: 'IR',
               MnfDate: '2026-07-01',
-              ExpiryDate: '2027-01-01',
+              ExpDate: '2027-01-01',
             },
           ],
         },
@@ -182,8 +184,9 @@ describe('ReceiptFromProductionService', () => {
       expect(rows[0].machineName).toBe('H-1');
       expect(rows[0].shift).toBe('A');
       expect(rows[0].items[0]).toEqual(jasmine.objectContaining({
+        batchNumber: 'FSD-26-000001',
         itemColor: 'Flint',
-        material: 'IR',
+        material: '19.5',
         manufacturingDate: '2026-07-01',
         expiryDate: '2027-01-01',
       }));

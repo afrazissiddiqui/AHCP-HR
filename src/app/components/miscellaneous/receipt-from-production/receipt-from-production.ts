@@ -144,7 +144,7 @@ export class ReceiptFromProduction implements OnInit {
     const displayValue = (value: string | number | null | undefined): string =>
       escapeHtml(value === null || value === undefined || value === '' ? '—' : value);
     const stickers = (await Promise.all(row.items.map(async (item, index) => {
-      const stickerId = `P-${row.docNum}-${String(index + 1).padStart(3, '0')}`;
+      const stickerId = item.batchNumber || `P-${row.docNum}-${String(index + 1).padStart(3, '0')}`;
       const productionDate = item.manufacturingDate || row.docDate;
       const qrCode = await QRCode.toDataURL(JSON.stringify({
         stickerId,
@@ -173,11 +173,11 @@ export class ReceiptFromProduction implements OnInit {
               <div class="sticker-field"><label>Product Description</label><strong>${displayValue(item.itemDescription || item.itemCode)}</strong></div>
               <div class="sticker-field"><label>Colour</label><strong>${displayValue(item.itemColor)}</strong></div>
               <div class="sticker-field"><label>Machine</label><strong>${displayValue(row.machineName)}</strong></div>
-              <div class="sticker-field"><label>Material</label><strong>${displayValue(item.material)}</strong></div>
-              <div class="sticker-field"><label>Production Date &amp; Time</label><strong>${displayValue(this.formatStickerDate(productionDate))} ${displayValue(this.formatStickerTime(row.productionTime))}</strong></div>
+              <div class="sticker-field"><label>Item Gram</label><strong>${displayValue(item.material)}</strong></div>
+              <div class="sticker-field"><label>Production Date</label><strong>${displayValue(this.formatStickerDate(productionDate))}</strong></div>
               <div class="sticker-field"><label>Shift</label><strong>${displayValue(row.shift)}</strong></div>
               <div class="sticker-field"><label>Quantity (PCS)</label><strong>${displayValue(item.quantity.toLocaleString('en-US', { maximumFractionDigits: 2 }))}</strong></div>
-              <div class="sticker-field"><label>Best Before</label><strong>${displayValue(this.formatStickerDate(item.expiryDate || row.docDueDate))}</strong></div>
+              <div class="sticker-field"><label>Best Before</label><strong>${displayValue(this.formatStickerDate(item.expiryDate))}</strong></div>
             </div>
             <div class="sticker-qr"><img src="${qrCode}" alt="QR code for ${escapeHtml(stickerId)}"></div>
           </div>

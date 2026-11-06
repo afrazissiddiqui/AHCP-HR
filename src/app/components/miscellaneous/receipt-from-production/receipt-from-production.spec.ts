@@ -67,7 +67,7 @@ describe('ReceiptFromProduction', () => {
           itemColor: 'Flint',
           material: 'IR',
           manufacturingDate: '2026-07-01',
-          expiryDate: '2027-01-01',
+          expiryDate: '',
         },
         {
           lineNum: '1',
@@ -106,9 +106,15 @@ describe('ReceiptFromProduction', () => {
     expect(printedHtml).toContain('Preform 41.50 GMS PCO 1881');
     expect(printedHtml).toContain('Flint');
     expect(printedHtml).toContain('H-1');
+    expect(printedHtml).toContain('<label>Item Gram</label>');
     expect(printedHtml).toContain('IR');
+    expect(printedHtml).toContain('<label>Production Date</label><strong>01-07-2026</strong>');
+    expect(printedHtml).not.toContain('Production Date &amp; Time');
+    expect(printedHtml).toContain('<label>Best Before</label><strong>—</strong>');
     expect(printedHtml.match(/class="sticker"/g)?.length).toBe(2);
-    expect(qrPayloads.map((payload) => payload.stickerId)).toEqual(['P-1001-001', 'P-1001-002']);
+    expect(printedHtml).toContain('BATCH-1');
+    expect(printedHtml).toContain('BATCH-2');
+    expect(qrPayloads.map((payload) => payload.stickerId)).toEqual(['BATCH-1', 'BATCH-2']);
     expect(qrPayloads[0].batchNumber).toBe('BATCH-1');
     expect(qrPayloads[1].batchNumber).toBe('BATCH-2');
     expect(printDocument.open).toHaveBeenCalled();
