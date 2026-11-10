@@ -119,6 +119,26 @@ describe('IgpComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('IGP details');
   });
 
+  it('displays the sum of line Quantity values in the Total qty column', () => {
+    const record = {
+      lines: [
+        { quantity: 10 },
+        { quantity: null },
+        { quantity: 5 },
+      ],
+    } as unknown as IgpRecord;
+
+    expect(component.formatCell(record, 'totalQty')).toBe('15');
+  });
+
+  it('displays Null when no line Quantity values are provided', () => {
+    const record = {
+      lines: [{ quantity: null }],
+    } as unknown as IgpRecord;
+
+    expect(component.formatCell(record, 'totalQty')).toBe('Null');
+  });
+
   it('navigates to the edit screen when Update is clicked', () => {
     const record = {
       Id: 101,

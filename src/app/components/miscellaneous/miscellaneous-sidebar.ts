@@ -62,6 +62,12 @@ export const MISCELLANEOUS_SIDEBAR_SECTIONS: SidebarSection[] = [
         route: '/miscellaneous/crushed-risen-consumption',
         access: { moduleSlug: 'purchase_request_form', action: 'list' } as AccessRequirement,
       },
+      {
+        id: 'miscellaneous-crushed-risen-saving',
+        label: 'Crushed Risen Saving',
+        route: '/miscellaneous/crushed-risen-saving',
+        access: { moduleSlug: 'purchase_request_form', action: 'list' } as AccessRequirement,
+      },
     ],
   },
 ];
@@ -82,6 +88,9 @@ export function miscellaneousActiveItemFromUrl(url: string): string {
   }
   if (url.includes('/miscellaneous/crushed-risen-consumption')) {
     return 'miscellaneous-crushed-risen-consumption';
+  }
+  if (url.includes('/miscellaneous/crushed-risen-saving')) {
+    return 'miscellaneous-crushed-risen-saving';
   }
   if (url.includes('/miscellaneous/delivery')) {
     return 'miscellaneous-delivery';

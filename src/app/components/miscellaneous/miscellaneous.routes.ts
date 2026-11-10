@@ -17,6 +17,8 @@ import { IssueFromProductionListComponent } from '../setup/issue-from-production
 import { PurchaseOrderListComponent } from '../setup/purchase-order-list/purchase-order-list';
 import { CrushedRisenConsumptionComponent } from '../setup/crushed-risen-consumption/crushed-risen-consumption';
 import { CrushedRisenConsumptionListComponent } from '../setup/crushed-risen-consumption-list/crushed-risen-consumption-list';
+import { CrushedRisenSavingComponent } from '../setup/crushed-risen-saving/crushed-risen-saving';
+import { CrushedRisenSavingListComponent } from '../setup/crushed-risen-saving-list/crushed-risen-saving-list';
 
 export const miscellaneousRoutes: Routes = [
   {
@@ -72,6 +74,21 @@ export const miscellaneousRoutes: Routes = [
         path: 'crushed-risen-consumption/edit/:id',
         component: CrushedRisenConsumptionComponent,
         data: { title: 'Update Crushed Risen Consumption' },
+      },
+      {
+        path: 'crushed-risen-saving',
+        component: CrushedRisenSavingListComponent,
+        data: { title: 'Crushed Risen Saving List' },
+      },
+      {
+        path: 'crushed-risen-saving/create',
+        component: CrushedRisenSavingComponent,
+        data: { title: 'Crushed Risen Saving' },
+      },
+      {
+        path: 'crushed-risen-saving/edit/:id',
+        component: CrushedRisenSavingComponent,
+        data: { title: 'Update Crushed Risen Saving' },
       },
       {
         path: 'receipt-from-production/create',

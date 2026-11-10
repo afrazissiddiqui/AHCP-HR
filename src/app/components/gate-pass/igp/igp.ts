@@ -44,6 +44,15 @@ export class IgpComponent implements OnInit {
   readonly listLoading = signal(true);
 
   formatCell(record: IgpRecord, key: IgpSortableKey): string {
+    if (key === 'totalQty') {
+      const quantities = record.lines
+        .map((line) => line.quantity)
+        .filter((quantity): quantity is number => quantity !== null && Number.isFinite(quantity));
+      return quantities.length
+        ? String(quantities.reduce((total, quantity) => total + quantity, 0))
+        : 'Null';
+    }
+
     return formatGatePassListCell(record[key] as string | number | null | undefined, key);
   }
 
