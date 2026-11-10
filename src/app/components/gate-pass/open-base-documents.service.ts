@@ -25,7 +25,6 @@ export interface BaseDocLinePayload {
   remainingQuantity?: number | null;
   unitPrice?: number;
   lineTotal?: number;
-  batchNumber?: string;
   info: string;
   remarks: string;
 }
@@ -1165,7 +1164,7 @@ export class OpenBaseDocumentsService {
 
     return rawLines
       .map((line) => {
-        const qty = this.pickNumber([line], ['qty', 'quantity', 'Qty', 'Quantity']);
+        const quantity = this.pickNumber([line], ['qty', 'quantity', 'Qty', 'Quantity']);
         const unitPrice = this.pickNumber([line], [
           'unitPrice',
           'UnitPrice',
@@ -1173,6 +1172,8 @@ export class OpenBaseDocumentsService {
           'InfoPrice',
           'Price',
           'price',
+          'PriceBefDi',
+          'priceBefDi',
         ]);
         const lineTotal = this.pickOptionalNumber([line], ['lineTotal', 'LineTotal', 'total', 'Total']);
 
@@ -1182,6 +1183,8 @@ export class OpenBaseDocumentsService {
             'itemName',
             'item_name',
             'ItemName',
+            'itemDescription',
+            'ItemDescription',
             'name',
             'Name',
             'description',
@@ -1199,23 +1202,23 @@ export class OpenBaseDocumentsService {
             'vendorName',
             'U_Vendor',
           ]),
-          department: this.pickString([line], ['department', 'Department', 'DepartmentName', 'department_name']),
+          department: this.pickString([line], [
+            'department',
+            'Department',
+            'DepartmentName',
+            'department_name',
+            'OcrCode',
+            'OcrCode2',
+          ]),
           accountCode: this.pickString([line], ['AccountCode', 'accountCode', 'GLAccount', 'glAccount', 'AcctCode']),
           taxCode: this.pickString([line], ['taxCode', 'TaxCode', 'VatGroup', 'vatGroup']),
           requiredDate: this.pickString([line], ['requiredDate', 'RequiredDate', 'ReqDate', 'reqDate']),
-          warehouse: this.pickString([line], [
-            'warehouse',
-            'Warehouse',
-            'warehouseCode',
-            'WarehouseCode',
-            'whsCode',
-            'WhsCode',
-          ]),
+          warehouse: this.pickString([line], ['warehouse', 'Warehouse', 'warehouseCode', 'WarehouseCode', 'whsCode', 'WhsCode']),
           category: this.pickString([line], ['category', 'Category']),
           packingCondition: this.pickString([line], ['packingCondition', 'packing_condition', 'PackingCondition']),
           productQuality: this.pickString([line], ['productQuality', 'product_quality', 'ProductQuality']),
           uom: this.pickString([line], ['uom', 'UOM', 'Uom', 'unit']),
-          qty,
+          qty: quantity,
           remainingQuantity: this.pickOptionalNumber([line], [
             'remainingQuantity',
             'remaining_quantity',
@@ -1223,8 +1226,7 @@ export class OpenBaseDocumentsService {
             'OpenCreQty',
           ]),
           unitPrice,
-          lineTotal: lineTotal ?? qty * unitPrice,
-          batchNumber: this.pickString([line], ['batchNumber', 'batch_number', 'BatchNumber', 'BatchNum']),
+          lineTotal: lineTotal ?? quantity * unitPrice,
           info: this.pickString([line], ['info', 'Info']),
           remarks: this.pickString([line], ['remarks', 'Remarks', 'Comments', 'comments', 'U_Remarks']),
         };

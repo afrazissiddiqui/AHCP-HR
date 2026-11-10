@@ -76,27 +76,27 @@ describe('PurchaseOrderListComponent', () => {
     const document = documentsService.mapApiRecordToOpenBaseDocument({
       DocNum: 'PR-1003',
       DocType: 'I',
-      CardName: 'Request Vendor',
       WhsCode: 'ITEM-WH',
       Comments: 'Header remarks',
       DocumentLines: [{
         ItemCode: 'ITEM-01',
         ItemName: 'Requested item',
         Vendor: 'Line Vendor',
-        Department: 'Operations',
+        OcrCode: 'Operations',
         TaxCode: 'VAT5',
         RequiredDate: '2026-10-20',
         WhsCode: 'LINE-WH',
         Remarks: 'Line remarks',
         Quantity: 2,
-        infoPrice: 150,
-        BatchNum: 'BATCH-01',
+        UnitPrice: 150,
+        Price: 125,
       }],
     });
     const row = listComponent.mapOpenDocumentToListItem(document);
 
     expect(row.remarks).toBe('Header remarks');
     expect(row.warehouse).toBe('ITEM-WH');
+    expect(row.vendor).toBe('Line Vendor');
     expect(row.items[0]).toMatchObject({
       itemCode: 'ITEM-01',
       vendor: 'Line Vendor',
@@ -108,9 +108,7 @@ describe('PurchaseOrderListComponent', () => {
       quantity: 2,
       unitPrice: 150,
       lineTotal: 300,
-      batchNumber: 'BATCH-01',
     });
-    expect(row.total).toBe(300);
   });
 
   it('builds a printable purchase request with escaped document and line-item content', () => {
@@ -149,6 +147,7 @@ describe('PurchaseOrderListComponent', () => {
     expect(document).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(document).toContain('Vendor &amp; Sons');
     expect(document).not.toContain('<script>alert(1)</script>');
+    expect(document).not.toContain('>Batch<');
   });
 
 });

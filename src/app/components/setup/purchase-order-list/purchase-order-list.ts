@@ -36,7 +36,6 @@ interface PurchaseOrderListItem {
     quantity: number;
     unitPrice: number;
     lineTotal: number;
-    batchNumber?: string;
   }>;
 }
 
@@ -131,9 +130,14 @@ export class PurchaseOrderListComponent implements OnInit {
       );
       const remarks = this.asString(record['remarks'] ?? record['Remarks'] ?? record['Comments'] ?? record['U_Remarks']);
       const quantity = this.toNumber(record['quantity'] ?? record['Quantity'] ?? record['qty'] ?? record['Qty'] ?? 0);
-      const unitPrice = this.toNumber(record['unitPrice'] ?? record['UnitPrice'] ?? record['infoPrice'] ?? record['InfoPrice'] ?? 0);
-      const lineTotal = this.toNumber(record['lineTotal'] ?? record['LineTotal'] ?? record['total'] ?? record['Total'] ?? quantity * unitPrice);
-      const batchNumber = this.asString(record['batchNumber'] ?? record['BatchNumber'] ?? record['batch'] ?? record['Batch'] ?? '');
+      const unitPrice = this.toNumber(
+        record['unitPrice'] ?? record['UnitPrice'] ?? record['infoPrice'] ?? record['InfoPrice'] ??
+          record['Price'] ?? record['price'] ?? record['PriceBefDi'] ?? record['priceBefDi'] ?? 0,
+      );
+      const lineTotalValue = record['lineTotal'] ?? record['LineTotal'] ?? record['total'] ?? record['Total'];
+      const lineTotal = lineTotalValue === undefined || lineTotalValue === null || lineTotalValue === ''
+        ? quantity * unitPrice
+        : this.toNumber(lineTotalValue);
 
       return {
         itemCode,
@@ -148,7 +152,6 @@ export class PurchaseOrderListComponent implements OnInit {
         quantity,
         unitPrice,
         lineTotal,
-        batchNumber: batchNumber || undefined,
       };
     });
 
@@ -158,9 +161,12 @@ export class PurchaseOrderListComponent implements OnInit {
     const docDate = this.asString(
       rawDocument['DocDate'] ?? rawDocument['docDate'] ?? document.docDate ?? document.date ?? '',
     );
-    const vendor = this.asString(
+    const headerVendor = this.asString(
       rawDocument['CardName'] ?? rawDocument['cardName'] ?? document.businessPartnerName ?? document.partner ?? document.businessPartnerCode ?? '—',
     );
+    const vendor = headerVendor === '—' || !headerVendor
+      ? items.find((item) => item.vendor)?.vendor || '—'
+      : headerVendor;
     const docType = this.normalizeDocType(rawDocument['DocType'] ?? rawDocument['docType'] ?? document.docType);
 
     return {
@@ -168,7 +174,7 @@ export class PurchaseOrderListComponent implements OnInit {
       docDate: displayDateSlash(docDate),
       docType,
       vendor,
-      warehouse: this.asString(document.store ?? ''),
+      warehouse: this.asString(document.store ?? '') || items.find((item) => item.warehouse)?.warehouse || '',
       itemCount: items.length,
       total: items.reduce((sum, item) => sum + item.lineTotal, 0),
       status: this.normalizeStatus(document.status ?? 'O'),
@@ -280,7 +286,7 @@ export class PurchaseOrderListComponent implements OnInit {
       escapeHtml(value === null || value === undefined || value === '' ? '—' : value);
     const headers = row.docType === 'S'
       ? ['Sr. No', 'Description', 'Vendor', 'Department', 'GL Account', 'Tax Code', 'Required Date', 'Warehouse', 'Remarks', 'Total']
-      : ['Sr. No', 'Item Code', 'Description', 'Vendor', 'Department', 'Tax Code', 'Required Date', 'Warehouse', 'Remarks', 'Quantity', 'Unit Price', 'Batch', 'Line Total'];
+      : ['Sr. No', 'Item Code', 'Description', 'Vendor', 'Department', 'Tax Code', 'Required Date', 'Warehouse', 'Remarks', 'Quantity', 'Unit Price', 'Line Total'];
     const itemRows = row.items.map((item, index) => {
       const values = row.docType === 'S'
         ? [
@@ -307,7 +313,6 @@ export class PurchaseOrderListComponent implements OnInit {
             item.remarks || row.remarks,
             item.quantity,
             this.formatAmount(item.unitPrice),
-            item.batchNumber,
             this.formatAmount(item.lineTotal),
           ];
       return `<tr>${values.map((value) => `<td>${displayValue(value)}</td>`).join('')}</tr>`;
