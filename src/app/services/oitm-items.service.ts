@@ -119,6 +119,7 @@ export class OitmItemsService {
       properties: this.pickProperties(item),
       uom: this.pickString([item], ['uom', 'UOM', 'Uom', 'unit', 'Unit']),
       availableQty: this.pickQtyValue(item),
+      onHand: this.pickQtyValue(item, ['OnHand', 'onHand', 'on_hand']),
       batches: this.pickBatches(item),
     };
   }
@@ -144,8 +145,11 @@ export class OitmItemsService {
     return '';
   }
 
-  private pickQtyValue(item: Record<string, unknown>): string | number | undefined {
-    const value = item['availableQty'] ?? item['available_qty'] ?? item['quantity'];
+  private pickQtyValue(
+    item: Record<string, unknown>,
+    keys: string[] = ['availableQty', 'available_qty', 'quantity'],
+  ): string | number | undefined {
+    const value = keys.map((key) => item[key]).find((candidate) => candidate !== undefined && candidate !== null);
     if (value === undefined || value === null || value === '') {
       return undefined;
     }

@@ -7,6 +7,7 @@ export interface OitmItem {
   properties?: OitmProperty[];
   uom: string;
   availableQty?: string | number;
+  onHand?: string | number;
   batches?: OitmBatch[];
 }
 

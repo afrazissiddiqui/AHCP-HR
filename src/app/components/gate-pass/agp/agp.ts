@@ -12,8 +12,8 @@ import { compareGatePassListRecords, formatGatePassListCell } from '../gate-pass
 import { AgpRecord, AgpService } from './agp.service';
 import { ShellbarSearchService } from '../../../services/shellbar-search.service';
 import { connectShellbarSearch } from '../../../utils/shellbar-search-connect.util';
-import { buildCompactPageNumbers } from '../../../utils/pagination.util';
 import { Subscription } from 'rxjs';
+import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 type AgpSortableKey = Exclude<keyof AgpRecord, 'lines' | 'selected'>;
 
@@ -26,7 +26,7 @@ interface ColumnConfig {
 @Component({
   selector: 'app-agp',
   standalone: true,
-  imports: [CommonModule, FormsModule, ColumnResizeDirective, PageToolbarComponent],
+  imports: [CommonModule, FormsModule, ColumnResizeDirective, PageToolbarComponent, TablePaginationComponent],
   templateUrl: './agp.html',
   styleUrl: '../igp/igp.css',
 })
@@ -434,10 +434,6 @@ export class AgpComponent implements OnInit {
     return this.pagination.lastPage;
   }
 
-  get pages(): number[] {
-    return buildCompactPageNumbers(this.totalPages, this.currentPage);
-  }
-
   onSearchChange(): void {
     this.shellbarSearch.syncQuery(this.searchText);
     const needsPageReset = this.currentPage !== 1;
@@ -463,7 +459,8 @@ export class AgpComponent implements OnInit {
     }
   }
 
-  onPageSizeChange(): void {
+  onPageSizeChange(pageSize: number): void {
+    this.pageSize = pageSize;
     this.currentPage = 1;
     this.loadList();
   }

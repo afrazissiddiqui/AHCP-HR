@@ -107,25 +107,16 @@
         </table>
       </div>
 
-      <div class="table-pagination">
-        <div class="pagination-info">
-          Showing {{ pagination.from ?? 0 }} to {{ pagination.to ?? 0 }} of {{ pagination.total }} entries
-        </div>
-        <div class="pagination-controls">
-          <button type="button" [disabled]="listLoading() || currentPage === 1" (click)="setPage(currentPage - 1)">Previous</button>
-          <div class="page-numbers">
-            <button type="button" *ngFor="let page of pages" [disabled]="listLoading()" [class.active]="page === currentPage" (click)="setPage(page)">
-              {{ page }}
-            </button>
-          </div>
-          <button type="button" [disabled]="listLoading() || currentPage === totalPages" (click)="setPage(currentPage + 1)">Next</button>
-        </div>
-        <div class="page-size-selector">
-          <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()" [disabled]="listLoading()" aria-label="Entries per page">
-            <option *ngFor="let size of pageSizeOptions" [ngValue]="size">Show {{ size }}</option>
-          </select>
-        </div>
-      </div>
+      <app-table-pagination
+        [currentPage]="currentPage"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        [totalItems]="pagination.total"
+        [totalPagesOverride]="pagination.lastPage"
+        [disabled]="listLoading()"
+        (pageChange)="setPage($event)"
+        (pageSizeChange)="onPageSizeChange($event)"
+      />
     </div>
 
     <div class="dialog-backdrop" *ngIf="showDetailDialog()" (click)="closeDetailDialog()"></div>

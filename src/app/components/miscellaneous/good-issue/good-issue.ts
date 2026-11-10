@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { formatBranchNameForDisplay } from '../../../utils/branch-name.util';
 import { GoodIssueListItem, GoodIssueService } from './good-issue.service';
 import { MiscellaneousLayoutService } from '../miscellaneous-layout.service';
+import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 interface GoodIssueColumn {
   key: 'issueNo' | 'postingDate' | 'fromWarehouse' | 'issuedTo' | 'itemCount' | 'status';
@@ -15,7 +16,7 @@ interface GoodIssueColumn {
 @Component({
   selector: 'app-good-issue',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablePaginationComponent],
   templateUrl: './good-issue.html',
   styleUrls: ['../miscellaneous-list.css', '../../sample-inspection-request/sample-inspection-request.css'],
 })
@@ -56,18 +57,15 @@ export class GoodIssue implements OnInit {
         row.status.toLowerCase().includes(term),
     );
   });
-  readonly pageSize = 10;
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions = [5, 10, 20, 50];
   readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredIssues().length / this.pageSize)),
+    Math.max(1, Math.ceil(this.filteredIssues().length / this.pageSize())),
   );
   readonly paginatedIssues = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredIssues().slice(start, start + this.pageSize);
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredIssues().slice(start, start + this.pageSize());
   });
-  readonly paginationEnd = computed(() =>
-    Math.min(this.currentPage() * this.pageSize, this.filteredIssues().length),
-  );
-
   ngOnInit(): void {
     this.loadIssues();
   }
@@ -118,6 +116,11 @@ export class GoodIssue implements OnInit {
       return;
     }
     this.currentPage.set(page);
+  }
+
+  onPageSizeChange(pageSize: number): void {
+    this.pageSize.set(pageSize);
+    this.currentPage.set(1);
   }
 
   statusLabel(status: string): string {

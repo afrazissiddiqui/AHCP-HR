@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { InventoryTransferRequestRecord, InventoryTransferService } from '../inventory-transfer/inventory-transfer.service';
 import { MiscellaneousLayoutService } from '../miscellaneous-layout.service';
+import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 interface InventoryTransferRequestColumn {
   key: 'docNum' | 'docDate' | 'fromWarehouse' | 'toWarehouse' | 'itemCount' | 'docStatus';
@@ -14,7 +15,7 @@ interface InventoryTransferRequestColumn {
 @Component({
   selector: 'app-inventory-transfer-request',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablePaginationComponent],
   templateUrl: './inventory-transfer-request.html',
   styleUrls: ['../miscellaneous-list.css', '../../sample-inspection-request/sample-inspection-request.css'],
 })
@@ -54,14 +55,13 @@ export class InventoryTransferRequest implements OnInit {
         row.docStatus.toLowerCase().includes(term),
     );
   });
-  readonly pageSize = 10;
-  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRequests().length / this.pageSize)));
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions = [5, 10, 20, 50];
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRequests().length / this.pageSize())));
   readonly paginatedRequests = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredRequests().slice(start, start + this.pageSize);
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredRequests().slice(start, start + this.pageSize());
   });
-  readonly paginationEnd = computed(() => Math.min(this.currentPage() * this.pageSize, this.filteredRequests().length));
-
   ngOnInit(): void {
     this.loadRequests();
   }
@@ -110,6 +110,11 @@ export class InventoryTransferRequest implements OnInit {
       return;
     }
     this.currentPage.set(page);
+  }
+
+  onPageSizeChange(pageSize: number): void {
+    this.pageSize.set(pageSize);
+    this.currentPage.set(1);
   }
 
   statusLabel(status: string): string {

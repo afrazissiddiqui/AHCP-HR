@@ -1,0 +1,79 @@
+:host {
+  display: block;
+}
+
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  background: #fafbfc;
+  border: 1px solid #e5e7eb;
+  border-radius: 0 0 6px 6px;
+  color: #5f6b76;
+  font-size: 12px;
+}
+
+.pagination-info,
+.page-size-selector {
+  white-space: nowrap;
+}
+
+.pagination-controls,
+.page-numbers {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.pagination-controls button,
+.page-size-selector select {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid #d8dde3;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1d2d3e;
+  font: inherit;
+}
+
+.pagination-controls button {
+  cursor: pointer;
+}
+
+.pagination-controls button:hover:not(:disabled),
+.pagination-controls button.active {
+  border-color: #0070f2;
+  background: #eef6ff;
+  color: #0057b8;
+}
+
+.pagination-controls button:disabled,
+.page-size-selector select:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.page-ellipsis {
+  padding: 0 4px;
+}
+
+.page-size-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 700px) {
+  .table-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .pagination-info {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}

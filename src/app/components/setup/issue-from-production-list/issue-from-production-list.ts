@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { formatBranchNameForDisplay } from '../../../utils/branch-name.util';
 import { GoodIssueListItem, GoodIssueService } from '../../miscellaneous/good-issue/good-issue.service';
 import { MiscellaneousLayoutService } from '../../miscellaneous/miscellaneous-layout.service';
+import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 interface IssueFromProductionListColumn {
   key: 'docNum' | 'docDate' | 'fromWarehouse' | 'issuedTo' | 'itemCount' | 'status';
@@ -15,7 +16,7 @@ interface IssueFromProductionListColumn {
 @Component({
   selector: 'app-issue-from-production-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablePaginationComponent],
   templateUrl: './issue-from-production-list.html',
   styleUrls: ['../../miscellaneous/miscellaneous-list.css', '../../sample-inspection-request/sample-inspection-request.css'],
 })
@@ -57,14 +58,13 @@ export class IssueFromProductionListComponent implements OnInit {
     );
   });
 
-  readonly pageSize = 10;
-  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredIssues().length / this.pageSize)));
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions = [5, 10, 20, 50];
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredIssues().length / this.pageSize())));
   readonly paginatedIssues = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredIssues().slice(start, start + this.pageSize);
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredIssues().slice(start, start + this.pageSize());
   });
-  readonly paginationEnd = computed(() => Math.min(this.currentPage() * this.pageSize, this.filteredIssues().length));
-
   ngOnInit(): void {
     this.loadIssues();
   }
@@ -113,6 +113,11 @@ export class IssueFromProductionListComponent implements OnInit {
       return;
     }
     this.currentPage.set(page);
+  }
+
+  onPageSizeChange(pageSize: number): void {
+    this.pageSize.set(pageSize);
+    this.currentPage.set(1);
   }
 
   statusLabel(status: string): string {

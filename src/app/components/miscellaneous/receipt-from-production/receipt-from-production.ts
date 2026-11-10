@@ -7,6 +7,7 @@ import { formatBranchNameForDisplay } from '../../../utils/branch-name.util';
 import { AlertService } from '../../../services/alert.service';
 import { MiscellaneousLayoutService } from '../miscellaneous-layout.service';
 import { ReceiptFromProductionListItem, ReceiptFromProductionService } from './receipt-from-production.service';
+import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 interface ReceiptFromProductionColumn {
   key: 'docNum' | 'docDate' | 'warehouse' | 'branch' | 'itemCount' | 'status';
@@ -17,7 +18,7 @@ interface ReceiptFromProductionColumn {
 @Component({
   selector: 'app-receipt-from-production',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablePaginationComponent],
   templateUrl: './receipt-from-production.html',
   styleUrls: ['../miscellaneous-list.css', '../../sample-inspection-request/sample-inspection-request.css'],
 })
@@ -60,14 +61,13 @@ export class ReceiptFromProduction implements OnInit {
     );
   });
 
-  readonly pageSize = 10;
-  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize)));
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions = [5, 10, 20, 50];
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize())));
   readonly paginatedRows = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredRows().slice(start, start + this.pageSize);
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredRows().slice(start, start + this.pageSize());
   });
-  readonly paginationEnd = computed(() => Math.min(this.currentPage() * this.pageSize, this.filteredRows().length));
-
   ngOnInit(): void {
     this.loadRows();
   }
@@ -243,6 +243,11 @@ export class ReceiptFromProduction implements OnInit {
       return;
     }
     this.currentPage.set(page);
+  }
+
+  onPageSizeChange(pageSize: number): void {
+    this.pageSize.set(pageSize);
+    this.currentPage.set(1);
   }
 
   statusLabel(status: string): string {

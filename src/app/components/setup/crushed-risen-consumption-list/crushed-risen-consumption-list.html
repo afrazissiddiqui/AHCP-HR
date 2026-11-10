@@ -41,7 +41,7 @@
                     <td colspan="5" class="sir-empty-state">Loading Crushed Risen Consumption records…</td>
                   </tr>
                 } @else if (records().length) {
-                  @for (record of records(); track record.id) {
+                  @for (record of paginatedRecords(); track record.id) {
                     <tr>
                       <td>{{ record.documentNumberFromProduction }}</td>
                       <td>{{ record.itemNameFromProduction }}</td>
@@ -84,6 +84,15 @@
             </table>
           </div>
         </div>
+        <app-table-pagination
+          [currentPage]="currentPage()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          [totalItems]="records().length"
+          [disabled]="loading()"
+          (pageChange)="setPage($event)"
+          (pageSizeChange)="onPageSizeChange($event)"
+        />
       </div>
     </div>
   </main>

@@ -6,6 +6,7 @@ import { MiscellaneousLayoutService } from '../../miscellaneous/miscellaneous-la
 import { OpenBaseDocumentsService, type OpenBaseDocument } from '../../gate-pass/open-base-documents.service';
 import { displayDateSlash } from '../../../utils/date-format.util';
 import { AlertService } from '../../../services/alert.service';
+import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 interface PurchaseOrderListColumn {
   key: 'docNum' | 'docDate' | 'vendor' | 'warehouse' | 'itemCount' | 'status';
@@ -42,7 +43,7 @@ interface PurchaseOrderListItem {
 @Component({
   selector: 'app-purchase-order-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablePaginationComponent],
   templateUrl: './purchase-order-list.html',
   styleUrls: ['../../miscellaneous/miscellaneous-list.css', '../../sample-inspection-request/sample-inspection-request.css'],
 })
@@ -83,14 +84,13 @@ export class PurchaseOrderListComponent implements OnInit {
     );
   });
 
-  readonly pageSize = 10;
-  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredOrders().length / this.pageSize)));
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions = [5, 10, 20, 50];
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredOrders().length / this.pageSize())));
   readonly paginatedOrders = computed(() => {
-    const start = (this.currentPage() - 1) * this.pageSize;
-    return this.filteredOrders().slice(start, start + this.pageSize);
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredOrders().slice(start, start + this.pageSize());
   });
-  readonly paginationEnd = computed(() => Math.min(this.currentPage() * this.pageSize, this.filteredOrders().length));
-
   ngOnInit(): void {
     this.loadSubmittedPurchaseRequests();
   }
@@ -367,6 +367,11 @@ export class PurchaseOrderListComponent implements OnInit {
       return;
     }
     this.currentPage.set(page);
+  }
+
+  onPageSizeChange(pageSize: number): void {
+    this.pageSize.set(pageSize);
+    this.currentPage.set(1);
   }
 
   statusLabel(status: string): string {

@@ -14,10 +14,11 @@ import {
 } from '../../../services/crushed-risen-consumption.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
 import { MiscellaneousLayoutService } from '../../miscellaneous/miscellaneous-layout.service';
+import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 @Component({
   selector: 'app-crushed-risen-consumption-list',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TablePaginationComponent],
   templateUrl: './crushed-risen-consumption-list.html',
   styleUrls: [
     '../../miscellaneous/miscellaneous-list.css',
@@ -34,6 +35,14 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly records = signal<CrushedRisenConsumptionRecord[]>([]);
+  readonly currentPage = signal(1);
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions = [5, 10, 20, 50];
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.records().length / this.pageSize())));
+  readonly paginatedRecords = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.records().slice(start, start + this.pageSize());
+  });
   readonly loading = signal(false);
   readonly detail = signal<CrushedRisenConsumptionDetail | null>(null);
   readonly detailLoading = signal(false);
@@ -62,9 +71,13 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
       .fetchRecords()
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (records) => this.records.set(records),
+        next: (records) => {
+          this.records.set(records);
+          this.currentPage.set(1);
+        },
         error: (error: unknown) => {
           this.records.set([]);
+          this.currentPage.set(1);
           void this.alertService.error(
             'Load Failed',
             formatApiErrorMessage(error, 'Failed to load Crushed Risen Consumption records.'),
@@ -104,6 +117,17 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
 
   updateDetailField(field: 'remark' | 'status', value: string): void {
     this.detail.update((detail) => (detail ? { ...detail, [field]: value } : detail));
+  }
+
+  setPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages()) {
+      this.currentPage.set(page);
+    }
+  }
+
+  onPageSizeChange(pageSize: number): void {
+    this.pageSize.set(pageSize);
+    this.currentPage.set(1);
   }
 
   updateDetailLine(
@@ -270,7 +294,9 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
       .pipe(finalize(() => this.deletingId.set(null)))
       .subscribe({
         next: () => {
-          this.records.update((records) => records.filter((item) => item.id !== record.id));
+          const records = this.records().filter((item) => item.id !== record.id);
+          this.records.set(records);
+          this.currentPage.set(Math.min(this.currentPage(), Math.max(1, Math.ceil(records.length / this.pageSize()))));
           if (this.detail()?.id === record.id) {
             this.closeDetail();
           }

@@ -67,6 +67,9 @@
                   } @else {
                     <th class="sir-col-item-code">Item Code</th>
                     <th class="sir-col-item-name">Item Name</th>
+                    @if (isItemRequest) {
+                      <th class="sir-col-qty">In Stock</th>
+                    }
                     <th class="sir-col-item-name">Vendor</th>
                     <th class="sir-col-date">Required Date</th>
                     <th class="sir-col-qty">Required Quantity</th>
@@ -188,6 +191,11 @@
                       <td class="sir-col-item-name">
                         <input type="text" class="sir-table-input" [ngModel]="line.itemDescription" readonly placeholder="Search item code to select item" />
                       </td>
+                      @if (isItemRequest) {
+                        <td class="sir-col-qty">
+                          <input type="text" class="sir-table-input" [ngModel]="line.inStock ?? ''" readonly aria-label="In Stock" />
+                        </td>
+                      }
                       <td class="sir-col-item-name">
                         <div style="position: relative;">
                           <input

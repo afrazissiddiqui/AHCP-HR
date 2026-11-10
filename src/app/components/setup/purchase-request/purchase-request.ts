@@ -34,6 +34,7 @@ interface PurchaseRequestHeader {
 interface PurchaseRequestLine {
   itemCode: string;
   itemDescription: string;
+  inStock: string | number | null;
   Dscription: string;
   vendor: string;
   vendorName: string;
@@ -241,6 +242,10 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
     return this.headerForm().requestType.trim().toLowerCase() === 'service';
   }
 
+  get isItemRequest(): boolean {
+    return this.headerForm().requestType.trim().toLowerCase() === 'item';
+  }
+
   get hasValidLine(): boolean {
     return this.contentLines().some((line) => {
       if (this.isServiceRequest) {
@@ -365,6 +370,7 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
     this.itemSearchTerms.update((terms) => ({ ...terms, [index]: value }));
     this.updateContentLine(index, 'itemCode', value);
     this.updateContentLine(index, 'itemDescription', '');
+    this.updateContentLine(index, 'inStock', null);
     this.activeSuggestionIndex.set(index);
   }
 
@@ -408,6 +414,7 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
           ...line,
           itemCode: item.itemCode,
           itemDescription: item.itemName,
+          inStock: item.onHand ?? null,
           uomCode: item.uom,
         };
       }),
@@ -541,7 +548,9 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
     const normalized = value.trim().toLowerCase();
     if (!normalized) {
       this.contentLines.update((lines) =>
-        lines.map((line, lineIndex) => (lineIndex === index ? { ...line, itemCode: '', itemDescription: '', uomCode: '' } : line)),
+        lines.map((line, lineIndex) =>
+          lineIndex === index ? { ...line, itemCode: '', itemDescription: '', inStock: null, uomCode: '' } : line,
+        ),
       );
       return;
     }
@@ -564,6 +573,7 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
           ...line,
           itemCode: selectedItem.itemCode,
           itemDescription: selectedItem.itemName,
+          inStock: selectedItem.onHand ?? null,
           uomCode: selectedItem.uom,
         };
       }),
@@ -774,6 +784,7 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
     return {
       itemCode: '',
       itemDescription: '',
+      inStock: null,
       Dscription: '',
       vendor: '',
       vendorName: '',

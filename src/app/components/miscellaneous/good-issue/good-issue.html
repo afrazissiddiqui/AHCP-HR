@@ -105,20 +105,14 @@
             </div>
           </div>
 
-          <div class="sir-pagination">
-            <div class="sir-pagination-info">
-              Showing {{ filteredIssues().length ? ((currentPage() - 1) * pageSize) + 1 : 0 }} to
-              {{ paginationEnd() }} of {{ filteredIssues().length }} entries
-            </div>
-
-            <div class="sir-pagination-controls">
-              <button type="button" [disabled]="currentPage() === 1" (click)="setPage(currentPage() - 1)">Previous</button>
-              <div class="sir-page-numbers">
-                <button type="button" [class.active]="currentPage() === 1">1</button>
-              </div>
-              <button type="button" [disabled]="currentPage() === totalPages()" (click)="setPage(currentPage() + 1)">Next</button>
-            </div>
-          </div>
+          <app-table-pagination
+            [currentPage]="currentPage()"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            [totalItems]="filteredIssues().length"
+            (pageChange)="setPage($event)"
+            (pageSizeChange)="onPageSizeChange($event)"
+          />
         }
       </div>
     </div>
@@ -175,6 +169,4 @@
     </div>
   </div>
 }
-
-
 

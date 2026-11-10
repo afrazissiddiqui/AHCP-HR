@@ -1,0 +1,51 @@
+<nav class="table-pagination" aria-label="Table pagination">
+  <div class="pagination-info">
+    Showing {{ rangeStart() }} to {{ rangeEnd() }} of {{ totalItems() }} entries
+  </div>
+
+  <div class="pagination-controls">
+    <button
+      type="button"
+      [disabled]="disabled() || currentPage() <= 1"
+      (click)="selectPage(currentPage() - 1)"
+      aria-label="Previous page"
+    >
+      Previous
+    </button>
+    <div class="page-numbers">
+      @for (page of pages(); track $index) {
+        @if (page === 'ellipsis') {
+          <span class="page-ellipsis" aria-hidden="true">…</span>
+        } @else {
+          <button
+            type="button"
+            [class.active]="page === currentPage()"
+            [attr.aria-current]="page === currentPage() ? 'page' : null"
+            [attr.aria-label]="'Page ' + page"
+            [disabled]="disabled()"
+            (click)="selectPage(page)"
+          >
+            {{ page }}
+          </button>
+        }
+      }
+    </div>
+    <button
+      type="button"
+      [disabled]="disabled() || currentPage() >= totalPages()"
+      (click)="selectPage(currentPage() + 1)"
+      aria-label="Next page"
+    >
+      Next
+    </button>
+  </div>
+
+  <label class="page-size-selector">
+    <span>Rows per page</span>
+    <select [value]="pageSize()" [disabled]="disabled()" (change)="selectPageSize($event)" aria-label="Entries per page">
+      @for (size of pageSizeOptions(); track size) {
+        <option [value]="size">Show {{ size }}</option>
+      }
+    </select>
+  </label>
+</nav>

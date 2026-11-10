@@ -107,29 +107,14 @@
         </table>
       </div>
 
-      <div class="table-pagination">
-        <div class="pagination-info">
-          Showing {{ filteredList.length === 0 ? 0 : (currentPage - 1) * pageSize + 1 }} to
-          {{ Math.min(currentPage * pageSize, filteredList.length) }} of {{ filteredList.length }} entries
-        </div>
-        <div class="pagination-controls">
-          <button type="button" [disabled]="currentPage === 1" (click)="setPage(currentPage - 1)">Previous</button>
-          <div class="page-numbers">
-            <ng-container *ngFor="let page of pages">
-              <span *ngIf="page === 'ellipsis'" class="page-ellipsis" aria-hidden="true">...</span>
-              <button *ngIf="page !== 'ellipsis'" type="button" [class.active]="page === currentPage" (click)="setPage(page)">
-                {{ page }}
-              </button>
-            </ng-container>
-          </div>
-          <button type="button" [disabled]="currentPage === totalPages" (click)="setPage(currentPage + 1)">Next</button>
-        </div>
-        <div class="page-size-selector">
-          <select [(ngModel)]="pageSize" (change)="onPageSizeChange()">
-            <option *ngFor="let size of pageSizeOptions" [value]="size">Show {{ size }}</option>
-          </select>
-        </div>
-      </div>
+      <app-table-pagination
+        [currentPage]="currentPage"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="pageSizeOptions"
+        [totalItems]="filteredList.length"
+        (pageChange)="setPage($event)"
+        (pageSizeChange)="onPageSizeChange($event)"
+      />
     </div>
 
     <div class="dialog-backdrop" *ngIf="showDetailDialog()" (click)="closeDetailDialog()"></div>
