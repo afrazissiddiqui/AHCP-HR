@@ -89,7 +89,8 @@ describe('PurchaseOrderListComponent', () => {
         WhsCode: 'LINE-WH',
         Remarks: 'Line remarks',
         Quantity: 2,
-        UnitPrice: 150,
+        infoPrice: 150,
+        BatchNum: 'BATCH-01',
       }],
     });
     const row = listComponent.mapOpenDocumentToListItem(document);
@@ -104,7 +105,12 @@ describe('PurchaseOrderListComponent', () => {
       requiredDate: '2026-10-20',
       warehouse: 'LINE-WH',
       remarks: 'Line remarks',
+      quantity: 2,
+      unitPrice: 150,
+      lineTotal: 300,
+      batchNumber: 'BATCH-01',
     });
+    expect(row.total).toBe(300);
   });
 
   it('builds a printable purchase request with escaped document and line-item content', () => {

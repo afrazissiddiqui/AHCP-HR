@@ -123,6 +123,13 @@ export function createEmptyOgpLineItem(): OgpLineItem {
   return emptyLine();
 }
 
+export function calculateOgpTotalQty(lines: readonly OgpLineItem[]): number {
+  return lines.reduce(
+    (sum, line) => sum + (!line.deleted && Number.isFinite(line.qty) ? line.qty : 0),
+    0,
+  );
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -384,9 +391,9 @@ export class OgpService {
       this.pickString(sources, ['businessPartnerName', 'business_partner_name', 'BusinessPartnerName']) || '—';
     const mappedType = this.pickString(sources, ['type', 'Type']);
     const lines = this.mapLines(item);
-    const totalQty =
-      this.pickNumber(sources, ['totalQty', 'total_qty', 'TotalQty']) ||
-      lines.reduce((sum, line) => sum + (Number.isFinite(line.qty) ? line.qty : 0), 0);
+    const totalQty = lines.length
+      ? calculateOgpTotalQty(lines)
+      : this.pickNumber(sources, ['totalQty', 'total_qty', 'TotalQty']);
 
     return {
       Id: Number.parseInt(id, 10) || 0,

@@ -23,7 +23,9 @@ export interface BaseDocLinePayload {
   uom: string;
   qty: number;
   remainingQuantity?: number | null;
+  unitPrice?: number;
   lineTotal?: number;
+  batchNumber?: string;
   info: string;
   remarks: string;
 }
@@ -1162,49 +1164,71 @@ export class OpenBaseDocumentsService {
     }
 
     return rawLines
-      .map((line) => ({
-        itemCode: this.pickString([line], ['itemCode', 'item_code', 'ItemCode', 'code', 'Code']),
-        itemName: this.pickString([line], [
-          'itemName',
-          'item_name',
-          'ItemName',
-          'name',
-          'Name',
-          'description',
-          'Description',
-          'Dscription',
-        ]),
-        vendor: this.pickString([line], [
-          'LineVendorName',
-          'lineVendorName',
-          'Vendor',
-          'vendor',
-          'CardName',
-          'cardName',
-          'VendorName',
-          'vendorName',
-          'U_Vendor',
-        ]),
-        department: this.pickString([line], ['department', 'Department', 'DepartmentName', 'department_name']),
-        accountCode: this.pickString([line], ['AccountCode', 'accountCode', 'GLAccount', 'glAccount', 'AcctCode']),
-        taxCode: this.pickString([line], ['taxCode', 'TaxCode', 'VatGroup', 'vatGroup']),
-        requiredDate: this.pickString([line], ['requiredDate', 'RequiredDate', 'ReqDate', 'reqDate']),
-        warehouse: this.pickString([line], ['warehouse', 'Warehouse', 'warehouseCode', 'WarehouseCode', 'whsCode', 'WhsCode']),
-        category: this.pickString([line], ['category', 'Category']),
-        packingCondition: this.pickString([line], ['packingCondition', 'packing_condition', 'PackingCondition']),
-        productQuality: this.pickString([line], ['productQuality', 'product_quality', 'ProductQuality']),
-        uom: this.pickString([line], ['uom', 'UOM', 'Uom', 'unit']),
-        qty: this.pickNumber([line], ['qty', 'quantity', 'Qty', 'Quantity']),
-        remainingQuantity: this.pickOptionalNumber([line], [
-          'remainingQuantity',
-          'remaining_quantity',
-          'RemainingQuantity',
-          'OpenCreQty',
-        ]),
-        lineTotal: this.pickNumber([line], ['lineTotal', 'LineTotal', 'total', 'Total']),
-        info: this.pickString([line], ['info', 'Info']),
-        remarks: this.pickString([line], ['remarks', 'Remarks', 'Comments', 'comments', 'U_Remarks']),
-      }));
+      .map((line) => {
+        const qty = this.pickNumber([line], ['qty', 'quantity', 'Qty', 'Quantity']);
+        const unitPrice = this.pickNumber([line], [
+          'unitPrice',
+          'UnitPrice',
+          'infoPrice',
+          'InfoPrice',
+          'Price',
+          'price',
+        ]);
+        const lineTotal = this.pickOptionalNumber([line], ['lineTotal', 'LineTotal', 'total', 'Total']);
+
+        return {
+          itemCode: this.pickString([line], ['itemCode', 'item_code', 'ItemCode', 'code', 'Code']),
+          itemName: this.pickString([line], [
+            'itemName',
+            'item_name',
+            'ItemName',
+            'name',
+            'Name',
+            'description',
+            'Description',
+            'Dscription',
+          ]),
+          vendor: this.pickString([line], [
+            'LineVendorName',
+            'lineVendorName',
+            'Vendor',
+            'vendor',
+            'CardName',
+            'cardName',
+            'VendorName',
+            'vendorName',
+            'U_Vendor',
+          ]),
+          department: this.pickString([line], ['department', 'Department', 'DepartmentName', 'department_name']),
+          accountCode: this.pickString([line], ['AccountCode', 'accountCode', 'GLAccount', 'glAccount', 'AcctCode']),
+          taxCode: this.pickString([line], ['taxCode', 'TaxCode', 'VatGroup', 'vatGroup']),
+          requiredDate: this.pickString([line], ['requiredDate', 'RequiredDate', 'ReqDate', 'reqDate']),
+          warehouse: this.pickString([line], [
+            'warehouse',
+            'Warehouse',
+            'warehouseCode',
+            'WarehouseCode',
+            'whsCode',
+            'WhsCode',
+          ]),
+          category: this.pickString([line], ['category', 'Category']),
+          packingCondition: this.pickString([line], ['packingCondition', 'packing_condition', 'PackingCondition']),
+          productQuality: this.pickString([line], ['productQuality', 'product_quality', 'ProductQuality']),
+          uom: this.pickString([line], ['uom', 'UOM', 'Uom', 'unit']),
+          qty,
+          remainingQuantity: this.pickOptionalNumber([line], [
+            'remainingQuantity',
+            'remaining_quantity',
+            'RemainingQuantity',
+            'OpenCreQty',
+          ]),
+          unitPrice,
+          lineTotal: lineTotal ?? qty * unitPrice,
+          batchNumber: this.pickString([line], ['batchNumber', 'batch_number', 'BatchNumber', 'BatchNum']),
+          info: this.pickString([line], ['info', 'Info']),
+          remarks: this.pickString([line], ['remarks', 'Remarks', 'Comments', 'comments', 'U_Remarks']),
+        };
+      });
   }
 
   private pickString(sources: Array<Record<string, unknown>>, keys: string[]): string {

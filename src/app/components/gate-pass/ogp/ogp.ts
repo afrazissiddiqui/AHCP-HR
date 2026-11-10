@@ -9,7 +9,7 @@ import { formatApiErrorMessage } from '../../../utils/api-error.util';
 import { GatePassLayoutService } from '../gate-pass-layout.service';
 import { gatePassWarehouseLabel } from '../gate-pass-warehouse.options';
 import { compareGatePassListRecords, formatGatePassListCell } from '../gate-pass-list-display.util';
-import { OgpRecord, OgpService } from './ogp.service';
+import { calculateOgpTotalQty, OgpRecord, OgpService } from './ogp.service';
 import { ShellbarSearchService } from '../../../services/shellbar-search.service';
 import { connectShellbarSearch } from '../../../utils/shellbar-search-connect.util';
 import { buildCompactPageNumbers } from '../../../utils/pagination.util';
@@ -119,6 +119,11 @@ export class OgpComponent implements OnInit {
   readonly skeletonLineRows = Array.from({ length: 3 }, (_, index) => index);
   readonly skeletonLineColumns = Array.from({ length: 8 }, (_, index) => index);
   activeTab: 'sort' | 'filter' | 'group' = 'filter';
+
+  get selectedTotalQty(): number | string {
+    const record = this.selectedRow();
+    return record?.lines.length ? calculateOgpTotalQty(record.lines) : record?.totalQty ?? '—';
+  }
 
   openDialog(): void {
     this.showDialog = true;
