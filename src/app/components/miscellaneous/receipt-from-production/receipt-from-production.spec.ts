@@ -35,6 +35,47 @@ describe('ReceiptFromProduction', () => {
     expect(button?.textContent).toContain('Add Receipt from Production');
   });
 
+  it('displays distinct batch values from receipt lines and supports searching by batch', () => {
+    const row = {
+      docEntry: '1',
+      docNum: '1001',
+      docDate: '2026-11-03',
+      docDueDate: '',
+      seriesName: '',
+      branch: '',
+      warehouse: 'FG',
+      remarks: '',
+      status: 'O',
+      customerCode: '',
+      customerName: '',
+      driverName: '',
+      vehicleNo: '',
+      transporterName: '',
+      shift: '',
+      machineName: '',
+      productionTime: '',
+      items: [
+        { lineNum: '0', itemCode: 'P-100', itemDescription: '', quantity: 1, unitPrice: 1, warehouse: 'FG', lineTotal: 1, batchNumber: 'BATCH-1', itemColor: '', material: '', manufacturingDate: '', expiryDate: '' },
+        { lineNum: '1', itemCode: 'P-200', itemDescription: '', quantity: 1, unitPrice: 1, warehouse: 'FG', lineTotal: 1, batchNumber: 'BATCH-2', itemColor: '', material: '', manufacturingDate: '', expiryDate: '' },
+        { lineNum: '2', itemCode: 'P-300', itemDescription: '', quantity: 1, unitPrice: 1, warehouse: 'FG', lineTotal: 1, batchNumber: 'BATCH-1', itemColor: '', material: '', manufacturingDate: '', expiryDate: '' },
+      ],
+      itemCount: 3,
+    };
+    component.rows.set([row]);
+    fixture.detectChanges();
+
+    const headerTexts = Array.from(
+      fixture.nativeElement.querySelectorAll('thead th') as NodeListOf<HTMLElement>,
+      (header) => header.textContent?.trim(),
+    );
+    const batchColumnIndex = headerTexts.indexOf('Batch');
+    expect(batchColumnIndex).toBeGreaterThanOrEqual(0);
+    expect(fixture.nativeElement.querySelectorAll('tbody tr')[0].querySelectorAll('td')[batchColumnIndex].textContent.trim()).toBe('BATCH-1, BATCH-2');
+
+    component.onSearchChange('BATCH-2');
+    expect(component.filteredRows()).toEqual([row]);
+  });
+
   it('prints one 4x4-inch sticker with a unique QR code for each receipt line', async () => {
     const row = {
       docEntry: '1',

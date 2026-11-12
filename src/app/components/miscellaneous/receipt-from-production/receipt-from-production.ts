@@ -10,7 +10,7 @@ import { ReceiptFromProductionListItem, ReceiptFromProductionService } from './r
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 interface ReceiptFromProductionColumn {
-  key: 'docNum' | 'docDate' | 'warehouse' | 'branch' | 'itemCount' | 'status';
+  key: 'docNum' | 'docDate' | 'warehouse' | 'batch' | 'branch' | 'itemCount' | 'status';
   label: string;
   visible: boolean;
 }
@@ -41,6 +41,7 @@ export class ReceiptFromProduction implements OnInit {
     { key: 'docNum', label: 'Receipt No', visible: true },
     { key: 'docDate', label: 'Posting Date', visible: true },
     { key: 'warehouse', label: 'Warehouse', visible: true },
+    { key: 'batch', label: 'Batch', visible: true },
     { key: 'branch', label: 'Branch', visible: true },
     { key: 'itemCount', label: 'Items', visible: true },
     { key: 'status', label: 'Status', visible: true },
@@ -56,6 +57,7 @@ export class ReceiptFromProduction implements OnInit {
       (row) =>
         row.docNum.toLowerCase().includes(term) ||
         row.warehouse.toLowerCase().includes(term) ||
+        this.batchNumbersForDisplay(row).toLowerCase().includes(term) ||
         row.branch.toLowerCase().includes(term) ||
         row.status.toLowerCase().includes(term),
     );
@@ -99,6 +101,10 @@ export class ReceiptFromProduction implements OnInit {
 
   toggleColumnVisibility(key: ReceiptFromProductionColumn['key'], visible: boolean): void {
     this.columns.update((columns) => columns.map((column) => (column.key === key ? { ...column, visible } : column)));
+  }
+
+  batchNumbersForDisplay(row: ReceiptFromProductionListItem): string {
+    return [...new Set(row.items.map((item) => item.batchNumber.trim()).filter(Boolean))].join(', ');
   }
 
   viewDetails(row: ReceiptFromProductionListItem): void {
