@@ -119,6 +119,21 @@ describe('IgpComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('IGP details');
   });
 
+  it('displays the sum of line Quantity values as Total qty in the detail modal', () => {
+    component.selectedRow.set({
+      totalQty: 999,
+      lines: [
+        { quantity: 10, qty: 100 },
+        { quantity: 5, qty: 50 },
+      ],
+    } as unknown as IgpRecord);
+    component.showDetailDialog.set(true);
+    fixture.detectChanges();
+
+    const totalQty = fixture.nativeElement.querySelector('.js-detail-grid .js-detail-item:last-child span');
+    expect(totalQty?.textContent?.trim()).toBe('15');
+  });
+
   it('displays the sum of line Quantity values in the Total qty column', () => {
     const record = {
       lines: [
@@ -129,6 +144,17 @@ describe('IgpComponent', () => {
     } as unknown as IgpRecord;
 
     expect(component.formatCell(record, 'totalQty')).toBe('15');
+  });
+
+  it('displays the sum of line Doc Quantity values in the Doc Quantity column', () => {
+    const record = {
+      lines: [
+        { qty: 100, quantity: 10 },
+        { qty: 50, quantity: 5 },
+      ],
+    } as unknown as IgpRecord;
+
+    expect(component.formatCell(record, 'docQuantity')).toBe('150');
   });
 
   it('displays Null when no line Quantity values are provided', () => {

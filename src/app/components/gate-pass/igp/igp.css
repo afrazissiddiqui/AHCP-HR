@@ -469,8 +469,13 @@ app-root {
 
 /* View modal detail table — no list sticky/ellipsis rules */
 .js-detail-modal .mountain-table {
-  min-width: 0;
-  table-layout: auto;
+  min-width: 1200px;
+  table-layout: fixed;
+}
+
+.js-detail-table-wrap {
+  width: 100%;
+  overflow-x: auto;
 }
 
 .js-detail-modal .mountain-table th,

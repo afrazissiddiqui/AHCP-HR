@@ -14,7 +14,7 @@ import { ShellbarSearchService } from '../../../services/shellbar-search.service
 import { connectShellbarSearch } from '../../../utils/shellbar-search-connect.util';
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
-type IgpSortableKey = Exclude<keyof IgpRecord, 'lines' | 'selected'>;
+type IgpSortableKey = Exclude<keyof IgpRecord, 'lines' | 'selected'> | 'docQuantity';
 
 interface ColumnConfig {
   key: IgpSortableKey;
@@ -44,15 +44,36 @@ export class IgpComponent implements OnInit {
 
   formatCell(record: IgpRecord, key: IgpSortableKey): string {
     if (key === 'totalQty') {
-      const quantities = record.lines
-        .map((line) => line.quantity)
-        .filter((quantity): quantity is number => quantity !== null && Number.isFinite(quantity));
-      return quantities.length
-        ? String(quantities.reduce((total, quantity) => total + quantity, 0))
-        : 'Null';
+      return this.formatTotalQuantity(record);
+    }
+
+    if (key === 'docQuantity') {
+      return String(this.getDocQuantityTotal(record) ?? 'Null');
     }
 
     return formatGatePassListCell(record[key] as string | number | null | undefined, key);
+  }
+
+  private getDocQuantityTotal(record: IgpRecord): number | null {
+    const quantities = record.lines
+      .map((line) => line.qty)
+      .filter((quantity) => Number.isFinite(quantity));
+    return quantities.length
+      ? quantities.reduce((total, quantity) => total + quantity, 0)
+      : null;
+  }
+
+  formatTotalQuantity(record: IgpRecord | null): string {
+    if (!record) {
+      return '—';
+    }
+
+    const quantities = record.lines
+      .map((line) => line.quantity)
+      .filter((quantity): quantity is number => quantity !== null && Number.isFinite(quantity));
+    return quantities.length
+      ? String(quantities.reduce((total, quantity) => total + quantity, 0))
+      : 'Null';
   }
 
   trackRowId(_index: number, record: IgpRecord): string | number {
@@ -93,6 +114,7 @@ export class IgpComponent implements OnInit {
     { key: 'department', label: 'Department', visible: true },
     { key: 'vehicleNo', label: 'Vehicle no.', visible: true },
     { key: 'location', label: 'Branch', visible: true },
+    { key: 'docQuantity', label: 'Doc Quantity', visible: true },
     { key: 'totalQty', label: 'Total qty', visible: true },
     { key: 'status', label: 'Status', visible: true },
   ];
@@ -387,6 +409,7 @@ export class IgpComponent implements OnInit {
           item.location,
           String(item.Id),
           String(item.totalQty ?? ''),
+          String(this.getDocQuantityTotal(item) ?? ''),
         ]
           .join(' ')
           .toLowerCase();
@@ -394,7 +417,14 @@ export class IgpComponent implements OnInit {
       });
     }
 
-    list.sort((a, b) => compareGatePassListRecords(a, b, this.sortColumn, this.sortDirection));
+    if (this.sortColumn === 'docQuantity') {
+      const factor = this.sortDirection === 'asc' ? 1 : -1;
+      list.sort((a, b) =>
+        ((this.getDocQuantityTotal(a) ?? 0) - (this.getDocQuantityTotal(b) ?? 0)) * factor,
+      );
+    } else {
+      list.sort((a, b) => compareGatePassListRecords(a, b, this.sortColumn, this.sortDirection));
+    }
 
     return list;
   }
