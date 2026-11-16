@@ -54,7 +54,7 @@ export interface AgpAddPayload {
   requestedBy: string;
   issuedTo: string;
   articleOutDate: string;
-  articleReturnedDate?: string;
+  articleReturnedDate: string | null;
   issueResolved: 'Yes' | 'No';
   transporterName: string;
   transporterCnic: string;

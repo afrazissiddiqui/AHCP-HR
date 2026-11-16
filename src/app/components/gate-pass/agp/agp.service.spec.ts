@@ -44,7 +44,7 @@ describe('AgpService', () => {
       requestedBy: '',
       issuedTo: '',
       articleOutDate: '',
-      articleReturnedDate: undefined,
+      articleReturnedDate: null,
       issueResolved: 'No',
       transporterName: '',
       transporterCnic: '',
@@ -59,13 +59,20 @@ describe('AgpService', () => {
       totalQtyReceived: 0,
     };
 
+    service.addArticleGatePass(payload).subscribe();
+
+    const addRequest = httpMock.expectOne(apiUrl('article-gate-pass-add'));
+    expect(addRequest.request.method).toBe('POST');
+    expect(addRequest.request.body.articleReturnedDate).toBeNull();
+    addRequest.flush({ success: true });
+
     service.updateArticleGatePass(12, payload).subscribe();
 
     const req = httpMock.expectOne(`${apiUrl('article-gate-pass-update')}/12`);
     expect(req.request.method).toBe('POST');
     const body = JSON.parse(req.request.body as string) as Record<string, unknown>;
     expect(body).not.toHaveProperty('baseDocNo');
-    expect(body).not.toHaveProperty('articleReturnedDate');
+    expect(body['articleReturnedDate']).toBeNull();
     expect(body['referenceNo']).toBe(payload.referenceNo);
     req.flush({ success: true });
 

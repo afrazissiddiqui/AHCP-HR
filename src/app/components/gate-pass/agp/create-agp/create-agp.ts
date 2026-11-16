@@ -719,7 +719,7 @@ export class CreateAgpComponent implements OnInit {
       requestedBy: this.requestedBy.trim(),
       issuedTo: this.issuedTo.trim(),
       articleOutDate: this.articleOutDate.trim(),
-      articleReturnedDate: this.articleReturnedDate.trim() || undefined,
+      articleReturnedDate: this.articleReturnedDate.trim() || null,
       issueResolved: this.issueResolved,
       transporterName: this.driverName.trim(),
       transporterCnic: this.driverCnic.trim(),
