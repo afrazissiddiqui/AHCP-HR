@@ -5,7 +5,7 @@ import { AlertService } from '../../../../services/alert.service';
 import { AuthService } from '../../../../services/auth.service';
 import { MiscellaneousLayoutService } from '../../miscellaneous-layout.service';
 import { AddReceiptFromProduction } from './add-receipt-from-production';
-import { ReceiptFromProductionService, buildCreateReceiptFromProductionPayload } from '../receipt-from-production.service';
+import { ProductionOrderRecord, ReceiptFromProductionService, buildCreateReceiptFromProductionPayload } from '../receipt-from-production.service';
 import { createEmptyReceiptFromProductionLine } from '../receipt-from-production.model';
 import { OitmItemsService } from '../../../../services/oitm-items.service';
 
@@ -123,6 +123,40 @@ describe('AddReceiptFromProduction', () => {
     );
     expect(alertService.success).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('filters production orders by document and item details without regard to case', () => {
+    const order = (docNum: string, itemCode: string): ProductionOrderRecord => ({
+      docEntry: docNum,
+      docNum,
+      seriesName: 'Production',
+      orderType: 'Standard',
+      itemCode,
+      itemDescription: 'Finished Product',
+      plannedQty: 100,
+      completedQty: 20,
+      rejectedQty: 0,
+      receiptQty: 0,
+      postDate: '2026-07-20',
+      dueDate: '2026-07-21',
+      startDate: '2026-07-20',
+      status: 'R',
+      warehouse: 'FSD-WH03',
+      branch: '3',
+      batchNumber: '',
+      customerCode: 'C-100',
+      customerName: 'Example Customer',
+      items: [],
+    });
+    component.productionOrders.set([order('1001', 'ITEM-A'), order('1002', 'ITEM-B')]);
+
+    component.productionOrderSearchText.set('item-b');
+
+    expect(component.filteredProductionOrders().map((productionOrder) => productionOrder.docNum)).toEqual(['1002']);
+
+    component.productionOrderSearchText.set('example customer');
+
+    expect(component.filteredProductionOrders().map((productionOrder) => productionOrder.docNum)).toEqual(['1001', '1002']);
   });
 
   it('only populates header values when a production order is selected', () => {

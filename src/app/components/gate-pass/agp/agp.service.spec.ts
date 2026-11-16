@@ -125,4 +125,43 @@ describe('AgpService', () => {
     expect(taxCode).toBe('PT05');
     expect(requiredDate).toBe('2026-08-10');
   });
+
+  it('maps wrapped AGP detail headers and item lines from the detail endpoint', () => {
+    let record: AgpRecord | undefined;
+
+    service.fetchArticleGatePassDetail(42).subscribe((result) => {
+      record = result;
+    });
+
+    const request = httpMock.expectOne(`${apiUrl('article-gate-pass-detail')}/42`);
+    request.flush({
+      success: true,
+      Data: {
+        Header: {
+          ID: 42,
+          AGPNo: 'AGP-0042',
+          DocDate: '2026-08-10',
+          DocType: 'Purchase Request',
+          CardCode: 'BP-01',
+          CardName: 'Test Partner',
+          RequestingDepartment: 'Operations',
+        },
+        Items: [{
+          ItemCode: 'ITEM-01',
+          ItemName: 'Requested item',
+          QtySent: 3,
+        }],
+      },
+    });
+
+    expect(record?.referenceNo).toBe('AGP-0042');
+    expect(record?.submittedDate).toBe('2026-08-10');
+    expect(record?.type).toBe('Purchase Request');
+    expect(record?.businessPartnerCode).toBe('BP-01');
+    expect(record?.businessPartnerName).toBe('Test Partner');
+    expect(record?.requestingDepartment).toBe('Operations');
+    expect(record?.lines).toHaveLength(1);
+    expect(record?.lines[0]?.itemCode).toBe('ITEM-01');
+    expect(record?.lines[0]?.qtySent).toBe(3);
+  });
 });

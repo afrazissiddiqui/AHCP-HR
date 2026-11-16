@@ -285,16 +285,44 @@ export class AgpService {
   }
 
   private mapDetailResponse(response: unknown): AgpRecord {
-    const items = this.extractApiItems(response);
-    if (items.length > 0) {
-      return this.mapApiItemToRecord(items[0]);
-    }
-
-    if (response && typeof response === 'object') {
-      return this.mapApiItemToRecord(response as Record<string, unknown>);
+    const item = this.extractDetailItem(response);
+    if (item) {
+      return this.mapApiItemToRecord(item);
     }
 
     throw new Error('Article gate pass record not found');
+  }
+
+  private extractDetailItem(value: unknown): Record<string, unknown> | undefined {
+    if (Array.isArray(value)) {
+      const firstItem = value.find((item): item is Record<string, unknown> => !!item && typeof item === 'object');
+      return firstItem ? this.extractDetailItem(firstItem) : undefined;
+    }
+
+    if (!value || typeof value !== 'object') {
+      return undefined;
+    }
+
+    const item = value as Record<string, unknown>;
+    const wrapperKeys = [
+      'data',
+      'record',
+      'detail',
+      'articleGatePass',
+      'article_gate_pass',
+      'header',
+      'result',
+    ];
+
+    const nestedValue = this.pickApiValue([item], wrapperKeys);
+    if (nestedValue !== undefined) {
+      const nestedItem = this.extractDetailItem(nestedValue);
+      if (nestedItem) {
+        return { ...item, ...nestedItem };
+      }
+    }
+
+    return item;
   }
 
   private extractApiItems(response: unknown): Array<Record<string, unknown>> {
@@ -421,15 +449,25 @@ export class AgpService {
   }
 
   private pickString(sources: Array<Record<string, unknown>>, keys: string[]): string {
+    const value = this.pickApiValue(sources, keys);
+    return value === undefined ? '' : String(value).trim();
+  }
+
+  private pickApiValue(sources: Array<Record<string, unknown>>, keys: string[]): unknown {
+    const normalizedKeys = new Set(keys.map((key) => key.replace(/[^a-z0-9]/gi, '').toLowerCase()));
     for (const source of sources) {
-      for (const key of keys) {
-        const value = source[key];
-        if (value !== undefined && value !== null && String(value).trim() !== '') {
-          return String(value).trim();
+      for (const [key, value] of Object.entries(source)) {
+        if (
+          normalizedKeys.has(key.replace(/[^a-z0-9]/gi, '').toLowerCase()) &&
+          value !== undefined &&
+          value !== null &&
+          String(value).trim() !== ''
+        ) {
+          return value;
         }
       }
     }
-    return '';
+    return undefined;
   }
 
   private pickNumber(sources: Array<Record<string, unknown>>, keys: string[]): number {
@@ -439,19 +477,15 @@ export class AgpService {
   }
 
   private pickBoolean(sources: Array<Record<string, unknown>>, keys: string[]): boolean {
-    for (const source of sources) {
-      for (const key of keys) {
-        const value = source[key];
-        if (value === true || value === false) {
-          return value;
-        }
-        if (value === 1 || value === '1' || String(value).toLowerCase() === 'true') {
-          return true;
-        }
-        if (value === 0 || value === '0' || String(value).toLowerCase() === 'false') {
-          return false;
-        }
-      }
+    const value = this.pickApiValue(sources, keys);
+    if (value === true || value === false) {
+      return value;
+    }
+    if (value === 1 || value === '1' || String(value).toLowerCase() === 'true') {
+      return true;
+    }
+    if (value === 0 || value === '0' || String(value).toLowerCase() === 'false') {
+      return false;
     }
     return false;
   }
@@ -478,7 +512,11 @@ export class AgpService {
   }
 
   private mapLines(item: Record<string, unknown>): AgpLineItem[] {
-    const rawLines = item['lines'] ?? item['Lines'] ?? item['lineItems'] ?? item['line_items'];
+    const rawLines =
+      this.pickApiValue([item], ['lines', 'lineItems', 'documentLines', 'items']) ??
+      item['Lines'] ??
+      item['Items'] ??
+      item['DocumentLines'];
     if (!Array.isArray(rawLines)) {
       return [];
     }
@@ -490,10 +528,10 @@ export class AgpService {
 
   private mapApiItemToRecord(item: Record<string, unknown>): AgpRecord {
     const sources = [item];
-    const id = this.pickString([item], ['id', 'Id', 'agp_id', 'article_gate_pass_id']);
+    const id = this.pickString([item], ['id', 'agp_id', 'article_gate_pass_id', 'docEntry']);
 
     const businessPartnerName =
-      this.pickString(sources, ['businessPartnerName', 'business_partner_name', 'BusinessPartnerName']) || '—';
+      this.pickString(sources, ['businessPartnerName', 'business_partner_name', 'cardName']) || '—';
     const requestingDepartment =
       this.pickString(sources, [
         'requestingDepartment',
@@ -514,38 +552,35 @@ export class AgpService {
 
     return {
       Id: Number.parseInt(id, 10) || 0,
-      referenceNo: this.pickString(sources, ['referenceNo', 'reference_no', 'ReferenceNo']) || '—',
+      referenceNo:
+        this.pickString(sources, ['referenceNo', 'reference_no', 'agpNo', 'agpNumber', 'docNum']) || '—',
       title: businessPartnerName,
       requestingDepartment,
       department: requestingDepartment,
       status: this.pickString(sources, ['status', 'Status']) || '—',
       submittedDate:
-        this.pickString(sources, ['documentDate', 'document_date', 'submittedDate', 'submitted_date']) || '—',
+        this.pickString(sources, ['documentDate', 'submittedDate', 'submitted_date', 'docDate', 'date']) || '—',
       remarks: this.pickString(sources, ['remarks', 'Remarks']) || undefined,
       selected: false,
       type:
         this.pickString(sources, [
           'type',
-          'Type',
           'agpType',
-          'AGPType',
           'agp_type',
           'gatePassType',
-          'GatePassType',
           'documentType',
-          'DocumentType',
           'document_type',
           'docType',
-          'DocType',
           'doc_type',
           'orderType',
-          'OrderType',
           'type_name',
           'document_type_name',
           'pass_type',
+          'U_AGPType',
+          'U_Type',
         ]) || '—',
       businessPartnerCode:
-        this.pickString(sources, ['businessPartnerCode', 'business_partner_code', 'BusinessPartnerCode']) || '—',
+        this.pickString(sources, ['businessPartnerCode', 'business_partner_code', 'cardCode']) || '—',
       baseDocNo:
         this.pickString(sources, [
           'baseDocNo',
@@ -556,12 +591,11 @@ export class AgpService {
           'baseDocumentNo',
           'base_document_no',
           'BaseDocumentNo',
+          'baseDocNum',
           'baseDocNumber',
           'base_doc_number',
           'documentNumber',
           'document_number',
-          'docNum',
-          'DocNum',
         ]) || '—',
       businessPartnerName,
       vehicleNo: this.pickString(sources, ['vehicleNo', 'vehicle_no', 'VehicleNo']) || '—',

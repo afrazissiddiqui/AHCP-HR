@@ -39,6 +39,50 @@ export class AddReceiptFromProduction implements OnInit {
   readonly productionOrdersError = signal<string | null>(null);
   readonly productionOrderSearchText = signal('');
   readonly productionOrders = signal<ProductionOrderRecord[]>([]);
+  readonly filteredProductionOrders = computed(() => {
+    const query = this.productionOrderSearchText().trim().toLowerCase();
+    if (!query) {
+      return this.productionOrders();
+    }
+
+    return this.productionOrders().filter((order) => {
+      const searchable = [
+        order.docEntry,
+        order.docNum,
+        order.seriesName,
+        order.orderType,
+        order.itemCode,
+        order.itemDescription,
+        order.postDate,
+        order.dueDate,
+        order.startDate,
+        order.status,
+        order.warehouse,
+        order.branch,
+        order.batchNumber,
+        order.customerCode,
+        order.customerName,
+        order.U_MachineID,
+        order.U_MachineName,
+        order.U_MoldNo,
+        order.U_Cavity_NUM,
+        order.U_EmployeeShift,
+        order.U_Shift,
+        order.U_DocTaxStatus,
+        order.U_LegacyBatch,
+        ...(order.items ?? []).flatMap((item) => [
+          item.itemCode,
+          item.itemDescription,
+          item.warehouse,
+          item.batchNumber,
+          item.legacyBatch,
+        ]),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return searchable.includes(query);
+    });
+  });
   readonly selectedProductionOrder = signal<ProductionOrderRecord | null>(null);
   readonly warehouseOptions = signal<WarehouseOption[]>([]);
   readonly productionMachineOptions = computed(() =>

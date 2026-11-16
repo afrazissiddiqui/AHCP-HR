@@ -215,6 +215,17 @@
       </div>
 
       <div class="sir-modal-body">
+        <div class="sir-modal-search">
+          <div class="sir-search-field">
+            <input
+              type="search"
+              aria-label="Search production orders"
+              placeholder="Search production orders..."
+              [ngModel]="productionOrderSearchText()"
+              (ngModelChange)="productionOrderSearchText.set($event)"
+            />
+          </div>
+        </div>
         @if (productionOrdersLoading()) {
           <p class="sir-modal-status-text">Loading production orders…</p>
         } @else if (productionOrdersError()) {
@@ -239,7 +250,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (order of productionOrders(); track order.docEntry) {
+                @for (order of filteredProductionOrders(); track order.docEntry) {
                   <tr class="sir-modal-row" (click)="chooseProductionOrder(order)">
                     <td>{{ order.docNum }}</td>
                     <td>{{ order.customerCode }}</td>
@@ -256,7 +267,7 @@
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="12" class="sir-modal-empty">No production orders found.</td>
+                    <td colspan="12" class="sir-modal-empty">No matching production orders found.</td>
                   </tr>
                 }
               </tbody>
