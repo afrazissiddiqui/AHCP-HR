@@ -449,8 +449,11 @@ export class CreateIgpComponent implements OnInit {
       return;
     }
 
-    line.quantity = clampIgpQuantity(value, line.remainingQuantity, line.qty);
-    input.value = String(line.quantity);
+    const clampedQuantity = clampIgpQuantity(value, line.remainingQuantity, line.qty);
+    line.quantity = clampedQuantity;
+    if (clampedQuantity !== value) {
+      input.value = String(clampedQuantity);
+    }
   }
 
   getQuantityLimit(line: IgpLineItem): number {
