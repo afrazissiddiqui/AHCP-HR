@@ -41,8 +41,8 @@ export interface CrushedRisenSavingAddPayload {
   docEntryPo: string;
   itemCode: string;
   itemName: string;
-  crcNumber: string;
-  series: number;
+  crsNumber: string;
+  series: number | null;
   status: string;
   userSigned: string;
   remark: string;

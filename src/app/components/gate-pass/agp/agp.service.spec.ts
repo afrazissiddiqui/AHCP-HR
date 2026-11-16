@@ -100,4 +100,29 @@ describe('AgpService', () => {
       total: 31,
     });
   });
+
+  it('maps purchase request tax codes and required dates from the detail response', () => {
+    let taxCode = '';
+    let requiredDate = '';
+
+    service.fetchArticleGatePassDetail(42).subscribe((record) => {
+      taxCode = record.lines[0]?.taxCode ?? '';
+      requiredDate = record.lines[0]?.requiredDate ?? '';
+    });
+
+    const request = httpMock.expectOne(`${apiUrl('article-gate-pass-detail')}/42`);
+    request.flush({
+      id: 42,
+      type: 'Purchase Request',
+      lines: [{
+        itemCode: 'ITEM-01',
+        itemName: 'Requested item',
+        taxCode: 'PT05',
+        requiredDate: '2026-08-10',
+      }],
+    });
+
+    expect(taxCode).toBe('PT05');
+    expect(requiredDate).toBe('2026-08-10');
+  });
 });

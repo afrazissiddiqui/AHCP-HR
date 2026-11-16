@@ -8,6 +8,8 @@ export interface AgpLineItem {
   itemCode: string;
   itemName: string;
   vendor: string;
+  taxCode: string;
+  requiredDate: string;
   /** SAP Item Master (OITM) linkage */
   oitmCode: string;
   serialNumbers: string;
@@ -148,6 +150,8 @@ function emptyLine(): AgpLineItem {
     itemCode: '',
     itemName: '',
     vendor: '',
+    taxCode: '',
+    requiredDate: '',
     oitmCode: '',
     serialNumbers: '',
     category: '',
@@ -458,6 +462,8 @@ export class AgpService {
       itemCode: this.pickString([raw], ['itemCode', 'item_code', 'ItemCode']),
       itemName: this.pickString([raw], ['itemName', 'item_name', 'ItemName']),
       vendor: this.pickString([raw], ['LineVendorName', 'lineVendorName', 'vendor', 'Vendor']),
+      taxCode: this.pickString([raw], ['taxCode', 'TaxCode', 'VatGroup', 'vatGroup']),
+      requiredDate: this.pickString([raw], ['requiredDate', 'required_date', 'RequiredDate', 'ReqDate', 'reqDate']),
       serialNumbers: this.pickString([raw], ['serialNumbers', 'serial_numbers', 'SerialNumbers', 'batchNo', 'batch_no', 'BatchNo']),
       category: this.pickString([raw], ['category', 'Category']),
       packingCondition: this.pickString([raw], ['packingCondition', 'packing_condition']),

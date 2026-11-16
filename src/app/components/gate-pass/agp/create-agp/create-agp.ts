@@ -549,6 +549,8 @@ export class CreateAgpComponent implements OnInit {
         itemCode: l.itemCode,
         itemName: l.itemName,
         vendor: l.vendor ?? '',
+        taxCode: l.taxCode ?? '',
+        requiredDate: l.requiredDate ?? '',
         oitmCode: l.itemCode,
         serialNumbers: '',
         category: l.category,
@@ -609,10 +611,15 @@ export class CreateAgpComponent implements OnInit {
 
     if (
       this.type !== 'Purchase Request' &&
-      (!this.documentDate?.trim() || !this.requestingDepartment?.trim() || !this.businessPartnerName?.trim())
+      (
+        !this.documentDate?.trim() ||
+        !this.requestingDepartment?.trim() ||
+        !this.businessPartnerCode?.trim() ||
+        !this.businessPartnerName?.trim()
+      )
     ) {
       void this.alertService.validation(
-        'Please ensure Date, Requesting department, and Business partner name are filled.',
+        'Please ensure Date, Requesting department, Business partner code, and Business partner name are filled.',
       );
       return;
     }

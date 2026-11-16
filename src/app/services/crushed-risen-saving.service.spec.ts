@@ -67,12 +67,12 @@ describe('CrushedRisenSavingService', () => {
       docEntryPo: '542',
       itemCode: 'RM-0012',
       itemName: 'Crushed Resin Material',
-      crcNumber: 'CRC-000001',
-      series: 24,
+      crsNumber: 'CRS-000001',
+      series: null,
       status: 'Open',
       userSigned: 'Admin',
       remark: 'Test saving from production order',
-      createDate: '2026-10-26',
+      createDate: '2026-11-12',
       createTime: '11:18 AM',
       lines: [
         {

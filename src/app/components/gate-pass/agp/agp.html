@@ -197,6 +197,8 @@
                   <th>Item code</th>
                   <th>Item name</th>
                   <th *ngIf="selectedRow()?.type === 'Purchase Request'">Vendor</th>
+                  <th *ngIf="selectedRow()?.type === 'Purchase Request'">Tax Code</th>
+                  <th *ngIf="selectedRow()?.type === 'Purchase Request'">Required Date</th>
                   <th>Batch #</th>
                   <th>Category</th>
                   <th>Packing</th>
@@ -211,6 +213,8 @@
                   <td>{{ line.itemCode || '—' }}</td>
                   <td>{{ line.itemName || '—' }}</td>
                   <td *ngIf="selectedRow()?.type === 'Purchase Request'">{{ line.vendor || '—' }}</td>
+                  <td *ngIf="selectedRow()?.type === 'Purchase Request'">{{ line.taxCode || '—' }}</td>
+                  <td *ngIf="selectedRow()?.type === 'Purchase Request'">{{ line.requiredDate || '—' }}</td>
                   <td>{{ line.serialNumbers || '—' }}</td>
                   <td>{{ line.category || '—' }}</td>
                   <td>{{ line.packingCondition || '—' }}</td>

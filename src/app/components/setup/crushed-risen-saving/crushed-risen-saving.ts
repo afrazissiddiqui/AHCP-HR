@@ -246,8 +246,8 @@ export class CrushedRisenSavingComponent implements OnInit {
       return;
     }
 
-    const series = Number(header.series);
-    if (!header.series.trim() || !Number.isFinite(series)) {
+    const series = header.series.trim() ? Number(header.series) : null;
+    if (series !== null && !Number.isFinite(series)) {
       void this.alertService.validation('Enter a valid numeric series before saving.');
       return;
     }
@@ -261,7 +261,7 @@ export class CrushedRisenSavingComponent implements OnInit {
       docEntryPo: header.productDocEntry.trim(),
       itemCode: header.itemCodeFromProduction.trim(),
       itemName: header.itemNameFromProduction.trim(),
-      crcNumber: header.crcNumber.trim(),
+      crsNumber: header.crcNumber.trim(),
       series,
       status: header.status,
       userSigned: header.signedUser,
