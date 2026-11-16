@@ -1,0 +1,27 @@
+.receipt-date-range {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.receipt-date-range label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #374151;
+  font-size: 12px;
+}
+
+.receipt-date-range input {
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid #cdd2d8;
+  border-radius: 4px;
+  color: #1f2933;
+}
+
+@media (max-width: 900px) {
+  .receipt-date-range {
+    flex-wrap: wrap;
+  }
+}

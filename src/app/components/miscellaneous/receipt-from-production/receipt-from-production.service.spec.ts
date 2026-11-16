@@ -142,12 +142,14 @@ describe('ReceiptFromProductionService', () => {
       ],
     };
 
-    service.list().subscribe((rows) => {
+    service.list('2026-10-01', '2026-10-31').subscribe((rows) => {
       expect(rows.map((row) => row.branch)).toEqual(['Peshawar', 'HeadOffice', 'Faisalabad']);
     });
 
     const req = httpMock.expectOne((request) => request.url.includes('receipt_from_production'));
     expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('from_date')).toBe('2026-10-01');
+    expect(req.request.params.get('to_date')).toBe('2026-10-31');
     req.flush(response);
   });
 
@@ -179,7 +181,7 @@ describe('ReceiptFromProductionService', () => {
       ],
     };
 
-    service.list().subscribe((rows) => {
+    service.list('2026-10-01', '2026-10-31').subscribe((rows) => {
       expect(rows[0].productionTime).toBe('09:30');
       expect(rows[0].machineName).toBe('H-1');
       expect(rows[0].shift).toBe('A');

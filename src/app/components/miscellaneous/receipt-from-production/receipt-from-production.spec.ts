@@ -76,6 +76,22 @@ describe('ReceiptFromProduction', () => {
     expect(component.filteredRows()).toEqual([row]);
   });
 
+  it('loads records with the selected date range and rejects reversed ranges', () => {
+    component.fromDate.set('2026-10-01');
+    component.toDate.set('2026-10-31');
+    component.applyDateRange();
+
+    expect(service.list).toHaveBeenCalledWith('2026-10-01', '2026-10-31');
+
+    service.list.calls.reset();
+    component.fromDate.set('2026-11-01');
+    component.toDate.set('2026-10-31');
+    component.applyDateRange();
+
+    expect(service.list).not.toHaveBeenCalled();
+    expect(alertService.warning).toHaveBeenCalledWith('Invalid Date Range', 'Choose a valid from date and to date.');
+  });
+
   it('prints one 4x4-inch sticker with a unique QR code for each receipt line', async () => {
     const row = {
       docEntry: '1',

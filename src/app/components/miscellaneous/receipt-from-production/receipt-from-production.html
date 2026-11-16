@@ -17,6 +17,18 @@
         <div class="sir-toolbar-title">Receipt From Production ({{ filteredRows().length }}) · Selected (0)</div>
         <div class="sir-toolbar-spacer"></div>
 
+        <div class="receipt-date-range">
+          <label for="receipt-from-date">
+            From date
+            <input id="receipt-from-date" type="date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+          </label>
+          <label for="receipt-to-date">
+            To date
+            <input id="receipt-to-date" type="date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+          </label>
+          <button type="button" class="sir-primary-button" [disabled]="loading()" (click)="applyDateRange()">Apply</button>
+        </div>
+
         <div class="sir-search-field">
           <input type="text" [ngModel]="searchText()" (ngModelChange)="onSearchChange($event)" placeholder="Search..." />
           <span class="sir-search-icon">🔍</span>

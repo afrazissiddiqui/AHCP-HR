@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { apiUrl } from '../../../config/api.config';
 import {
@@ -307,8 +307,12 @@ export function buildCreateReceiptFromProductionPayload(
 export class ReceiptFromProductionService {
   private readonly http = inject(HttpClient);
 
-  list(): Observable<ReceiptFromProductionListItem[]> {
-    return this.http.get<unknown>(apiUrl('receipt_from_production')).pipe(
+  list(fromDate: string, toDate: string): Observable<ReceiptFromProductionListItem[]> {
+    const params = new HttpParams()
+      .set('from_date', fromDate)
+      .set('to_date', toDate);
+
+    return this.http.get<unknown>(apiUrl('receipt_from_production'), { params }).pipe(
       map((response) =>
         this.parseReceipts(response, [
           'data',

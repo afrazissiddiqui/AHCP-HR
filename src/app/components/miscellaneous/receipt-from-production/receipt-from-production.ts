@@ -15,12 +15,20 @@ interface ReceiptFromProductionColumn {
   visible: boolean;
 }
 
+function localDateString(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 @Component({
   selector: 'app-receipt-from-production',
   standalone: true,
   imports: [CommonModule, FormsModule, TablePaginationComponent],
   templateUrl: './receipt-from-production.html',
-  styleUrls: ['../miscellaneous-list.css', '../../sample-inspection-request/sample-inspection-request.css'],
+  styleUrls: [
+    '../miscellaneous-list.css',
+    '../../sample-inspection-request/sample-inspection-request.css',
+    './receipt-from-production.css',
+  ],
 })
 export class ReceiptFromProduction implements OnInit {
   private readonly router = inject(Router);
@@ -29,6 +37,8 @@ export class ReceiptFromProduction implements OnInit {
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly searchText = signal('');
+  readonly fromDate = signal('2026-10-01');
+  readonly toDate = signal(localDateString(new Date()));
   readonly currentPage = signal(1);
   readonly showDialog = signal(false);
   readonly loading = signal(false);
@@ -85,6 +95,22 @@ export class ReceiptFromProduction implements OnInit {
   onSearchChange(value: string): void {
     this.searchText.set(value);
     this.currentPage.set(1);
+  }
+
+  applyDateRange(): void {
+    if (!this.isDateRangeValid()) {
+      this.alertService.warning('Invalid Date Range', 'Choose a valid from date and to date.');
+      return;
+    }
+
+    this.currentPage.set(1);
+    this.loadRows();
+  }
+
+  private isDateRangeValid(): boolean {
+    const fromDate = this.fromDate().trim();
+    const toDate = this.toDate().trim();
+    return Boolean(fromDate && toDate && fromDate <= toDate);
   }
 
   openDialog(): void {
@@ -272,10 +298,15 @@ export class ReceiptFromProduction implements OnInit {
   }
 
   loadRows(): void {
+    if (!this.isDateRangeValid()) {
+      this.loadError.set('Choose a valid from date and to date before loading records.');
+      return;
+    }
+
     this.loading.set(true);
     this.loadError.set(null);
 
-    this.receiptService.list().subscribe({
+    this.receiptService.list(this.fromDate().trim(), this.toDate().trim()).subscribe({
       next: (rows) => {
         this.rows.set(rows);
         this.currentPage.set(1);
