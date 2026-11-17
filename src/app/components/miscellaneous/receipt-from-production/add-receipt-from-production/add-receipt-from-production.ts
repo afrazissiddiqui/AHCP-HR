@@ -370,7 +370,6 @@ export class AddReceiptFromProduction implements OnInit {
       baseProductionOrderDocEntry: order.docEntry,
       baseProductionOrderDocNum: order.docNum,
       documentDate: order.postDate || state.documentDate,
-      postingDate: order.postDate || state.postingDate,
       dueDate: order.dueDate || state.dueDate,
       branchId: order.branch || state.branchId,
       branchName: order.branch || state.branchName,

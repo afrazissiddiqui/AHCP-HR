@@ -159,7 +159,9 @@ describe('AddReceiptFromProduction', () => {
     expect(component.filteredProductionOrders().map((productionOrder) => productionOrder.docNum)).toEqual(['1001', '1002']);
   });
 
-  it('only populates header values when a production order is selected', () => {
+  it('populates production order header values without changing the posting date', () => {
+    component.headerForm.update((header) => ({ ...header, postingDate: '2026-07-19' }));
+
     component.applyProductionOrder({
       docEntry: '53',
       docNum: '4',
@@ -189,7 +191,8 @@ describe('AddReceiptFromProduction', () => {
 
     expect(component.headerForm().baseProductionOrderDocEntry).toBe('53');
     expect(component.headerForm().baseProductionOrderDocNum).toBe('4');
-    expect(component.headerForm().postingDate).toBe('2026-07-20');
+    expect(component.headerForm().postingDate).toBe('2026-07-19');
+    expect(component.headerForm().documentDate).toBe('2026-07-20');
     expect(component.headerForm().dueDate).toBe('2026-07-20');
     expect(component.headerForm().documentTaxStatus).toBe('Registered');
     expect(component.headerForm().branchId).toBe('3');
