@@ -276,13 +276,17 @@
                       />
                     </td>
                     <td>
-                      <input
-                        type="text"
+                      <select
                         class="sir-table-input"
                         [attr.aria-label]="'Employee Shift, row ' + ($index + 1)"
                         [ngModel]="line.employeeShift"
                         (ngModelChange)="updateContentLine($index, 'employeeShift', $event)"
-                      />
+                      >
+                        <option value="">Select shift</option>
+                        <option value="01">Shift A</option>
+                        <option value="02">Shift B</option>
+                        <option value="03">Shift C</option>
+                      </select>
                     </td>
                     <td>
                       <input

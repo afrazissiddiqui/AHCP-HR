@@ -213,7 +213,7 @@
                   <th>Mold Number From Prod Order</th>
                   <th>Cavity Number From Prod Order</th>
                   <th>Employee Shift</th>
-                  <th>Crushed Risen Consumption</th>
+                  <th>Crushed Risen Consumption (in Kgs)</th>
                   <th class="sir-col-actions">Actions</th>
                 </tr>
               </thead>
@@ -276,20 +276,24 @@
                       />
                     </td>
                     <td>
-                      <input
-                        type="text"
+                      <select
                         class="sir-table-input"
                         [attr.aria-label]="'Employee Shift, row ' + ($index + 1)"
                         [ngModel]="line.employeeShift"
                         (ngModelChange)="updateContentLine($index, 'employeeShift', $event)"
-                      />
+                      >
+                        <option value="">Select shift</option>
+                        <option value="01">Shift A</option>
+                        <option value="02">Shift B</option>
+                        <option value="03">Shift C</option>
+                      </select>
                     </td>
                     <td>
                       <input
                         type="number"
                         class="sir-table-input"
                         min="0"
-                        [attr.aria-label]="'Crushed Risen Consumption, row ' + ($index + 1)"
+                        [attr.aria-label]="'Crushed Risen Consumption , row ' + ($index + 1)"
                         [ngModel]="line.crushedRisenConsumption"
                         (ngModelChange)="updateContentLine($index, 'crushedRisenConsumption', $event)"
                       />

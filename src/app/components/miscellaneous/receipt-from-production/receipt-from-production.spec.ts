@@ -160,6 +160,10 @@ describe('ReceiptFromProduction', () => {
     const printedHtml = printDocument.write.calls.mostRecent().args[0] as string;
     const qrPayloads = qrSpy.calls.allArgs().map(([payload]) => JSON.parse(payload as string));
     expect(printedHtml).toContain('@page { size: 4in 4in;');
+    expect(printedHtml).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
+    expect(printedHtml).toContain('<button type="button" onclick="window.print()">Print stickers</button>');
+    expect(printedHtml).toContain('window.onload = function ()');
+    expect(printedHtml).toContain('window.print();');
     expect(printedHtml).toContain('Preform 41.50 GMS PCO 1881');
     expect(printedHtml).toContain('Flint');
     expect(printedHtml).toContain('H-1');

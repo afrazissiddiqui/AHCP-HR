@@ -336,7 +336,7 @@ export class CrushedRisenConsumptionComponent implements OnInit {
         machineName: line.machineName,
         moldNumberFromProductionOrder: line.moldNumber,
         cavityNumberFromProductionOrder: line.cavityNumber,
-        employeeShift: line.employeeShift,
+        employeeShift: this.normalizeEmployeeShift(line.employeeShift),
         crushedRisenConsumption: line.crushedRisenConsumption,
       })),
     );
@@ -377,9 +377,9 @@ export class CrushedRisenConsumptionComponent implements OnInit {
     const machineName = order.U_MachineName ?? '';
     const moldNumber = order.U_MoldNo ?? '';
     const cavityNumber = order.U_Cavity_NUM ?? '';
-    const employeeShift = order.U_Shift ?? order.U_EmployeeShift ?? '';
+    const employeeShift = this.normalizeEmployeeShift(order.U_Shift ?? order.U_EmployeeShift ?? '');
     const itemCode = firstItem?.itemCode ?? order.itemCode ?? '';
-    const itemName = firstItem?.itemDescription ?? order.itemDescription ?? '';
+    const itemName = order.itemCode;
 
     this.headerForm.update((header) => ({
       ...header,
@@ -416,6 +416,29 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       employeeShift: '',
       crushedRisenConsumption: null,
     };
+  }
+
+  private normalizeEmployeeShift(value: string): string {
+    const normalized = value.trim().toLowerCase();
+    switch (normalized) {
+      case '01':
+      case '1':
+      case 'a':
+      case 'shift a':
+        return '01';
+      case '02':
+      case '2':
+      case 'b':
+      case 'shift b':
+        return '02';
+      case '03':
+      case '3':
+      case 'c':
+      case 'shift c':
+        return '03';
+      default:
+        return value;
+    }
   }
 
   private getDateValue(): string {

@@ -152,10 +152,6 @@ export class ReceiptFromProduction implements OnInit {
 
     try {
       const printDocument = await this.buildReceiptPrintDocument(row);
-      printWindow.onload = () => {
-        printWindow.focus();
-        printWindow.print();
-      };
       printWindow.document.open();
       printWindow.document.write(printDocument);
       printWindow.document.close();
@@ -220,11 +216,14 @@ export class ReceiptFromProduction implements OnInit {
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Production Stickers #${escapeHtml(row.docNum)}</title>
   <style>
     @page { size: 4in 4in; margin: 0; }
     * { box-sizing: border-box; }
     html, body { color: #111; font: 7pt Arial, sans-serif; margin: 0; }
+    .print-toolbar { background: #f3f4f6; padding: 12px; text-align: center; }
+    .print-toolbar button { background: #1d4ed8; border: 0; border-radius: 6px; color: #fff; cursor: pointer; font: 600 14px Arial, sans-serif; min-height: 44px; padding: 10px 24px; }
     .sticker { border: 1px solid #111; border-radius: 0.1in; display: flex; flex-direction: column; height: 4in; padding: 0.12in; page-break-after: always; width: 4in; }
     .sticker:last-child { page-break-after: auto; }
     .sticker-heading { align-items: center; display: flex; gap: 0.12in; justify-content: center; margin-bottom: 0.12in; }
@@ -240,11 +239,23 @@ export class ReceiptFromProduction implements OnInit {
     .sticker-field strong { display: block; font-size: 8pt; line-height: 1.12; }
     .sticker-qr { align-items: center; border: 1px solid #111; border-radius: 0.08in; display: flex; justify-content: center; min-width: 0; }
     .sticker-qr img { height: 0.72in; image-rendering: pixelated; width: 0.72in; }
-    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    @media print {
+      .print-toolbar { display: none; }
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
   </style>
 </head>
 <body>
+  <div class="print-toolbar"><button type="button" onclick="window.print()">Print stickers</button></div>
   ${stickers}
+  <script>
+    window.onload = function () {
+      setTimeout(function () {
+        window.focus();
+        window.print();
+      }, 250);
+    };
+  </script>
 </body>
 </html>`;
   }
