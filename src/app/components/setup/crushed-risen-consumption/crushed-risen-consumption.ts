@@ -246,16 +246,15 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       return;
     }
 
-    const series = Number(header.series);
-    if (!header.series.trim() || !Number.isFinite(series)) {
-      void this.alertService.validation('Enter a valid numeric series before saving.');
-      return;
-    }
+    const parsedSeries = header.series.trim() ? Number(header.series) : null;
+    const series = parsedSeries !== null && Number.isFinite(parsedSeries) ? parsedSeries : null;
     if (!header.documentNumberFromProduction.trim() || !header.productDocEntry.trim()) {
       void this.alertService.validation('Select a production order before saving.');
       return;
     }
 
+    const createTime = this.getTimeValue();
+    this.headerForm.update((current) => ({ ...current, createTime }));
     const payload: CrushedRisenConsumptionAddPayload = {
       docNumPo: header.documentNumberFromProduction.trim(),
       docEntryPo: header.productDocEntry.trim(),
@@ -267,7 +266,7 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       userSigned: header.signedUser,
       remark: header.remark.trim(),
       createDate: header.createDate,
-      createTime: this.formatCreateTime(header.createTime),
+      createTime: this.formatCreateTime(createTime),
       lines: lines.map((line) => ({
         ...line,
         crushedRisenConsumption:
@@ -313,6 +312,8 @@ export class CrushedRisenConsumptionComponent implements OnInit {
   }
 
   private populateForm(record: CrushedRisenConsumptionDetail): void {
+    const updateDate = this.getDateValue();
+    const updateTime = this.getTimeValue();
     this.headerForm.set({
       series: record.series,
       signedUser: record.signedUser,
@@ -325,9 +326,9 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       productDocEntry: record.productDocEntry,
       crcNumber: record.crcNumber,
       createDate: record.createDate.slice(0, 10),
-      createTime: record.createTime,
-      updateDate: record.updateDate.slice(0, 10),
-      updateTime: record.updateTime,
+      createTime: this.normalizeCreateTime(record.createTime),
+      updateDate,
+      updateTime,
     });
     this.contentLines.set(
       record.lines.map((line) => ({
@@ -438,6 +439,28 @@ export class CrushedRisenConsumptionComponent implements OnInit {
     }
 
     return `${String(hour % 12 || 12).padStart(2, '0')}:${minute} ${hour < 12 ? 'AM' : 'PM'}`;
+  }
+
+  private normalizeCreateTime(time: string): string {
+    const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(time.trim());
+    if (!match) {
+      return time;
+    }
+
+    let hour = Number(match[1]);
+    const minute = Number(match[2]);
+    const period = match[3]?.toUpperCase();
+    if (minute > 59 || (period ? hour < 1 || hour > 12 : hour > 23)) {
+      return time;
+    }
+
+    if (period === 'PM' && hour < 12) {
+      hour += 12;
+    } else if (period === 'AM' && hour === 12) {
+      hour = 0;
+    }
+
+    return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
   }
 
   backToPurchaseRequest(): void {

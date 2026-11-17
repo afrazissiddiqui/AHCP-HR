@@ -35,13 +35,29 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly records = signal<CrushedRisenConsumptionRecord[]>([]);
+  readonly searchText = signal('');
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
   readonly pageSizeOptions = [5, 10, 20, 50];
-  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.records().length / this.pageSize())));
+  readonly filteredRecords = computed(() => {
+    const term = this.searchText().trim().toLowerCase();
+    if (!term) {
+      return this.records();
+    }
+
+    return this.records().filter((record) =>
+      [
+        record.documentNumberFromProduction,
+        record.itemNameFromProduction,
+        record.itemCodeFromProduction,
+        record.status,
+      ].some((value) => value.toLowerCase().includes(term)),
+    );
+  });
+  readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRecords().length / this.pageSize())));
   readonly paginatedRecords = computed(() => {
     const start = (this.currentPage() - 1) * this.pageSize();
-    return this.records().slice(start, start + this.pageSize());
+    return this.filteredRecords().slice(start, start + this.pageSize());
   });
   readonly loading = signal(false);
   readonly detail = signal<CrushedRisenConsumptionDetail | null>(null);
@@ -127,6 +143,11 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
 
   onPageSizeChange(pageSize: number): void {
     this.pageSize.set(pageSize);
+    this.currentPage.set(1);
+  }
+
+  onSearchChange(value: string): void {
+    this.searchText.set(value);
     this.currentPage.set(1);
   }
 

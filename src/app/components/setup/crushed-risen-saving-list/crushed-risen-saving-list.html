@@ -19,7 +19,18 @@
   <main class="sir-page-content">
     <div class="sir-card">
       <div class="sir-toolbar">
-        <div class="sir-toolbar-title">Crushed Risen Saving ({{ records().length }})</div>
+        <div class="sir-toolbar-title">Crushed Risen Saving ({{ filteredRecords().length }})</div>
+        <div class="sir-toolbar-spacer"></div>
+        <div class="sir-search-field">
+          <input
+            type="text"
+            aria-label="Search Crushed Risen Saving"
+            [ngModel]="searchText()"
+            (ngModelChange)="onSearchChange($event)"
+            placeholder="Search..."
+          />
+          <span class="sir-search-icon" aria-hidden="true">🔍</span>
+        </div>
       </div>
 
       <div class="sir-table-card">
@@ -40,7 +51,7 @@
                   <tr>
                     <td colspan="5" class="sir-empty-state">Loading Crushed Risen Saving records…</td>
                   </tr>
-                } @else if (records().length) {
+                } @else if (filteredRecords().length) {
                   @for (record of paginatedRecords(); track record.id) {
                     <tr>
                       <td>{{ record.documentNumberFromProduction }}</td>
@@ -77,7 +88,9 @@
                   }
                 } @else {
                   <tr>
-                    <td colspan="5" class="sir-empty-state">No Crushed Risen Saving records found</td>
+                    <td colspan="5" class="sir-empty-state">
+                      {{ searchText().trim() ? 'No matching Crushed Risen Saving records found' : 'No Crushed Risen Saving records found' }}
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -88,7 +101,7 @@
           [currentPage]="currentPage()"
           [pageSize]="pageSize()"
           [pageSizeOptions]="pageSizeOptions"
-          [totalItems]="records().length"
+          [totalItems]="filteredRecords().length"
           [disabled]="loading()"
           (pageChange)="setPage($event)"
           (pageSizeChange)="onPageSizeChange($event)"

@@ -42,7 +42,7 @@ export interface CrushedRisenConsumptionAddPayload {
   itemCode: string;
   itemName: string;
   crcNumber: string;
-  series: number;
+  series: number | null;
   status: string;
   userSigned: string;
   remark: string;
