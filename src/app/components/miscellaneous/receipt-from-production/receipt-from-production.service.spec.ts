@@ -153,6 +153,39 @@ describe('ReceiptFromProductionService', () => {
     req.flush(response);
   });
 
+  it('maps document, posting, and due dates from their distinct SAP fields', () => {
+    const response = {
+      data: [
+        {
+          DocEntry: '12',
+          DocNum: 'R-12',
+          DocDate: '2026-11-18',
+          TaxDate: '2026-11-11',
+          DocDueDate: '2026-11-13',
+          items: [],
+        },
+        {
+          DocEntry: '13',
+          DocNum: 'R-13',
+          DocDate: '2026-11-18',
+          TAX_DATE: '2026-11-11',
+          DocDueDate: '2026-11-13',
+          items: [],
+        },
+      ],
+    };
+
+    service.list('2026-11-01', '2026-11-30').subscribe((rows) => {
+      expect(rows[0].docDate).toBe('2026-11-18');
+      expect(rows[0].taxDate).toBe('2026-11-11');
+      expect(rows[0].docDueDate).toBe('2026-11-13');
+      expect(rows[1].taxDate).toBe('2026-11-11');
+    });
+
+    const req = httpMock.expectOne((request) => request.url.includes('receipt_from_production'));
+    req.flush(response);
+  });
+
   it('maps header and line fields used by production stickers', () => {
     const response = {
       data: [

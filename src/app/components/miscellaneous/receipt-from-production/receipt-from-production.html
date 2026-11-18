@@ -82,7 +82,7 @@
                 <thead>
                   <tr>
                     <th [hidden]="!isColumnVisible('docNum')">Document #</th>
-                    <th [hidden]="!isColumnVisible('docDate')">Posting Date</th>
+                    <th [hidden]="!isColumnVisible('taxDate')">Posting Date</th>
                     <th [hidden]="!isColumnVisible('warehouse')">Warehouse</th>
                     <th [hidden]="!isColumnVisible('batch')">Batch</th>
                     <th [hidden]="!isColumnVisible('branch')">Branch</th>
@@ -95,7 +95,7 @@
                   @for (row of paginatedRows(); let idx = $index; track row.docEntry || row.docNum) {
                     <tr class="sir-data-row">
                       <td [hidden]="!isColumnVisible('docNum')">{{ row.docNum || '—' }}</td>
-                      <td [hidden]="!isColumnVisible('docDate')">{{ row.docDate || '—' }}</td>
+                      <td [hidden]="!isColumnVisible('taxDate')">{{ row.taxDate || '—' }}</td>
                       <td [hidden]="!isColumnVisible('warehouse')">{{ row.warehouse || '—' }}</td>
                       <td [hidden]="!isColumnVisible('batch')">{{ batchNumbersForDisplay(row) || '—' }}</td>
                       <td [hidden]="!isColumnVisible('branch')">{{ branchNameForDisplay(row.branch) || '—' }}</td>
@@ -148,7 +148,8 @@
       <div class="misc-detail-grid">
         <div class="misc-detail-field"><label>Receipt No</label><div>{{ row.docNum || '—' }}</div></div>
         <div class="misc-detail-field"><label>Doc Entry</label><div>{{ row.docEntry || '—' }}</div></div>
-        <div class="misc-detail-field"><label>Posting Date</label><div>{{ row.docDate || '—' }}</div></div>
+        <div class="misc-detail-field"><label>Document Date</label><div>{{ row.docDate || '—' }}</div></div>
+        <div class="misc-detail-field"><label>Posting Date</label><div>{{ row.taxDate || '—' }}</div></div>
         <div class="misc-detail-field"><label>Due Date</label><div>{{ row.docDueDate || '—' }}</div></div>
         <div class="misc-detail-field"><label>Status</label><div><span class="status-badge" [class.status-open]="!isClosed(row.status)" [class.status-close]="isClosed(row.status)">{{ statusLabel(row.status) }}</span></div></div>
         <div class="misc-detail-field"><label>Warehouse</label><div>{{ row.warehouse || '—' }}</div></div>

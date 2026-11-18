@@ -10,7 +10,7 @@ import { ReceiptFromProductionListItem, ReceiptFromProductionService } from './r
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 interface ReceiptFromProductionColumn {
-  key: 'docNum' | 'docDate' | 'warehouse' | 'batch' | 'branch' | 'itemCount' | 'status';
+  key: 'docNum' | 'taxDate' | 'warehouse' | 'batch' | 'branch' | 'itemCount' | 'status';
   label: string;
   visible: boolean;
 }
@@ -49,7 +49,7 @@ export class ReceiptFromProduction implements OnInit {
   readonly rows = signal<ReceiptFromProductionListItem[]>([]);
   readonly columns = signal<ReceiptFromProductionColumn[]>([
     { key: 'docNum', label: 'Receipt No', visible: true },
-    { key: 'docDate', label: 'Posting Date', visible: true },
+    { key: 'taxDate', label: 'Posting Date', visible: true },
     { key: 'warehouse', label: 'Warehouse', visible: true },
     { key: 'batch', label: 'Batch', visible: true },
     { key: 'branch', label: 'Branch', visible: true },

@@ -40,7 +40,8 @@ describe('ReceiptFromProduction', () => {
       docEntry: '1',
       docNum: '1001',
       docDate: '2026-11-03',
-      docDueDate: '',
+      taxDate: '2026-11-02',
+      docDueDate: '2026-11-04',
       seriesName: '',
       branch: '',
       warehouse: 'FG',
@@ -64,6 +65,12 @@ describe('ReceiptFromProduction', () => {
     component.rows.set([row]);
     fixture.detectChanges();
 
+    const postingDateColumnIndex = Array.from(
+      fixture.nativeElement.querySelectorAll('thead th') as NodeListOf<HTMLElement>,
+      (header) => header.textContent?.trim(),
+    ).indexOf('Posting Date');
+    expect(fixture.nativeElement.querySelectorAll('tbody tr')[0].querySelectorAll('td')[postingDateColumnIndex].textContent.trim()).toBe('2026-11-02');
+
     const headerTexts = Array.from(
       fixture.nativeElement.querySelectorAll('thead th') as NodeListOf<HTMLElement>,
       (header) => header.textContent?.trim(),
@@ -74,6 +81,16 @@ describe('ReceiptFromProduction', () => {
 
     component.onSearchChange('BATCH-2');
     expect(component.filteredRows()).toEqual([row]);
+
+    component.viewDetails(row);
+    fixture.detectChanges();
+    const detailText = fixture.nativeElement.querySelector('.misc-detail-body').textContent;
+    expect(detailText).toContain('Document Date');
+    expect(detailText).toContain('2026-11-03');
+    expect(detailText).toContain('Posting Date');
+    expect(detailText).toContain('2026-11-02');
+    expect(detailText).toContain('Due Date');
+    expect(detailText).toContain('2026-11-04');
   });
 
   it('loads records with the selected date range and rejects reversed ranges', () => {
@@ -97,6 +114,7 @@ describe('ReceiptFromProduction', () => {
       docEntry: '1',
       docNum: '1001',
       docDate: '2026-11-03',
+      taxDate: '2026-11-02',
       docDueDate: '2026-11-03',
       seriesName: '',
       branch: '',

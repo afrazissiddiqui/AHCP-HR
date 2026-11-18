@@ -223,6 +223,7 @@ export interface ReceiptFromProductionListItem {
   docEntry: string;
   docNum: string;
   docDate: string;
+  taxDate: string;
   docDueDate: string;
   seriesName: string;
   branch: string;
@@ -595,6 +596,7 @@ export class ReceiptFromProductionService {
           docEntry: this.pickString(item, ['DocEntry', 'docEntry']),
           docNum: this.pickString(item, ['DocNum', 'docNum']),
           docDate: this.pickDate(item, ['DocDate', 'docDate']),
+          taxDate: this.pickDate(item, ['TaxDate', 'taxDate', 'tax_date', 'PostingDate', 'postingDate', 'posting_date']),
           docDueDate: this.pickDate(item, ['DocDueDate', 'docDueDate']),
           seriesName: this.pickString(item, ['SeriesName', 'seriesName', 'Series']),
           branch: normalizeBranchName(this.pickString(item, ['BPLName', 'branchName', 'Branch', 'branch', 'BPLId'])),
@@ -731,7 +733,16 @@ export class ReceiptFromProductionService {
   }
 
   private pickDate(source: Record<string, unknown>, keys: string[]): string {
-    const raw = this.pickString(source, keys);
+    const exactValue = this.pickString(source, keys);
+    const normalizedKeys = new Set(keys.map((key) => key.toLowerCase().replace(/[^a-z0-9]/g, '')));
+    const normalizedValue = Object.entries(source).find(
+      ([key, value]) =>
+        normalizedKeys.has(key.toLowerCase().replace(/[^a-z0-9]/g, '')) &&
+        value !== undefined &&
+        value !== null &&
+        this.cleanSapText(value) !== '',
+    )?.[1];
+    const raw = exactValue || this.cleanSapText(normalizedValue);
     const match = raw.match(/(\d{4}-\d{2}-\d{2})/);
     return match ? match[1] : '';
   }
