@@ -159,8 +159,13 @@ describe('AddReceiptFromProduction', () => {
     expect(component.filteredProductionOrders().map((productionOrder) => productionOrder.docNum)).toEqual(['1001', '1002']);
   });
 
-  it('populates production order header values without changing the posting date', () => {
-    component.headerForm.update((header) => ({ ...header, postingDate: '2026-07-19' }));
+  it('keeps all document dates independent from the selected production order', () => {
+    component.headerForm.update((header) => ({
+      ...header,
+      postingDate: '2026-07-19',
+      documentDate: '2026-07-17',
+      dueDate: '2026-07-18',
+    }));
 
     component.applyProductionOrder({
       docEntry: '53',
@@ -192,8 +197,12 @@ describe('AddReceiptFromProduction', () => {
     expect(component.headerForm().baseProductionOrderDocEntry).toBe('53');
     expect(component.headerForm().baseProductionOrderDocNum).toBe('4');
     expect(component.headerForm().postingDate).toBe('2026-07-19');
-    expect(component.headerForm().documentDate).toBe('2026-07-20');
-    expect(component.headerForm().dueDate).toBe('2026-07-20');
+    expect(component.headerForm().documentDate).toBe('2026-07-17');
+    expect(component.headerForm().dueDate).toBe('2026-07-18');
+    const payload = buildCreateReceiptFromProductionPayload(component.headerForm(), component.contentLines());
+    expect(payload.docDate).toBe('2026-07-17');
+    expect(payload.taxDate).toBe('2026-07-19');
+    expect(payload.docDueDate).toBe('2026-07-18');
     expect(component.headerForm().documentTaxStatus).toBe('Registered');
     expect(component.headerForm().branchId).toBe('3');
     expect(component.contentLines().length).toBe(1);
