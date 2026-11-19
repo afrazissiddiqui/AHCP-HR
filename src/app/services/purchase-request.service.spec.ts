@@ -32,22 +32,26 @@ describe('PurchaseRequestService', () => {
     expect(normalizePurchaseRequestDocumentType('i')).toBe('item');
   });
 
-  it('omits the invalid top-level requiredDate and keeps the valid item-level requiredDate', () => {
+  it('posts the item purchase request payload with header and item required dates', () => {
     const payload: CreatePurchaseRequestPayload = {
       employee_code: 'Emp-00000100',
-      docDate: '2026-08-17',
-      DocType: 'service',
-      requiredDate: '2026-08-19',
-      branch: 3,
-      remarks: 'Purchase Request from Portal',
+      docDate: '2026-11-01',
+      DocType: 'item',
+      requiredDate: '2026-11-10',
+      branch: 1,
+      remarks: 'feild test',
       items: [
         {
-          Vendor: 'FV-000001',
-          department: 'PD-F-001',
-          AccountCode: 'O12001000100010',
-          taxCode: 'PT05',
-          requiredDate: '2026-08-19',
-          total: '1000',
+          itemCode: 'Con-00000433',
+          infoPrice: 300,
+          quantity: 200,
+          discount: 40,
+          Vendor: 'LV-000291',
+          department: 'PD-P-002',
+          remarks: 'feild test',
+          requiredDate: '2026-11-20',
+          taxCode: 'PT04',
+          warehouse: 'PSH-WH08',
         },
       ],
     };
@@ -55,12 +59,8 @@ describe('PurchaseRequestService', () => {
     service.create(payload).subscribe();
 
     const req = httpMock.expectOne(apiUrl('createPurchaseRequest'));
-    const requestBody = req.request.body as Record<string, unknown>;
-
     expect(req.request.method).toBe('POST');
-    expect(requestBody['requiredDate']).toBeUndefined();
-    expect((requestBody['items'] as Array<Record<string, unknown>>)[0]['requiredDate']).toBe('2026-08-19');
-    expect(requestBody['DocType']).toBe('service');
+    expect(req.request.body).toEqual(payload);
     req.flush({ success: true, message: 'Saved' });
   });
 });

@@ -9,11 +9,11 @@ export interface CreatePurchaseRequestItemLine {
   infoPrice: number;
   quantity: number;
   discount: number;
-  Vendor?: string;
+  Vendor: string;
   CardCode?: string;
   CardName?: string;
-  warehouse?: string;
-  taxCode?: string;
+  warehouse: string;
+  taxCode: string;
   Code?: string;
   Name?: string;
   department: string;
@@ -49,7 +49,7 @@ export interface CreatePurchaseRequestPayload {
   employee_code: string;
   docDate: string;
   DocType: PurchaseRequestDocType;
-  requiredDate?: string;
+  requiredDate: string;
   branch: number;
   remarks: string;
   items: CreatePurchaseRequestLine[];
