@@ -26,9 +26,9 @@ describe('OitmItemsService', () => {
     service.ensureLoaded().subscribe((items) => (onHand = items[0]?.onHand));
 
     httpMock.expectOne(apiUrl('items')).flush([
-      { ItemCode: 'ITEM-001', ItemName: 'Test item', OnHand: '552208.567000' },
+      { ItemCode: 'ITEM-001', ItemName: 'Test item', OnHand: '86021.000000' },
     ]);
 
-    expect(onHand).toBe('552208.567000');
+    expect(onHand).toBe('86021.000000');
   });
 });

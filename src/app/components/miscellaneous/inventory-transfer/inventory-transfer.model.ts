@@ -19,6 +19,7 @@ export interface InventoryTransferHeader {
 export interface InventoryTransferLine {
   itemCode: string;
   itemDescription: string;
+  inStock?: string | number | null;
   itemCost: string;
   uomCode: string;
   uomName: string;
@@ -66,6 +67,7 @@ export function createEmptyInventoryTransferLine(
   return {
     itemCode: '',
     itemDescription: '',
+    inStock: null,
     itemCost: '',
     uomCode: '',
     uomName: '',

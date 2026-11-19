@@ -67,6 +67,7 @@
                   <th class="sir-col-sr">Sr. No</th>
                   <th class="sir-col-item-code">Item Code</th>
                   <th class="sir-col-item-name">Item Name</th>
+                  <th class="sir-col-qty">In Stock</th>
                   <th class="sir-col-qty">Quantity</th>
                   <th>From Warehouse</th>
                   <th>To Warehouse</th>
@@ -90,6 +91,9 @@
                     </td>
                     <td class="sir-col-item-name">
                       <input type="text" class="sir-table-input" readonly [ngModel]="line.itemDescription" />
+                    </td>
+                    <td class="sir-col-qty">
+                      <input type="text" class="sir-table-input" readonly [ngModel]="line.inStock ?? ''" aria-label="In Stock" />
                     </td>
                     <td class="sir-col-qty">
                       <input type="number" class="sir-table-input" [ngModel]="line.quantity" (ngModelChange)="updateContentLine($index, 'quantity', $event)">

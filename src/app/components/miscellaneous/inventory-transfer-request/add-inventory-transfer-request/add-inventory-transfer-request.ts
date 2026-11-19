@@ -158,6 +158,7 @@ export class AddInventoryTransferRequest implements OnInit {
         ...updated[index],
         itemCode: first.itemCode,
         itemDescription: first.itemName,
+        inStock: first.onHand ?? null,
         fromWarehouse: updated[index]?.fromWarehouse || fromWarehouse,
         toWarehouse: updated[index]?.toWarehouse || this.headerForm().toWarehouse,
         batchNumber: firstBatch?.batchNumber || '',
@@ -171,6 +172,7 @@ export class AddInventoryTransferRequest implements OnInit {
           ...createEmptyInventoryTransferLine(fromWarehouse, this.headerForm().toWarehouse),
           itemCode: item.itemCode,
           itemDescription: item.itemName,
+          inStock: item.onHand ?? null,
           batchNumber: batch?.batchNumber || '',
         };
       });
