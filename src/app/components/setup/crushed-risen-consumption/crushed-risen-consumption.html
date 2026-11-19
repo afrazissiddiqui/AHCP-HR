@@ -108,6 +108,7 @@
               <input
                 id="crushed-risen-item-name"
                 type="text"
+                readonly
                 [ngModel]="headerForm().itemNameFromProduction"
                 (ngModelChange)="updateHeaderField('itemNameFromProduction', $event)"
               />

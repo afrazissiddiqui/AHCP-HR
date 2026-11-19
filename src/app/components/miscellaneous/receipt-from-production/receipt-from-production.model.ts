@@ -3,7 +3,6 @@ export interface ReceiptFromProductionHeader {
   branchName: string;
   warehouse?: string;
   remarks: string;
-  postingDate: string;
   documentDate: string;
   dueDate: string;
   productionTime: string;
@@ -69,7 +68,6 @@ export function createEmptyReceiptFromProductionHeader(): ReceiptFromProductionH
     branchName: 'AHCP_HO',
     warehouse: '',
     remarks: '',
-    postingDate: today,
     documentDate: today,
     dueDate: today,
     productionTime: '',

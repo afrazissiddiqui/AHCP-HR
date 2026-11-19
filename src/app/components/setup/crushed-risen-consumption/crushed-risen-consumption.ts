@@ -379,7 +379,7 @@ export class CrushedRisenConsumptionComponent implements OnInit {
     const cavityNumber = order.U_Cavity_NUM ?? '';
     const employeeShift = this.normalizeEmployeeShift(order.U_Shift ?? order.U_EmployeeShift ?? '');
     const itemCode = firstItem?.itemCode ?? order.itemCode ?? '';
-    const itemName = order.itemCode;
+    const itemName = firstItem?.itemDescription ?? order.itemDescription ?? '';
 
     this.headerForm.update((header) => ({
       ...header,

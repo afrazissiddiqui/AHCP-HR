@@ -103,7 +103,6 @@ function mapReceiptBranchLabel(value: string): string {
 export interface CreateReceiptFromProductionPayload {
   docEntry: number;
   docDate: string;
-  taxDate: string;
   docDueDate: string;
   production_time: string;
   remarks: string;
@@ -114,28 +113,11 @@ export interface CreateReceiptFromProductionPayload {
   branch: string;
   expiryDate: string;
   U_MachineID: string;
-  U_MachineName: string;
   U_Shift: string;
   U_MoldNo: string;
   U_Cavity_NUM: string;
   U_DocTaxStatus: string;
   U_LegacyBatch: string | null;
-  items?: Array<{
-    line_num: number;
-    item_code: string;
-    quantity: number;
-    warehouse: string;
-    batch_no: string;
-    batches: Array<{
-      BatchNum: string;
-      Quantity: string;
-      MnfDate: string | null;
-      ProductionTime: string | null;
-      U_LegacyBatch: string | null;
-    }>;
-    refilling?: boolean;
-    existing_batch?: string;
-  }>;
 }
 
 export interface CreateReceiptFromProductionResponse {
@@ -250,57 +232,31 @@ export function buildCreateReceiptFromProductionPayload(
   const line = validLines[0];
   const baseDocEntry = (header.baseProductionOrderDocEntry ?? '').trim();
   const docEntry = Number.parseInt(baseDocEntry || (line?.baseEntry ?? '').trim() || '', 10);
-
-  const normalizedLines = validLines.map((row, index) => {
-    const existingBatch = (row.existingBatch ?? '').trim();
-    const batchNumber = row.refilling && existingBatch
-      ? existingBatch
-      : (row.batchNumber ?? '').trim();
-
-    return {
-      line_num: index,
-      item_code: (row.itemCode ?? '').trim(),
-      quantity: row.quantity ?? 0,
-      warehouse: ((row.warehouse ?? '') as string).trim(),
-      batch_no: batchNumber,
-      batches: [
-        {
-          BatchNum: batchNumber,
-          Quantity: (row.quantity ?? 0).toFixed(6),
-          MnfDate: ((row.manufacturingDate ?? '') as string).trim() || null,
-          ProductionTime: normalizeProductionTime(header.productionTime) || null,
-          U_LegacyBatch: ((row.legacyBatch ?? '') as string).trim() || null,
-        },
-      ],
-      refilling: Boolean(row.refilling),
-      existing_batch: existingBatch,
-    };
-  });
-
   const headerWarehouse = ((header as ReceiptFromProductionHeader & { warehouse?: string }).warehouse ?? '').trim();
   const lineWarehouse = ((line?.warehouse ?? '') as string).trim();
+  const existingBatch = (line?.existingBatch ?? '').trim();
+  const batchNumber = line?.refilling && existingBatch
+    ? existingBatch
+    : (line?.batchNumber ?? '').trim();
 
   return {
     docEntry: Number.isFinite(docEntry) ? docEntry : 0,
     docDate: (header.documentDate ?? '').trim(),
-    taxDate: (header.postingDate ?? '').trim(),
     docDueDate: (header.dueDate ?? '').trim(),
     production_time: normalizeProductionTime(header.productionTime),
     remarks: (header.remarks ?? '').trim(),
     warehouse: lineWarehouse || headerWarehouse,
     quantity: line?.quantity ?? 0,
-    batchNumber: normalizedLines[0]?.batch_no ?? '',
+    batchNumber,
     manufacturingDate: ((line?.manufacturingDate ?? '') as string).trim(),
     branch: normalizeBranchCode(header.branchId ?? ''),
     expiryDate: ((line?.expiryDate ?? '') as string).trim(),
     U_MachineID: (header.machineId ?? '').trim(),
-    U_MachineName: (header.machineName ?? '').trim(),
     U_Shift: normalizeShift(header.shift),
     U_MoldNo: (header.moldNumber ?? '').trim(),
     U_Cavity_NUM: (header.cavityNumber ?? '').trim(),
     U_DocTaxStatus: normalizeDocumentTaxStatus(header.documentTaxStatus),
     U_LegacyBatch: ((line?.legacyBatch ?? '') as string).trim() || null,
-    items: normalizedLines,
   };
 }
 
@@ -596,7 +552,16 @@ export class ReceiptFromProductionService {
           docEntry: this.pickString(item, ['DocEntry', 'docEntry']),
           docNum: this.pickString(item, ['DocNum', 'docNum']),
           docDate: this.pickDate(item, ['DocDate', 'docDate']),
-          taxDate: this.pickDate(item, ['TaxDate', 'taxDate', 'tax_date', 'PostingDate', 'postingDate', 'posting_date']),
+          taxDate: this.pickDate(item, [
+            'TaxDate',
+            'taxDate',
+            'tax_date',
+            'TAX_DATE',
+            'PostingDate',
+            'Posting Date',
+            'postingDate',
+            'posting_date',
+          ]),
           docDueDate: this.pickDate(item, ['DocDueDate', 'docDueDate']),
           seriesName: this.pickString(item, ['SeriesName', 'seriesName', 'Series']),
           branch: normalizeBranchName(this.pickString(item, ['BPLName', 'branchName', 'Branch', 'branch', 'BPLId'])),

@@ -159,10 +159,9 @@ describe('AddReceiptFromProduction', () => {
     expect(component.filteredProductionOrders().map((productionOrder) => productionOrder.docNum)).toEqual(['1001', '1002']);
   });
 
-  it('keeps all document dates independent from the selected production order', () => {
+  it('keeps document and due dates independent from the selected production order', () => {
     component.headerForm.update((header) => ({
       ...header,
-      postingDate: '2026-07-19',
       documentDate: '2026-07-17',
       dueDate: '2026-07-18',
     }));
@@ -196,13 +195,12 @@ describe('AddReceiptFromProduction', () => {
 
     expect(component.headerForm().baseProductionOrderDocEntry).toBe('53');
     expect(component.headerForm().baseProductionOrderDocNum).toBe('4');
-    expect(component.headerForm().postingDate).toBe('2026-07-19');
     expect(component.headerForm().documentDate).toBe('2026-07-17');
     expect(component.headerForm().dueDate).toBe('2026-07-18');
     const payload = buildCreateReceiptFromProductionPayload(component.headerForm(), component.contentLines());
     expect(payload.docDate).toBe('2026-07-17');
-    expect(payload.taxDate).toBe('2026-07-19');
     expect(payload.docDueDate).toBe('2026-07-18');
+    expect('taxDate' in payload).toBe(false);
     expect(component.headerForm().documentTaxStatus).toBe('Registered');
     expect(component.headerForm().branchId).toBe('3');
     expect(component.contentLines().length).toBe(1);
@@ -264,15 +262,56 @@ describe('AddReceiptFromProduction', () => {
     expect(payload.warehouse).toBe('FSD-WH03');
   });
 
-  it('includes the machine name in the receipt payload', () => {
+  it('builds the receipt payload with the expected flat fields', () => {
     component.headerForm.update((header) => ({
       ...header,
+      baseProductionOrderDocEntry: '150',
+      documentDate: '2026-11-17',
+      dueDate: '2026-11-17',
+      remarks: 'Test Check Date',
+      branchId: '3',
+      productionTime: '01:00',
+      machineId: 'FA-00000428',
       machineName: 'Toll Flint - Preform 45 Gram',
+      shift: '01',
+      moldNumber: '47g-1881-PTK-15118',
+      cavityNumber: '96',
+      documentTaxStatus: 'R',
     }));
+    component.contentLines.set([
+      {
+        ...createEmptyReceiptFromProductionLine(),
+        itemCode: 'FG-Toll-P-00000069',
+        quantity: 1,
+        warehouse: 'FSD-WH06',
+        batchNumber: '1-45G-H5-2026-000000005',
+        legacyBatch: '1-45G-H5-2026-000000005',
+        manufacturingDate: '2026-07-15',
+        expiryDate: '2026-11-17',
+      },
+    ]);
 
     const payload = buildCreateReceiptFromProductionPayload(component.headerForm(), component.contentLines());
 
-    expect(payload.U_MachineName).toBe('Toll Flint - Preform 45 Gram');
+    expect(payload).toEqual({
+      docEntry: 150,
+      docDate: '2026-11-17',
+      docDueDate: '2026-11-17',
+      remarks: 'Test Check Date',
+      warehouse: 'FSD-WH06',
+      quantity: 1,
+      batchNumber: '1-45G-H5-2026-000000005',
+      U_LegacyBatch: '1-45G-H5-2026-000000005',
+      manufacturingDate: '2026-07-15',
+      branch: '3',
+      expiryDate: '2026-11-17',
+      U_MachineID: 'FA-00000428',
+      U_Shift: '01',
+      U_MoldNo: '47g-1881-PTK-15118',
+      U_Cavity_NUM: '96',
+      production_time: '1:00',
+      U_DocTaxStatus: 'R',
+    });
   });
 
   it('normalizes unregistered Pass UR tax status values to UR in the payload', () => {
@@ -283,33 +322,6 @@ describe('AddReceiptFromProduction', () => {
 
       expect(payload.U_DocTaxStatus).toBe('UR');
     }
-  });
-
-  it('includes the legacy batch in the item batch payload', () => {
-    component.headerForm.update((header) => ({ ...header, productionTime: '08:30' }));
-    component.contentLines.set([
-      {
-        ...createEmptyReceiptFromProductionLine(),
-        itemCode: 'FG-Toll-P-00000069',
-        batchNumber: 'FSD-26-000001',
-        legacyBatch: 'LEGACY-001',
-        quantity: 354816,
-        manufacturingDate: '2026-08-31',
-      },
-    ]);
-
-    const payload = buildCreateReceiptFromProductionPayload(component.headerForm(), component.contentLines());
-
-    expect(payload.U_LegacyBatch).toBe('LEGACY-001');
-    expect(payload.items?.[0].batches).toEqual([
-      {
-        BatchNum: 'FSD-26-000001',
-        Quantity: '354816.000000',
-        MnfDate: '2026-08-31',
-        ProductionTime: '8:30',
-        U_LegacyBatch: 'LEGACY-001',
-      },
-    ]);
   });
 
   it('uses the selected existing batch for refilling payload batch numbers', () => {
@@ -327,9 +339,6 @@ describe('AddReceiptFromProduction', () => {
     const payload = buildCreateReceiptFromProductionPayload(component.headerForm(), component.contentLines());
 
     expect(payload.batchNumber).toBe('701');
-    expect(payload.items?.[0].batch_no).toBe('701');
-    expect(payload.items?.[0].batches[0].BatchNum).toBe('701');
-    expect(payload.items?.[0].existing_batch).toBe('701');
   });
 
   it('prefers the changed line warehouse over a prefilled header warehouse', () => {

@@ -149,7 +149,6 @@
         <div class="misc-detail-field"><label>Receipt No</label><div>{{ row.docNum || '—' }}</div></div>
         <div class="misc-detail-field"><label>Doc Entry</label><div>{{ row.docEntry || '—' }}</div></div>
         <div class="misc-detail-field"><label>Document Date</label><div>{{ row.docDate || '—' }}</div></div>
-        <div class="misc-detail-field"><label>Posting Date</label><div>{{ row.taxDate || '—' }}</div></div>
         <div class="misc-detail-field"><label>Due Date</label><div>{{ row.docDueDate || '—' }}</div></div>
         <div class="misc-detail-field"><label>Status</label><div><span class="status-badge" [class.status-open]="!isClosed(row.status)" [class.status-close]="isClosed(row.status)">{{ statusLabel(row.status) }}</span></div></div>
         <div class="misc-detail-field"><label>Warehouse</label><div>{{ row.warehouse || '—' }}</div></div>

@@ -87,8 +87,8 @@ describe('ReceiptFromProduction', () => {
     const detailText = fixture.nativeElement.querySelector('.misc-detail-body').textContent;
     expect(detailText).toContain('Document Date');
     expect(detailText).toContain('2026-11-03');
-    expect(detailText).toContain('Posting Date');
-    expect(detailText).toContain('2026-11-02');
+    expect(detailText).not.toContain('Posting Date');
+    expect(detailText).not.toContain('2026-11-02');
     expect(detailText).toContain('Due Date');
     expect(detailText).toContain('2026-11-04');
   });

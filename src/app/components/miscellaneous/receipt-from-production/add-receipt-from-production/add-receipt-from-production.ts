@@ -448,11 +448,6 @@ export class AddReceiptFromProduction implements OnInit {
       return;
     }
 
-    if (!header.postingDate?.trim()) {
-      this.alertService.validation('Posting Date is required.');
-      return;
-    }
-
     if (!header.dueDate?.trim()) {
       this.alertService.validation('Due Date is required.');
       return;
