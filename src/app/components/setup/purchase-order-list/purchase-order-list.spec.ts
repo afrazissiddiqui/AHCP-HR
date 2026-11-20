@@ -81,7 +81,8 @@ describe('PurchaseOrderListComponent', () => {
       DocumentLines: [{
         ItemCode: 'ITEM-01',
         ItemName: 'Requested item',
-        Vendor: 'Line Vendor',
+        LineVendor: 'LV-000291',
+        LineVendorName: 'Madina Ittefaq Goods Transport Company',
         OcrCode: 'Operations',
         TaxCode: 'VAT5',
         RequiredDate: '2026-10-20',
@@ -96,10 +97,10 @@ describe('PurchaseOrderListComponent', () => {
 
     expect(row.remarks).toBe('Header remarks');
     expect(row.warehouse).toBe('ITEM-WH');
-    expect(row.vendor).toBe('Line Vendor');
+    expect(row.vendor).toBe('Madina Ittefaq Goods Transport Company');
     expect(row.items[0]).toMatchObject({
       itemCode: 'ITEM-01',
-      vendor: 'Line Vendor',
+      vendor: 'Madina Ittefaq Goods Transport Company',
       department: 'Operations',
       taxCode: 'VAT5',
       requiredDate: '2026-10-20',

@@ -143,8 +143,9 @@ export function indexLeaveDatesByType(
       continue;
     }
 
+    const normalizedLeaveType = record.LeaveType.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
     const leaveType =
-      record.LeaveType.trim().toLowerCase().replace(/[^a-z]/g, '') === 'unannouncedleave'
+      normalizedLeaveType === '02' || normalizedLeaveType === 'unannouncedleave'
         ? 'unpaid'
         : 'paid';
     const groupKey = `${employee.employeeKey}|${leaveType}`;

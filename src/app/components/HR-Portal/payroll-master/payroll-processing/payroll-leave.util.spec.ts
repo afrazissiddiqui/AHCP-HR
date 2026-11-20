@@ -92,6 +92,20 @@ describe('countPayrollLeaveDays', () => {
     expect(result.get('00000011')).toEqual({ paid: 3, unpaid: 0 });
   });
 
+  it('counts type 02 as unpaid leave', () => {
+    const result = countPayrollLeaveDays(
+      [{
+        EmployeeId: 'Emp-00000011',
+        FromDate: '2026-10-10',
+        ToDate: '2026-10-12',
+        LeaveType: '02',
+      }],
+      '2026-10',
+    );
+
+    expect(result.get('00000011')).toEqual({ paid: 0, unpaid: 3 });
+  });
+
   it('counts the leave application shown in the September payroll period', () => {
     const result = countPayrollLeaveDays(
       [{

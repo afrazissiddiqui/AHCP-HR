@@ -53,8 +53,13 @@ export function countPayrollLeaveDays(
     }
 
     const dates = datesByEmployee.get(employeeKey) ?? { paid: new Set<number>(), unpaid: new Set<number>() };
-    const leaveType = record.LeaveType.trim().toLowerCase().replace(/[^a-z]/g, '');
-    const target = leaveType === 'unannouncedleave' ? dates.unpaid : dates.paid;
+    const leaveType = record.LeaveType.trim();
+    const normalizedLeaveType = leaveType.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const target =
+      normalizedLeaveType === '02' ||
+      normalizedLeaveType === 'unannouncedleave'
+        ? dates.unpaid
+        : dates.paid;
     for (let day = start; day <= end; day += 1) {
       target.add(day);
     }
