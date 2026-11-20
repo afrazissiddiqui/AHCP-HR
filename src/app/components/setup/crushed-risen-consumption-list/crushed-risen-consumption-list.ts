@@ -50,6 +50,7 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
         record.documentNumberFromProduction,
         record.itemNameFromProduction,
         record.itemCodeFromProduction,
+        record.crcNumber,
         record.status,
       ].some((value) => value.toLowerCase().includes(term)),
     );

@@ -9,6 +9,7 @@ export interface CrushedRisenConsumptionRecord {
   documentNumberFromProduction: string;
   itemCodeFromProduction: string;
   itemNameFromProduction: string;
+  crcNumber: string;
   status: string;
 }
 
@@ -92,6 +93,7 @@ interface CrushedRisenConsumptionApiRecord {
   doc_num_po: string;
   item_code: string;
   item_name: string;
+  crc_number?: string | null;
   status: string;
 }
 
@@ -177,6 +179,7 @@ export class CrushedRisenConsumptionService {
             documentNumberFromProduction: record.doc_num_po,
             itemCodeFromProduction: record.item_code,
             itemNameFromProduction: record.item_name,
+            crcNumber: record.crc_number ?? '',
             status: record.status,
           }));
         }),

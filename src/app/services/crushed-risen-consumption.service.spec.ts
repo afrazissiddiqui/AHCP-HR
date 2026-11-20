@@ -45,6 +45,7 @@ describe('CrushedRisenConsumptionService', () => {
           doc_num_po: '100234',
           item_code: 'RM-0012',
           item_name: 'Crushed Resin Material',
+          crc_number: 'CRC-000007',
           status: 'Open',
         },
       ],
@@ -56,6 +57,7 @@ describe('CrushedRisenConsumptionService', () => {
         documentNumberFromProduction: '100234',
         itemCodeFromProduction: 'RM-0012',
         itemNameFromProduction: 'Crushed Resin Material',
+        crcNumber: 'CRC-000007',
         status: 'Open',
       },
     ]);

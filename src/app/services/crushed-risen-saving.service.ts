@@ -9,12 +9,12 @@ export interface CrushedRisenSavingRecord {
   documentNumberFromProduction: string;
   itemCodeFromProduction: string;
   itemNameFromProduction: string;
+  crsNumber: string;
   status: string;
 }
 
 export interface CrushedRisenSavingDetail extends CrushedRisenSavingRecord {
   productDocEntry: string;
-  crcNumber: string;
   series: string;
   signedUser: string;
   remark: string;
@@ -92,12 +92,13 @@ interface CrushedRisenSavingApiRecord {
   doc_num_po: string;
   item_code: string;
   item_name: string;
+  crs_number?: string | null;
   status: string;
 }
 
 interface CrushedRisenSavingApiDetail extends CrushedRisenSavingApiRecord {
   doc_entry_po: string;
-  crc_number: string;
+  crs_number: string;
   series: string;
   user_signed: string;
   remark: string;
@@ -177,6 +178,7 @@ export class CrushedRisenSavingService {
             documentNumberFromProduction: record.doc_num_po,
             itemCodeFromProduction: record.item_code,
             itemNameFromProduction: record.item_name,
+            crsNumber: record.crs_number ?? '',
             status: record.status,
           }));
         }),
@@ -202,7 +204,7 @@ export class CrushedRisenSavingService {
             itemNameFromProduction: record.item_name,
             status: record.status,
             productDocEntry: record.doc_entry_po,
-            crcNumber: record.crc_number,
+            crsNumber: record.crs_number,
             series: record.series,
             signedUser: record.user_signed,
             remark: record.remark,

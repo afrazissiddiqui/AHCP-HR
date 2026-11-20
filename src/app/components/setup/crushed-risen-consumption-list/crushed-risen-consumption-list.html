@@ -39,6 +39,7 @@
             <table class="sir-data-table sir-data-table--row-level">
               <thead>
                 <tr>
+                  <th>CRC Number</th>
                   <th>Document Number of From Production</th>
                   <th>Item Name From Production</th>
                   <th>Item Code From Production</th>
@@ -49,11 +50,12 @@
               <tbody>
                 @if (loading()) {
                   <tr>
-                    <td colspan="5" class="sir-empty-state">Loading Crushed Risen Consumption records…</td>
+                    <td colspan="6" class="sir-empty-state">Loading Crushed Risen Consumption records…</td>
                   </tr>
                 } @else if (filteredRecords().length) {
                   @for (record of paginatedRecords(); track record.id) {
                     <tr>
+                      <td>{{ record.crcNumber }}</td>
                       <td>{{ record.documentNumberFromProduction }}</td>
                       <td>{{ record.itemNameFromProduction }}</td>
                       <td>{{ record.itemCodeFromProduction }}</td>
@@ -88,7 +90,7 @@
                   }
                 } @else {
                   <tr>
-                    <td colspan="5" class="sir-empty-state">
+                    <td colspan="6" class="sir-empty-state">
                       {{ searchText().trim() ? 'No matching Crushed Risen Consumption records found' : 'No Crushed Risen Consumption records found' }}
                     </td>
                   </tr>
@@ -136,11 +138,11 @@
           } @else if (detail(); as recordDetail) {
             <div class="sir-form-grid">
               <div class="sir-form-column">
+                <p><strong>CRC Number:</strong> {{ recordDetail.crcNumber }}</p>
                 <p><strong>Document Number of From Production:</strong> {{ recordDetail.documentNumberFromProduction }}</p>
                 <p><strong>Doc Entry of Product:</strong> {{ recordDetail.productDocEntry }}</p>
                 <p><strong>Item Name From Production:</strong> {{ recordDetail.itemNameFromProduction }}</p>
                 <p><strong>Item Code From Production:</strong> {{ recordDetail.itemCodeFromProduction }}</p>
-                <p><strong>CRC Number:</strong> {{ recordDetail.crcNumber }}</p>
                 <p><strong>Series:</strong> {{ recordDetail.series }}</p>
               </div>
               <div class="sir-form-column">

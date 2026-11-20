@@ -27,7 +27,7 @@ interface CrushedRisenSavingHeader {
   status: string;
   itemCodeFromProduction: string;
   productDocEntry: string;
-  crcNumber: string;
+  crsNumber: string;
   createDate: string;
   createTime: string;
   updateDate: string;
@@ -111,7 +111,7 @@ export class CrushedRisenSavingComponent implements OnInit {
     status: 'Open',
     itemCodeFromProduction: '',
     productDocEntry: '',
-    crcNumber: '',
+    crsNumber: '',
     createDate: this.getDateValue(),
     createTime: this.getTimeValue(),
     updateDate: '',
@@ -263,7 +263,7 @@ export class CrushedRisenSavingComponent implements OnInit {
       docEntryPo: header.productDocEntry.trim(),
       itemCode: header.itemCodeFromProduction.trim(),
       itemName: header.itemNameFromProduction.trim(),
-      crsNumber: header.crcNumber.trim(),
+      crsNumber: header.crsNumber.trim(),
       series,
       status: header.status,
       userSigned: header.signedUser,
@@ -327,7 +327,7 @@ export class CrushedRisenSavingComponent implements OnInit {
       status: record.status,
       itemCodeFromProduction: record.itemCodeFromProduction,
       productDocEntry: record.productDocEntry,
-      crcNumber: record.crcNumber,
+      crsNumber: record.crsNumber,
       createDate: record.createDate.slice(0, 10),
       createTime: this.normalizeCreateTime(record.createTime),
       updateDate,

@@ -120,7 +120,9 @@ export class LeaveTypesComponent implements OnInit {
           this.editingId.set(id);
           this.formName.set(detail.name || this.valueToText(record.name));
           this.formDescription.set(detail.description || this.valueToText(record.description));
-          this.formType.set(detail.type || this.valueToText(record.type) || 'Paid');
+          this.formType.set(
+            this.normalizeTypeForForm(detail.type || this.valueToText(record.type)),
+          );
         },
         error: (error: unknown) => {
           void this.alertService.error(
@@ -181,6 +183,9 @@ export class LeaveTypesComponent implements OnInit {
     if (field === 'status') {
       return String(value) === '1' ? 'Active' : String(value) === '3' ? 'Inactive' : String(value);
     }
+    if (field === 'type') {
+      return this.normalizeTypeForForm(String(value));
+    }
     return String(value);
   }
 
@@ -191,7 +196,7 @@ export class LeaveTypesComponent implements OnInit {
       name,
       code: name,
       description,
-      type: this.formType().trim(),
+      type: this.formType().trim() === 'Unpaid' ? '02' : '01',
       status: 1,
     };
 
@@ -226,5 +231,13 @@ export class LeaveTypesComponent implements OnInit {
       return '';
     }
     return String(value);
+  }
+
+  private normalizeTypeForForm(value: unknown): string {
+    const type = this.valueToText(value).trim();
+    if (type === '02' || type.toLowerCase() === 'unpaid') {
+      return 'Unpaid';
+    }
+    return 'Paid';
   }
 }

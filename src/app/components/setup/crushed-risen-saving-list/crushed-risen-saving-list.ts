@@ -50,6 +50,7 @@ export class CrushedRisenSavingListComponent implements OnInit {
         record.documentNumberFromProduction,
         record.itemNameFromProduction,
         record.itemCodeFromProduction,
+        record.crsNumber,
         record.status,
       ].some((value) => value.toLowerCase().includes(term)),
     );

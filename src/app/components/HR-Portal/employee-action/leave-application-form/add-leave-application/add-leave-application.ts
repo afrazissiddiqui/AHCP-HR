@@ -94,7 +94,10 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   private readonly employeeOptions = signal<LeaveEmployeeOption[]>([]);
   private originalLeaveApplicationRecord: LeaveApplicationRecord | null = null;
   protected readonly leaveTypeOptions = signal<LeaveTypeRecord[]>([]);
-  protected readonly selectedEmployeeLeaveRows = computed(() => this.selectedEmployeeRecord()?.detail?.leaveManagement ?? []);
+  protected readonly selectedEmployeeLeaveRows = computed(() => {
+    const rows = this.selectedEmployeeRecord()?.detail?.leaveManagement ?? [];
+    return this.getLeaveRowsWithDefaultUnpaid(rows);
+  });
   protected readonly selectedEmployeeLeaveTypeOptions = computed(() => {
     const seen = new Set<string>();
     const rows = this.selectedEmployeeLeaveRows();
@@ -672,7 +675,9 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   } {
     const emptyIfDash = (value: string): string => (value === '—' ? '' : value);
     const remuneration = record.detail?.remuneration;
-    const leaveRows = record.detail?.leaveManagement ?? [];
+    const leaveRows = this.getLeaveRowsWithDefaultUnpaid(
+      record.detail?.leaveManagement ?? [],
+    );
     const primaryLeave = leaveRows[0];
 
     const leaveType = this.resolveLeaveTypeName(
@@ -764,7 +769,9 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   } {
     const emptyIfDash = (value: string): string => (value === '—' ? '' : value);
     const remuneration = record.detail?.remuneration;
-    const leaveRows = record.detail?.leaveManagement ?? [];
+    const leaveRows = this.getLeaveRowsWithDefaultUnpaid(
+      record.detail?.leaveManagement ?? [],
+    );
     const resolvedLeaveType = this.resolveLeaveTypeName(selectedLeaveType);
 
     const matchedRow = leaveRows.find((row) =>
@@ -826,6 +833,39 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     const normalizedLeft = this.resolveLeaveTypeName(left).toLowerCase();
     const normalizedRight = this.resolveLeaveTypeName(right).toLowerCase();
     return Boolean(normalizedLeft && normalizedRight && normalizedLeft === normalizedRight);
+  }
+
+  private getLeaveRowsWithDefaultUnpaid(
+    rows: ApplicationFormDetail['leaveManagement'],
+  ): ApplicationFormDetail['leaveManagement'] {
+    const unpaidOptions = this.leaveTypeOptions().filter((option) =>
+      String(option.type ?? '').trim() === '02',
+    );
+    if (!unpaidOptions.length) {
+      return rows;
+    }
+
+    const combinedRows = rows.map((row) => ({ ...row }));
+    for (const option of unpaidOptions) {
+      const unpaidName = String(option.name ?? '').trim();
+      if (!unpaidName) {
+        continue;
+      }
+
+      const exists = combinedRows.some((row) =>
+        this.leaveTypesMatch(row.leaveType, unpaidName),
+      );
+      if (!exists) {
+        combinedRows.push({
+          leaveType: unpaidName,
+          leavesAllocated: '0',
+          leavesAvailed: '0',
+          remainingLeave: '0',
+        });
+      }
+    }
+
+    return combinedRows;
   }
 
   private resolveEmployeeId(record: ApplicationFormRecord): string {
