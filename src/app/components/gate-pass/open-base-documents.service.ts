@@ -1194,6 +1194,8 @@ export class OpenBaseDocumentsService {
           vendor: this.pickString([line], [
             'LineVendorName',
             'lineVendorName',
+            'LineVendor',
+            'lineVendor',
             'Vendor',
             'vendor',
             'CardName',

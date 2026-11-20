@@ -367,6 +367,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     }
 
     if (
+      !this.isUnpaidLeaveType(this.leaveType()) &&
       this.selectedEmployeeRecord() &&
       this.selectedLeaveTypeTotalLeaves() === null &&
       this.selectedLeaveTypeLeavesAvailed() === null
@@ -827,7 +828,8 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     const matched = this.leaveTypeOptions().find((option) => {
       const name = String(option.name ?? '').trim().toLowerCase();
       const code = String(option.code ?? '').trim().toLowerCase();
-      return name === normalized || code === normalized;
+      const type = String(option.type ?? '').trim().toLowerCase();
+      return name === normalized || code === normalized || type === normalized;
     });
 
     return matched?.name?.trim() || trimmed;

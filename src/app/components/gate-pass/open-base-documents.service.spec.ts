@@ -38,6 +38,7 @@ describe('OpenBaseDocumentsService', () => {
           itemCode: 'ITM-01',
           itemName: 'Item 1',
           quantity: 2,
+          LineVendor: 'LV-000291',
           LineVendorName: 'AT2E China Co. Ltd.',
         }],
       },

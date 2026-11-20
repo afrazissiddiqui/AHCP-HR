@@ -111,6 +111,24 @@ describe('PurchaseOrderListComponent', () => {
     });
   });
 
+  it('uses the line vendor name from the purchase request response', () => {
+    const component = Object.create(PurchaseOrderListComponent.prototype) as any;
+    component.asString = PurchaseOrderListComponent.prototype['asString'];
+    component.toNumber = PurchaseOrderListComponent.prototype['toNumber'];
+
+    const row = component.mapOpenDocumentToListItem({
+      DocNum: 'PR-1004',
+      DocType: 'I',
+      lines: [{
+        itemCode: 'ITEM-02',
+        LineVendor: 'LV-000291',
+        LineVendorName: 'Madina Ittefaq Goods Transport Company',
+      }],
+    });
+
+    expect(row.items[0].vendor).toBe('Madina Ittefaq Goods Transport Company');
+  });
+
   it('builds a printable purchase request with escaped document and line-item content', () => {
     const component = Object.create(PurchaseOrderListComponent.prototype) as any;
     component.formatAmount = PurchaseOrderListComponent.prototype.formatAmount;
