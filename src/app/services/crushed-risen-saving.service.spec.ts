@@ -70,7 +70,6 @@ describe('CrushedRisenSavingService', () => {
       itemCode: 'RM-0012',
       itemName: 'Crushed Resin Material',
       crsNumber: 'CRS-000001',
-      series: null,
       status: 'Open',
       userSigned: 'Admin',
       remark: 'Test saving from production order',

@@ -246,8 +246,6 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       return;
     }
 
-    const parsedSeries = header.series.trim() ? Number(header.series) : null;
-    const series = parsedSeries !== null && Number.isFinite(parsedSeries) ? parsedSeries : null;
     if (!header.documentNumberFromProduction.trim() || !header.productDocEntry.trim()) {
       void this.alertService.validation('Select a production order before saving.');
       return;
@@ -261,7 +259,6 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       itemCode: header.itemCodeFromProduction.trim(),
       itemName: header.itemNameFromProduction.trim(),
       crcNumber: header.crcNumber.trim(),
-      series,
       status: header.status,
       userSigned: header.signedUser,
       remark: header.remark.trim(),

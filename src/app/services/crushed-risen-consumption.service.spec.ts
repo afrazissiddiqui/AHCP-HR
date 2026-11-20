@@ -70,7 +70,6 @@ describe('CrushedRisenConsumptionService', () => {
       itemCode: 'RM-0012',
       itemName: 'Crushed Resin Material',
       crcNumber: 'CRC-000001',
-      series: 24,
       status: 'Open',
       userSigned: 'Admin',
       remark: 'Test consumption from production order',
