@@ -213,7 +213,7 @@
                   <th>Mold Number From Prod Order</th>
                   <th>Cavity Number From Prod Order</th>
                   <th>Employee Shift</th>
-                  <th>Crushed Risen Saving</th>
+                  <th>Crushed Risen Saving (in KGs)</th>
                   <th class="sir-col-actions">Actions</th>
                 </tr>
               </thead>
@@ -293,7 +293,7 @@
                         type="number"
                         class="sir-table-input"
                         min="0"
-                        [attr.aria-label]="'Crushed Risen Saving, row ' + ($index + 1)"
+                        [attr.aria-label]="'(Crushed Risen Saving), row ' + ($index + 1)"
                         [ngModel]="line.crushedRisenSaving"
                         (ngModelChange)="updateContentLine($index, 'crushedRisenSaving', $event)"
                       />
