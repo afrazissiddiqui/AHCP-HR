@@ -379,7 +379,11 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     }
 
     const remaining = this.selectedLeaveTypeRemainingLeaves();
-    if (remaining !== null && totalDays > remaining) {
+    if (
+      !this.isUnpaidLeaveType(this.leaveType()) &&
+      remaining !== null &&
+      totalDays > remaining
+    ) {
       void this.alertService.warning(
         'Validation',
         'Requested leave days exceed the remaining leave balance for the selected leave type.',
@@ -827,6 +831,24 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     });
 
     return matched?.name?.trim() || trimmed;
+  }
+
+  protected isUnpaidLeaveType(value: string): boolean {
+    const leaveTypeName = this.resolveLeaveTypeName(value).trim().toLowerCase();
+    if (!leaveTypeName) {
+      return false;
+    }
+
+    return this.leaveTypeOptions().some((option) => {
+      const optionName = String(option.name ?? '').trim().toLowerCase();
+      const optionCode = String(option.code ?? '').trim().toLowerCase();
+      const optionType = String(option.type ?? '').trim().toLowerCase();
+      const nameMatches =
+        optionName === leaveTypeName ||
+        optionCode === leaveTypeName;
+
+      return nameMatches && (optionType === '02' || optionType === 'unpaid');
+    });
   }
 
   private leaveTypesMatch(left: string, right: string): boolean {

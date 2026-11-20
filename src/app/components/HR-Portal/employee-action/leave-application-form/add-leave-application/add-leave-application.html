@@ -309,6 +309,7 @@
             <thead>
               <tr>
                 <th>Leave Type</th>
+                <th>Type</th>
                 <th>Total Leaves</th>
                 <th>Leaves Availed</th>
                 <th>Remaining Leaves</th>
@@ -317,15 +318,23 @@
             <tbody>
               <tr *ngFor="let row of selectedEmployeeLeaveRows()">
                 <td>{{ resolveLeaveTypeName(row.leaveType) || '—' }}</td>
+                <td>
+                  <span
+                    class="lam-type-badge"
+                    [class.lam-type-badge--unpaid]="isUnpaidLeaveType(row.leaveType)"
+                  >
+                    {{ isUnpaidLeaveType(row.leaveType) ? 'Unpaid' : 'Paid' }}
+                  </span>
+                </td>
                 <td>{{ row.leavesAllocated || '—' }}</td>
                 <td>{{ row.leavesAvailed || '—' }}</td>
                 <td>{{ row.remainingLeave || '—' }}</td>
               </tr>
               <tr *ngIf="loadingEmployeeLeaveManagement()">
-                <td colspan="4" class="lam-table__empty">Loading leave management balances...</td>
+                <td colspan="5" class="lam-table__empty">Loading leave management balances...</td>
               </tr>
               <tr *ngIf="!loadingEmployeeLeaveManagement() && selectedEmployeeLeaveRows().length === 0">
-                <td colspan="4" class="lam-table__empty">Select an employee to view leave management balances.</td>
+                <td colspan="5" class="lam-table__empty">Select an employee to view leave management balances.</td>
               </tr>
             </tbody>
           </table>

@@ -51,7 +51,7 @@
 .lam-table {
   width: 100%;
   border-collapse: collapse;
-  min-width: 620px;
+  min-width: 720px;
   background: #fff;
 }
 
@@ -71,6 +71,23 @@
 .lam-table__empty {
   text-align: center;
   color: #64748b;
+}
+
+.lam-type-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lam-type-badge--unpaid {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 @media (max-width: 1120px) {
