@@ -26,7 +26,9 @@ export function payrollLeaveSearchEmployeeCode(employeeCode: string): string {
 }
 
 export function countPayrollLeaveDays(
-  records: Array<Pick<LeaveApplicationRecord, 'EmployeeId' | 'FromDate' | 'ToDate' | 'LeaveType'>>,
+  records: Array<
+    Pick<LeaveApplicationRecord, 'EmployeeId' | 'FromDate' | 'ToDate' | 'LeaveType' | 'LeaveTypeCode'>
+  >,
   payrollMonth: string,
 ): Map<string, PayrollLeaveDayCounts> {
   const [yearValue, monthValue] = payrollMonth.split('-').map(Number);
@@ -55,11 +57,11 @@ export function countPayrollLeaveDays(
     const dates = datesByEmployee.get(employeeKey) ?? { paid: new Set<number>(), unpaid: new Set<number>() };
     const leaveType = record.LeaveType.trim();
     const normalizedLeaveType = leaveType.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const target =
-      normalizedLeaveType === '02' ||
-      normalizedLeaveType === 'unannouncedleave'
-        ? dates.unpaid
-        : dates.paid;
+    const typeCode = String(record.LeaveTypeCode ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const isUnpaid = typeCode ? typeCode === '02' : (
+      normalizedLeaveType === '02' || normalizedLeaveType === 'unannouncedleave'
+    );
+    const target = isUnpaid ? dates.unpaid : dates.paid;
     for (let day = start; day <= end; day += 1) {
       target.add(day);
     }

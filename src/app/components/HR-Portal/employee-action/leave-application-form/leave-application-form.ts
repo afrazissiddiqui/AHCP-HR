@@ -31,7 +31,7 @@ const LEAVE_APPLICATION_MODULE = 'leave_application_form';
 
 type LeaveColumnKey = Exclude<
   keyof LeaveApplicationRecord,
-  'selected' | 'Id' | 'HeaderInfo' | 'LeaveRequest' | 'LeaveBalanceInformation'
+  'selected' | 'Id' | 'HeaderInfo' | 'LeaveRequest' | 'LeaveBalanceInformation' | 'LeaveTypeCode'
 >;
 
 @Component({

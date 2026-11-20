@@ -56,6 +56,7 @@ export interface LeaveApplicationRecord {
   Location: string;
   RequestDate: string;
   LeaveType: string;
+  LeaveTypeCode?: string;
   CauseOfLeave: string;
   FromDate: string;
   ToDate: string;
@@ -523,6 +524,7 @@ export class LeaveApplicationService {
       Location: headerInfo.location || '—',
       RequestDate: leaveRequest.requestDate || '—',
       LeaveType: leaveRequest.leaveType || '—',
+      LeaveTypeCode: this.pickString(sources, ['type', 'Type']),
       CauseOfLeave: leaveRequest.causeOfLeave || '—',
       FromDate: leaveRequest.fromDate || '—',
       ToDate: leaveRequest.toDate || '—',
