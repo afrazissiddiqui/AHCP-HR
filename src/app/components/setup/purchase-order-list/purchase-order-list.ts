@@ -127,7 +127,13 @@ export class PurchaseOrderListComponent implements OnInit {
           record['CardName'] ??
           record['cardName'],
       );
-      const department = this.asString(record['department'] ?? record['Department'] ?? record['DepartmentName']);
+      const department = this.asString(
+        record['department'] ??
+          record['Department'] ??
+          record['DepartmentName'] ??
+          record['OcrCode'] ??
+          record['OcrCode2'],
+      );
       const glAccount = this.asString(
         record['accountCode'] ?? record['AccountCode'] ?? record['glAccount'] ?? record['GLAccount'] ?? record['AcctCode'],
       );

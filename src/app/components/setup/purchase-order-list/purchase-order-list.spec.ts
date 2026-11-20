@@ -83,7 +83,7 @@ describe('PurchaseOrderListComponent', () => {
         ItemName: 'Requested item',
         LineVendor: 'LV-000291',
         LineVendorName: 'Madina Ittefaq Goods Transport Company',
-        OcrCode: 'Operations',
+        OcrCode: 'PD-P-002',
         TaxCode: 'VAT5',
         RequiredDate: '2026-10-20',
         WhsCode: 'LINE-WH',
@@ -101,7 +101,7 @@ describe('PurchaseOrderListComponent', () => {
     expect(row.items[0]).toMatchObject({
       itemCode: 'ITEM-01',
       vendor: 'Madina Ittefaq Goods Transport Company',
-      department: 'Operations',
+      department: 'PD-P-002',
       taxCode: 'VAT5',
       requiredDate: '2026-10-20',
       warehouse: 'LINE-WH',
@@ -124,10 +124,12 @@ describe('PurchaseOrderListComponent', () => {
         itemCode: 'ITEM-02',
         LineVendor: 'LV-000291',
         LineVendorName: 'Madina Ittefaq Goods Transport Company',
+        OcrCode: 'PD-P-002',
       }],
     });
 
     expect(row.items[0].vendor).toBe('Madina Ittefaq Goods Transport Company');
+    expect(row.items[0].department).toBe('PD-P-002');
   });
 
   it('builds a printable purchase request with escaped document and line-item content', () => {
