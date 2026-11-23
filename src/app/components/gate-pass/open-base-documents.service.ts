@@ -1219,7 +1219,7 @@ export class OpenBaseDocumentsService {
           category: this.pickString([line], ['category', 'Category']),
           packingCondition: this.pickString([line], ['packingCondition', 'packing_condition', 'PackingCondition']),
           productQuality: this.pickString([line], ['productQuality', 'product_quality', 'ProductQuality']),
-          uom: this.pickString([line], ['uom', 'UOM', 'Uom', 'unit']),
+          uom: this.pickString([line], ['uom', 'UOM', 'Uom', 'UomCode', 'uomCode', 'UOMCode', 'unit']),
           qty: quantity,
           remainingQuantity: this.pickOptionalNumber([line], [
             'remainingQuantity',

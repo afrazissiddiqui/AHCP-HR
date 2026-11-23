@@ -27,6 +27,7 @@ interface PurchaseOrderListItem {
   items: Array<{
     itemCode: string;
     itemDescription: string;
+    uom: string;
     vendor: string;
     department: string;
     glAccount: string;
@@ -117,6 +118,7 @@ export class PurchaseOrderListComponent implements OnInit {
       const itemDescription = this.asString(
         record['itemName'] ?? record['ItemName'] ?? record['description'] ?? record['Description'] ?? record['Dscription'] ?? '—',
       );
+      const uom = this.asString(record['UomCode'] ?? record['uomCode'] ?? record['UOMCode'] ?? record['uom'] ?? record['UOM']);
       const lineVendor = this.asString(
         record['LineVendorName'] ??
           record['lineVendorName'] ??
@@ -157,6 +159,7 @@ export class PurchaseOrderListComponent implements OnInit {
       return {
         itemCode,
         itemDescription,
+        uom,
         vendor: lineVendor || this.asString(document.businessPartnerName ?? document.partner ?? document.businessPartnerCode ?? '—'),
         department,
         glAccount,

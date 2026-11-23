@@ -81,6 +81,7 @@ describe('PurchaseOrderListComponent', () => {
       DocumentLines: [{
         ItemCode: 'ITEM-01',
         ItemName: 'Requested item',
+        UomCode: 'Numbers',
         LineVendor: 'LV-000291',
         LineVendorName: 'Madina Ittefaq Goods Transport Company',
         OcrCode: 'PD-P-002',
@@ -100,6 +101,7 @@ describe('PurchaseOrderListComponent', () => {
     expect(row.vendor).toBe('Madina Ittefaq Goods Transport Company');
     expect(row.items[0]).toMatchObject({
       itemCode: 'ITEM-01',
+      uom: 'Numbers',
       vendor: 'Madina Ittefaq Goods Transport Company',
       department: 'PD-P-002',
       taxCode: 'VAT5',
