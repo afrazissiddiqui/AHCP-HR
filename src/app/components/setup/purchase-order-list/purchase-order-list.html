@@ -122,7 +122,7 @@
     <div class="misc-detail-body">
       <div class="misc-detail-grid">
         <div class="misc-detail-field"><label>Order No</label><div>{{ row.docNum || '—' }}</div></div>
-        <div class="misc-detail-field"><label>Posting Date</label><div>{{ row.docDate || '—' }}</div></div>
+        <div class="misc-detail-field"><label>Posting Date</label><div>{{ displayDateSlash(row.docDate) }}</div></div>
         <div class="misc-detail-field"><label>Warehouse</label><div>{{ row.warehouse || '—' }}</div></div>
         <div class="misc-detail-field"><label>Status</label><div><span class="status-badge" [class.status-open]="!isClosed(row.status)" [class.status-close]="isClosed(row.status)">{{ statusLabel(row.status) }}</span></div></div>
         <div class="misc-detail-field"><label>Total</label><div>{{ formatAmount(row.total) }}</div></div>
@@ -145,7 +145,7 @@
                   <td>{{ line.department || '—' }}</td>
                   <td>{{ line.glAccount || '—' }}</td>
                   <td>{{ line.taxCode || '—' }}</td>
-                  <td>{{ line.requiredDate || '—' }}</td>
+                  <td>{{ displayDateSlash(line.requiredDate) }}</td>
                   <td>{{ line.warehouse || row.warehouse || '—' }}</td>
                   <td>{{ line.remarks || row.remarks || '—' }}</td>
                   <td>{{ formatAmount(line.lineTotal) }}</td>
@@ -168,7 +168,7 @@
                   <td>{{ line.vendor || row.vendor || '—' }}</td>
                   <td>{{ line.department || '—' }}</td>
                   <td>{{ line.taxCode || '—' }}</td>
-                  <td>{{ line.requiredDate || '—' }}</td>
+                  <td>{{ displayDateSlash(line.requiredDate) }}</td>
                   <td>{{ line.warehouse || row.warehouse || '—' }}</td>
                   <td>{{ line.remarks || row.remarks || '—' }}</td>
                   <td>{{ line.quantity }}</td>

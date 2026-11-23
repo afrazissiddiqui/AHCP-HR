@@ -54,6 +54,7 @@ export class PurchaseOrderListComponent implements OnInit {
   private readonly openBaseDocumentsService = inject(OpenBaseDocumentsService);
   private readonly alertService = inject(AlertService);
 
+  readonly displayDateSlash = displayDateSlash;
   readonly searchText = signal('');
   readonly currentPage = signal(1);
   readonly showDialog = signal(false);
@@ -316,7 +317,7 @@ export class PurchaseOrderListComponent implements OnInit {
             item.department,
             item.glAccount,
             item.taxCode,
-            item.requiredDate,
+            displayDateSlash(item.requiredDate),
             item.warehouse || row.warehouse,
             item.remarks || row.remarks,
             this.formatAmount(item.lineTotal),
@@ -329,7 +330,7 @@ export class PurchaseOrderListComponent implements OnInit {
             item.vendor || row.vendor,
             item.department,
             item.taxCode,
-            item.requiredDate,
+            displayDateSlash(item.requiredDate),
             item.warehouse || row.warehouse,
             item.remarks || row.remarks,
             item.quantity,
@@ -362,7 +363,7 @@ export class PurchaseOrderListComponent implements OnInit {
 <body>
   <h1>Purchase Request #${escapeHtml(row.docNum)}</h1>
   <div class="details">
-    <div class="detail"><strong>Posting Date</strong>${displayValue(row.docDate)}</div>
+    <div class="detail"><strong>Posting Date</strong>${displayValue(displayDateSlash(row.docDate))}</div>
     <div class="detail"><strong>Vendor</strong>${displayValue(row.vendor)}</div>
     <div class="detail"><strong>Warehouse</strong>${displayValue(row.warehouse)}</div>
     <div class="detail"><strong>Status</strong>${escapeHtml(this.statusLabel(row.status))}</div>

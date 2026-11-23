@@ -158,7 +158,7 @@ describe('PurchaseOrderListComponent', () => {
         department: '',
         glAccount: '',
         taxCode: '',
-        requiredDate: '',
+        requiredDate: '2026-10-28',
         warehouse: '',
         remarks: '',
         quantity: 1,
@@ -172,6 +172,8 @@ describe('PurchaseOrderListComponent', () => {
     expect(document).toContain('Vendor &amp; Sons');
     expect(document).toContain('<th>UOM</th>');
     expect(document).toContain('<td>PCS</td>');
+    expect(document).toContain('<strong>Posting Date</strong>22/10/2026');
+    expect(document).toContain('<td>28/10/2026</td>');
     expect(document).not.toContain('<script>alert(1)</script>');
     expect(document).not.toContain('>Batch<');
   });
