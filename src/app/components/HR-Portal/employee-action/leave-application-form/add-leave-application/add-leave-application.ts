@@ -553,6 +553,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   private buildPayload(): LeaveApplicationAddPayload {
     return {
       headerInfo: {
+        type: this.resolveSelectedLeaveTypeCode(),
         formNumber: this.formNumber().trim(),
         employeeId: this.employeeId().trim(),
         employeeName: this.employeeName().trim(),
@@ -565,11 +566,11 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
         location: this.location().trim(),
       },
       leaveRequest: {
-        requestDate: this.requestDate().trim() || this.getTodayDate(),
+        requestDate: formatDateSlashToApi(this.requestDate().trim() || this.getTodayDate()),
         leaveType: this.leaveType().trim(),
         causeOfLeave: this.causeOfLeave().trim(),
         fromDate: formatDateSlashToApi(this.fromDate().trim()),
-        toDate: this.toDate().trim(),
+        toDate: formatDateSlashToApi(this.toDate().trim()),
         totalLeaveDaysRequested: this.totalLeaveDaysRequested() ?? 0,
         requestStatus: this.requestStatus() || 'Submitted',
         remarks: this.remarks().trim(),
@@ -831,8 +832,34 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
       const type = String(option.type ?? '').trim().toLowerCase();
       return name === normalized || code === normalized || type === normalized;
     });
-
     return matched?.name?.trim() || trimmed;
+  }
+
+  private resolveSelectedLeaveTypeCode(): string {
+    const selectedLeaveType = this.leaveType().trim();
+    if (!selectedLeaveType) {
+      return '';
+    }
+
+    const normalized = this.resolveLeaveTypeName(selectedLeaveType).toLowerCase();
+    const matched = this.leaveTypeOptions().find((option) => {
+      const name = String(option.name ?? '').trim().toLowerCase();
+      const code = String(option.code ?? '').trim().toLowerCase();
+      const type = String(option.type ?? '').trim().toLowerCase();
+      return name === normalized || code === normalized || type === normalized;
+    });
+
+    if (matched) {
+      return String(matched.type ?? '').trim();
+    }
+
+    const originalLeaveName = this.resolveLeaveTypeName(
+      this.originalLeaveApplicationRecord?.LeaveRequest.leaveType ?? '',
+    ).trim().toLowerCase();
+    if (originalLeaveName && originalLeaveName === normalized) {
+      return this.originalLeaveApplicationRecord?.LeaveTypeCode?.trim() || '';
+    }
+    return '';
   }
 
   protected isUnpaidLeaveType(value: string): boolean {

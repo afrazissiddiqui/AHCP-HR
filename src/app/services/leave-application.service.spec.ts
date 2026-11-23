@@ -46,6 +46,7 @@ describe('LeaveApplicationService', () => {
   it('posts an Unannounced Leave application with the leave application API payload shape', () => {
     const payload: LeaveApplicationAddPayload = {
       headerInfo: {
+        type: '',
         formNumber: 'LR-2026-0015',
         employeeId: 'EMP-1001',
         employeeName: 'Muhammad Umer',
@@ -59,13 +60,13 @@ describe('LeaveApplicationService', () => {
       },
       leaveRequest: {
         requestDate: '2026-05-25',
-        leaveType: 'Unannounced Leave',
-        causeOfLeave: 'Unannounced absence',
+        leaveType: 'Annual Leave',
+        causeOfLeave: 'Family Function',
         fromDate: '2026-06-01',
         toDate: '2026-06-05',
         totalLeaveDaysRequested: 5,
         requestStatus: 'Submitted',
-        remarks: 'Automatically generated from unannounced absence recorded in Employee Roster.',
+        remarks: 'Requesting leave for family event.',
       },
       leaveBalanceInformation: {
         totalLeaves: 30,
@@ -86,6 +87,7 @@ describe('LeaveApplicationService', () => {
     let submissionError: unknown;
     service.addLeaveApplication({
       headerInfo: {
+        type: '',
         formNumber: 'LR-2026-0015',
         employeeId: 'EMP-1001',
         employeeName: 'Muhammad Umer',

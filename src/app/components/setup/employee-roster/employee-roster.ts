@@ -2601,6 +2601,7 @@ export class EmployeeRosterComponent implements OnInit {
     const lastDate = dateRange[dateRange.length - 1];
     return {
       headerInfo: {
+        type: '',
         formNumber: `LR-${requestDate.slice(0, 4)}-${String(suffix).padStart(4, '0')}`,
         employeeId: employee.EmployeeCode,
         employeeName: employee.EmployeeName,

@@ -7,6 +7,7 @@ import { filterRecordsBySessionBranches } from '../utils/branch-filter.util';
 import { formatSapApiFailureMessage } from '../utils/api-error.util';
 
 export interface LeaveApplicationHeaderInfo {
+  type: string;
   formNumber: string;
   employeeId: string;
   employeeName: string;
@@ -455,6 +456,7 @@ export class LeaveApplicationService {
     const id = this.pickString([item], ['id', 'Id', 'leave_application_id']);
 
     const headerInfo: LeaveApplicationHeaderInfo = {
+      type: this.pickString([headerSource, item], ['type', 'Type']),
       formNumber: this.pickString(sources, ['formNumber', 'form_number', 'FormNumber']),
       employeeId: this.pickString(sources, [
         'employeeId',
