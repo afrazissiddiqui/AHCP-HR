@@ -294,6 +294,39 @@ describe('LeaveApplicationService', () => {
     });
   });
 
+  it('preserves nested headerInfo.type as the leave type code', () => {
+    let records: LeaveApplicationRecord[] | undefined;
+    service.fetchLeaveApplicationsForDateRange('2026-11-01', '2026-11-30').subscribe((result) => {
+      records = result;
+    });
+
+    const request = httpMock.expectOne((req) =>
+      req.url.endsWith('/leave-application-list') &&
+      req.params.get('from_date') === '2026-11-01' &&
+      req.params.get('to_date') === '2026-11-30',
+    );
+    request.flush({
+      data: [{
+        id: 2506,
+        headerInfo: {
+          type: '02',
+          employeeId: 'Emp-00000002',
+        },
+        leaveRequest: {
+          leaveType: 'OD',
+          fromDate: '2026-11-20',
+          toDate: '2026-11-20',
+        },
+      }],
+    });
+
+    expect(records?.[0]).toMatchObject({
+      EmployeeId: 'Emp-00000002',
+      LeaveType: 'OD',
+      LeaveTypeCode: '02',
+    });
+  });
+
   it('loads all pages of date-range leave applications', () => {
     let records: LeaveApplicationRecord[] | undefined;
     service.fetchLeaveApplicationsForDateRange('2026-10-01', '2026-10-31').subscribe((result) => {

@@ -121,6 +121,37 @@ describe('countPayrollLeaveDays', () => {
     expect(result.get('00000011')).toEqual({ paid: 0, unpaid: 3 });
   });
 
+  it('counts OD, LWP, and 01 Test as unpaid whenever their leave type code is 02', () => {
+    const result = countPayrollLeaveDays(
+      [
+        {
+          EmployeeId: 'Emp-00000011',
+          FromDate: '2026-10-01',
+          ToDate: '2026-10-01',
+          LeaveType: 'OD',
+          LeaveTypeCode: '02',
+        },
+        {
+          EmployeeId: 'Emp-00000011',
+          FromDate: '2026-10-02',
+          ToDate: '2026-10-02',
+          LeaveType: 'LWP',
+          LeaveTypeCode: '02',
+        },
+        {
+          EmployeeId: 'Emp-00000011',
+          FromDate: '2026-10-03',
+          ToDate: '2026-10-03',
+          LeaveType: '01 Test',
+          LeaveTypeCode: '02',
+        },
+      ],
+      '2026-10',
+    );
+
+    expect(result.get('00000011')).toEqual({ paid: 0, unpaid: 3 });
+  });
+
   it('counts the leave application shown in the September payroll period', () => {
     const result = countPayrollLeaveDays(
       [{
