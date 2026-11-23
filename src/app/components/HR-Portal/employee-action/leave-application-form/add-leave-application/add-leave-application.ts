@@ -93,6 +93,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
 
   private readonly employeeOptions = signal<LeaveEmployeeOption[]>([]);
   private originalLeaveApplicationRecord: LeaveApplicationRecord | null = null;
+  private leaveManagementLoadId = 0;
   protected readonly leaveTypeOptions = signal<LeaveTypeRecord[]>([]);
   protected readonly selectedEmployeeLeaveRows = computed(() => {
     const rows = this.selectedEmployeeRecord()?.detail?.leaveManagement ?? [];
@@ -486,6 +487,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   }
 
   private loadSelectedEmployeeProfile(apiId: string | null, fallbackRecord: ApplicationFormRecord | null): void {
+    const loadId = ++this.leaveManagementLoadId;
     const candidate = fallbackRecord ?? this.findMatchingEmployeeRecord(this.employeeId());
 
     if (!candidate) {
@@ -500,16 +502,6 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
 
     this.selectedEmployeeRecord.set(candidate);
 
-    if (candidate.detail) {
-      this.applyLeaveBalanceFromEmployeeRecord(candidate);
-      return;
-    }
-
-    if (!candidate.apiId && !apiId) {
-      this.applyLeaveBalanceFromEmployeeRecord(candidate);
-      return;
-    }
-
     const resolvedApiId = (apiId || candidate.apiId || '').trim();
     if (!resolvedApiId) {
       this.applyLeaveBalanceFromEmployeeRecord(candidate);
@@ -520,10 +512,20 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     this.cdr.markForCheck();
     this.applicationFormService.fetchEmployeeProfileDetail(resolvedApiId).subscribe({
       next: (fullRecord) => {
+        if (loadId !== this.leaveManagementLoadId) {
+          return;
+        }
         this.applyLeaveBalanceFromEmployeeRecord(fullRecord);
       },
-      error: () => {
+      error: (error: unknown) => {
+        if (loadId !== this.leaveManagementLoadId) {
+          return;
+        }
         this.applyLeaveBalanceFromEmployeeRecord(candidate);
+        void this.alertService.error(
+          'Leave Management Unavailable',
+          formatApiErrorMessage(error, 'Could not load the employee leave management details. Showing available profile data.'),
+        );
       },
     });
   }

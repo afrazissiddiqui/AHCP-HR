@@ -154,7 +154,9 @@ describe('CrushedRisenSavingService', () => {
         remark: 'Saving test',
         create_date: '2026-10-26T00:00:00.000000Z',
         create_time: '11:18 AM',
-        updated_at: '2026-11-23T08:54:45.000000Z',
+        updated_at: '2026-11-23 17:30:13',
+        update_date: '2026-11-22',
+        update_time: '09:15:00',
         lines: [
           {
             machineId: 'M-01',
@@ -184,7 +186,7 @@ describe('CrushedRisenSavingService', () => {
       createDate: '2026-10-26T00:00:00.000000Z',
       createTime: '11:18 AM',
       updateDate: '2026-11-23',
-      updateTime: '08:54:45',
+      updateTime: '17:30:13',
       sapDocEntry: '14',
       sapDocNum: '14',
       lines: [

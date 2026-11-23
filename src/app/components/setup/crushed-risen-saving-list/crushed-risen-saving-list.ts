@@ -109,6 +109,88 @@ export class CrushedRisenSavingListComponent implements OnInit {
     this.loadRecordDetail(record, false);
   }
 
+  printRecord(record: CrushedRisenSavingDetail): void {
+    const printWindow = window.open('', '_blank', 'width=1000,height=800');
+    if (!printWindow) {
+      this.alertService.warning('Print', 'Your browser blocked the print window. Please allow pop-ups and try again.');
+      return;
+    }
+
+    printWindow.document.open();
+    printWindow.document.write(this.buildPrintDocument(record));
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 250);
+  }
+
+  private buildPrintDocument(record: CrushedRisenSavingDetail): string {
+    const escapeHtml = (value: string | number | null | undefined): string =>
+      String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    const displayValue = (value: string | number | null | undefined): string =>
+      value === null || value === undefined || String(value).trim() === ''
+        ? '—'
+        : escapeHtml(value);
+    const updatedAt = [this.displayDateSlash(record.updateDate), record.updateTime]
+      .filter(Boolean)
+      .join(' ');
+    const detailRows = [
+      ['CRS Number', record.crsNumber],
+      ['Document Number of From Production', record.documentNumberFromProduction],
+      ['Doc Entry of Product', record.productDocEntry],
+      ['Item Name From Production', record.itemNameFromProduction],
+      ['Item Code From Production', record.itemCodeFromProduction],
+      ['Status', record.status],
+      ['User Signed', record.signedUser],
+      ['Remark', record.remark],
+      ['Create Date', this.displayDateSlash(record.createDate)],
+      ['Create Time', record.createTime],
+      ['Update Date / Time', updatedAt],
+      ['SAP Document', `${record.sapDocNum} (${record.sapDocEntry})`],
+    ].map(([label, value]) =>
+      `<div class="detail"><strong>${escapeHtml(label)}</strong>${displayValue(value)}</div>`,
+    ).join('');
+    const lineRows = record.lines.map((line, index) =>
+      `<tr><td>${index + 1}</td><td>${displayValue(line.machineId)}</td><td>${displayValue(line.machineName)}</td><td>${displayValue(line.moldNumber)}</td><td>${displayValue(line.cavityNumber)}</td><td>${displayValue(line.employeeShift)}</td><td>${displayValue(line.crushedRisenSaving)}</td></tr>`,
+    ).join('');
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Crushed Risen Saving ${escapeHtml(record.crsNumber)}</title>
+  <style>
+    body { color: #172b4d; font: 12px Arial, sans-serif; margin: 24px; }
+    h1 { font-size: 20px; margin: 0 0 18px; }
+    h2 { font-size: 15px; margin: 24px 0 10px; }
+    .details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .detail { border-bottom: 1px solid #d8dee8; padding: 6px 0; }
+    .detail strong { color: #53647b; display: block; font-size: 10px; margin-bottom: 4px; }
+    table { border-collapse: collapse; font-size: 10px; width: 100%; }
+    th, td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; vertical-align: top; }
+    th { background: #eef3fb; }
+    @media print { body { margin: 12mm; } }
+  </style>
+</head>
+<body>
+  <h1>Crushed Risen Saving</h1>
+  <div class="details">${detailRows}</div>
+  <h2>Saving Lines (${record.lines.length})</h2>
+  <table>
+    <thead><tr><th>Sr. No</th><th>Machine ID</th><th>Machine Name</th><th>Mold Number</th><th>Cavity Number</th><th>Employee Shift</th><th>Crushed Risen Saving</th></tr></thead>
+    <tbody>${lineRows || '<tr><td colspan="7">No saving lines</td></tr>'}</tbody>
+  </table>
+</body>
+</html>`;
+  }
+
   editRecord(record: CrushedRisenSavingRecord): void {
     void this.router.navigateByUrl(`/miscellaneous/crushed-risen-saving/edit/${record.id}`);
   }

@@ -126,6 +126,7 @@
           <div>
             @if (detail(); as recordDetail) {
               @if (!detailEditing()) {
+                <button type="button" class="sir-secondary-button" (click)="printRecord(recordDetail)">Print</button>
                 <button type="button" class="sir-secondary-button" (click)="editRecord(recordDetail)">Edit</button>
               }
             }

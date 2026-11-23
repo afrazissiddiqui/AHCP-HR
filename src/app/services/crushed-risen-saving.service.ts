@@ -197,7 +197,8 @@ export class CrushedRisenSavingService {
           }
 
           const record = response.data;
-          const [updatedAtDate = '', updatedAtTime = ''] = (record.updated_at ?? '').split('T');
+          const [updatedAtDate = '', rawUpdatedAtTime = ''] = (record.updated_at ?? '').split(/[T ]/);
+          const updatedAtTime = rawUpdatedAtTime.replace(/\.\d+Z?$/, '').replace(/Z$/, '');
           return {
             id: record.id,
             documentNumberFromProduction: record.doc_num_po,
@@ -211,8 +212,8 @@ export class CrushedRisenSavingService {
             remark: record.remark,
             createDate: record.create_date,
             createTime: record.create_time,
-            updateDate: record.update_date ?? updatedAtDate,
-            updateTime: record.update_time ?? updatedAtTime.replace(/\.\d+Z?$/, '').replace(/Z$/, ''),
+            updateDate: updatedAtDate || record.update_date || '',
+            updateTime: updatedAtTime || record.update_time || '',
             sapDocEntry: record.sap_doc_entry ?? '',
             sapDocNum: record.sap_doc_num ?? '',
             lines: record.lines,
