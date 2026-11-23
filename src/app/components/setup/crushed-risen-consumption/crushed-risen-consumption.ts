@@ -30,8 +30,6 @@ interface CrushedRisenConsumptionHeader {
   crcNumber: string;
   createDate: string;
   createTime: string;
-  updateDate: string;
-  updateTime: string;
 }
 
 type CrushedRisenConsumptionHeaderField = Exclude<keyof CrushedRisenConsumptionHeader, 'signedUser'>;
@@ -114,8 +112,6 @@ export class CrushedRisenConsumptionComponent implements OnInit {
     crcNumber: '',
     createDate: this.getDateValue(),
     createTime: this.getTimeValue(),
-    updateDate: '',
-    updateTime: '',
   });
   readonly contentLines = signal<CrushedRisenConsumptionLine[]>([this.createEmptyLine()]);
 
@@ -309,8 +305,6 @@ export class CrushedRisenConsumptionComponent implements OnInit {
   }
 
   private populateForm(record: CrushedRisenConsumptionDetail): void {
-    const updateDate = this.getDateValue();
-    const updateTime = this.getTimeValue();
     this.headerForm.set({
       series: record.series,
       signedUser: record.signedUser,
@@ -324,8 +318,6 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       crcNumber: record.crcNumber,
       createDate: record.createDate.slice(0, 10),
       createTime: this.normalizeCreateTime(record.createTime),
-      updateDate,
-      updateTime,
     });
     this.contentLines.set(
       record.lines.map((line) => ({

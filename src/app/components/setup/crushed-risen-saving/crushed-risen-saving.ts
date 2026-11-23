@@ -30,8 +30,6 @@ interface CrushedRisenSavingHeader {
   crsNumber: string;
   createDate: string;
   createTime: string;
-  updateDate: string;
-  updateTime: string;
 }
 
 type CrushedRisenSavingHeaderField = Exclude<keyof CrushedRisenSavingHeader, 'signedUser'>;
@@ -114,8 +112,6 @@ export class CrushedRisenSavingComponent implements OnInit {
     crsNumber: '',
     createDate: this.getDateValue(),
     createTime: this.getTimeValue(),
-    updateDate: '',
-    updateTime: '',
   });
   readonly contentLines = signal<CrushedRisenSavingLine[]>([this.createEmptyLine()]);
 
@@ -309,8 +305,6 @@ export class CrushedRisenSavingComponent implements OnInit {
   }
 
   private populateForm(record: CrushedRisenSavingDetail): void {
-    const updateDate = this.getDateValue();
-    const updateTime = this.getTimeValue();
     this.headerForm.set({
       series: record.series,
       signedUser: record.signedUser,
@@ -324,8 +318,6 @@ export class CrushedRisenSavingComponent implements OnInit {
       crsNumber: record.crsNumber,
       createDate: record.createDate.slice(0, 10),
       createTime: this.normalizeCreateTime(record.createTime),
-      updateDate,
-      updateTime,
     });
     this.contentLines.set(
       record.lines.map((line) => ({
