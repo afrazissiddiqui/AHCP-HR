@@ -37,6 +37,8 @@ interface OvertimeEmployee extends ApplicationFormRecord {
   calculatedOvertimeHours: string | null;
 }
 
+const HOURS_BEYOND_SHIFT_LIMIT = 104;
+
 @Component({
   selector: 'app-add-overtime',
   imports: [CommonModule, FormsModule],
@@ -193,6 +195,26 @@ export class AddOvertimeComponent implements OnInit {
       return '—';
     }
     return this.formatDuration(Math.max(0, workingMinutes - shiftMinutes));
+  }
+
+  hoursBeyondShift(employee: OvertimeEmployee): number {
+    const overtimeMinutes = this.durationToMinutes(this.overtimeHours(employee));
+    if (overtimeMinutes === null) {
+      return 0;
+    }
+    return Math.min(overtimeMinutes / 60, HOURS_BEYOND_SHIFT_LIMIT);
+  }
+
+  additionalOvertimeHours(employee: OvertimeEmployee): number {
+    const overtimeMinutes = this.durationToMinutes(this.overtimeHours(employee));
+    if (overtimeMinutes === null) {
+      return 0;
+    }
+    return Math.max(0, overtimeMinutes / 60 - HOURS_BEYOND_SHIFT_LIMIT);
+  }
+
+  formatOvertimeValue(hours: number): string {
+    return Number.isInteger(hours) ? String(hours) : String(Number(hours.toFixed(2)));
   }
 
   hasOvertimeHours(employee: OvertimeEmployee): boolean {
@@ -396,7 +418,7 @@ export class AddOvertimeComponent implements OnInit {
           shift_hours: shiftMinutes / 60,
           overtime_hours: overtimeMinutes / 60,
           overtime_rate: overtimeRate,
-          exceptional_ot: 0,
+          exceptional_ot: this.additionalOvertimeHours(employee),
           flag: '1' as const,
         };
         return this.overtimeListService.postOvertimeEmployee([payload]).pipe(

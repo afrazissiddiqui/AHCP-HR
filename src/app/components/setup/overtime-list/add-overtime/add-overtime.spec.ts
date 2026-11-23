@@ -127,6 +127,7 @@ describe('AddOvertimeComponent', () => {
     expect(applicationFormService.fetchEmployeeProfiles).toHaveBeenCalled();
     expect(attendanceService.fetchRosterAttendance).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.textContent).toContain('Ayesha Khan');
+    expect(fixture.nativeElement.textContent).toContain('Hours Beyond Shift');
     expect(fixture.nativeElement.textContent).not.toContain('Bilal Ahmed');
     expect(fixture.nativeElement.textContent).not.toContain('Sara Ali');
     expect(fixture.nativeElement.querySelectorAll('tbody input[type="checkbox"]').length).toBe(1);
@@ -411,6 +412,19 @@ describe('AddOvertimeComponent', () => {
     })).toBe('0h');
   });
 
+  it('splits monthly overtime above 104 hours into the plus field', () => {
+    const employee = fixture.componentInstance.employees()[0];
+    const overtimeEmployee = {
+      ...employee,
+      workingHours: '300h',
+      shiftHours: '100h',
+      calculatedOvertimeHours: '200h',
+    };
+
+    expect(fixture.componentInstance.hoursBeyondShift(overtimeEmployee)).toBe(104);
+    expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(96);
+  });
+
   it('posts selected employees with hidden posted flag and marks successes Approved', () => {
     const month = fixture.componentInstance.selectedMonth();
     applicationFormService.fetchEmployeeRosterList.and.returnValue(of([{
@@ -431,6 +445,7 @@ describe('AddOvertimeComponent', () => {
       workingHours: '10h 30m',
       shiftHours: '8h',
       calculatedOvertimeHours: '2h 30m',
+      exceedingOt: 1.25,
     })));
     fixture.detectChanges();
 
@@ -451,6 +466,7 @@ describe('AddOvertimeComponent', () => {
       shift_hours: 8,
       overtime_hours: 2.5,
       overtime_rate: 144.23,
+      exceptional_ot: 0,
       flag: '1',
     }));
     expect(fixture.componentInstance.employees()[0].flag).toBe('1');
