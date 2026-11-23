@@ -106,6 +106,7 @@ interface CrushedRisenConsumptionApiDetail extends CrushedRisenConsumptionApiRec
   create_time: string;
   update_date?: string | null;
   update_time?: string | null;
+  updated_at?: string | null;
   sap_doc_entry?: string | null;
   sap_doc_num?: string | null;
   lines: CrushedRisenConsumptionDetailLine[];
@@ -197,6 +198,7 @@ export class CrushedRisenConsumptionService {
           }
 
           const record = response.data;
+          const [updatedAtDate = '', updatedAtTime = ''] = (record.updated_at ?? '').split('T');
           return {
             id: record.id,
             documentNumberFromProduction: record.doc_num_po,
@@ -210,8 +212,8 @@ export class CrushedRisenConsumptionService {
             remark: record.remark,
             createDate: record.create_date,
             createTime: record.create_time,
-            updateDate: record.update_date ?? '',
-            updateTime: record.update_time ?? '',
+            updateDate: record.update_date ?? updatedAtDate,
+            updateTime: record.update_time ?? updatedAtTime.replace(/\.\d+Z?$/, '').replace(/Z$/, ''),
             sapDocEntry: record.sap_doc_entry ?? '',
             sapDocNum: record.sap_doc_num ?? '',
             lines: record.lines,

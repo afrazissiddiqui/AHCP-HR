@@ -154,6 +154,7 @@ describe('CrushedRisenConsumptionService', () => {
         remark: 'Consumption test',
         create_date: '2026-10-26T00:00:00.000000Z',
         create_time: '11:18 AM',
+        updated_at: '2026-11-23T08:54:45.000000Z',
         lines: [
           {
             machineId: 'M-01',
@@ -182,8 +183,8 @@ describe('CrushedRisenConsumptionService', () => {
       remark: 'Consumption test',
       createDate: '2026-10-26T00:00:00.000000Z',
       createTime: '11:18 AM',
-      updateDate: '',
-      updateTime: '',
+      updateDate: '2026-11-23',
+      updateTime: '08:54:45',
       sapDocEntry: '14',
       sapDocNum: '14',
       lines: [

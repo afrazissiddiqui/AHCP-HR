@@ -153,6 +153,7 @@ describe('PurchaseOrderListComponent', () => {
       items: [{
         itemCode: 'ITEM-1',
         itemDescription: '<script>alert(1)</script>',
+        uom: 'PCS',
         vendor: '',
         department: '',
         glAccount: '',
@@ -169,6 +170,8 @@ describe('PurchaseOrderListComponent', () => {
     expect(document).toContain('Purchase Request #PR-&lt;100&gt;');
     expect(document).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(document).toContain('Vendor &amp; Sons');
+    expect(document).toContain('<th>UOM</th>');
+    expect(document).toContain('<td>PCS</td>');
     expect(document).not.toContain('<script>alert(1)</script>');
     expect(document).not.toContain('>Batch<');
   });

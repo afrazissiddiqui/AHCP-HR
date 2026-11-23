@@ -284,12 +284,14 @@ export class PurchaseOrderListComponent implements OnInit {
       return;
     }
 
-    printWindow.onload = () => {
-      printWindow.focus();
-      printWindow.print();
-    };
+    printWindow.document.open();
     printWindow.document.write(this.buildPurchaseRequestPrintDocument(row));
     printWindow.document.close();
+    printWindow.focus();
+    printWindow.setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 250);
   }
 
   private buildPurchaseRequestPrintDocument(row: PurchaseOrderListItem): string {
@@ -304,7 +306,7 @@ export class PurchaseOrderListComponent implements OnInit {
       escapeHtml(value === null || value === undefined || value === '' ? '—' : value);
     const headers = row.docType === 'S'
       ? ['Sr. No', 'Description', 'Vendor', 'Department', 'GL Account', 'Tax Code', 'Required Date', 'Warehouse', 'Remarks', 'Total']
-      : ['Sr. No', 'Item Code', 'Description', 'Vendor', 'Department', 'Tax Code', 'Required Date', 'Warehouse', 'Remarks', 'Quantity', 'Unit Price', 'Line Total'];
+      : ['Sr. No', 'Item Code', 'Description', 'UOM', 'Vendor', 'Department', 'Tax Code', 'Required Date', 'Warehouse', 'Remarks', 'Quantity', 'Unit Price', 'Line Total'];
     const itemRows = row.items.map((item, index) => {
       const values = row.docType === 'S'
         ? [
@@ -323,6 +325,7 @@ export class PurchaseOrderListComponent implements OnInit {
             index + 1,
             item.itemCode,
             item.itemDescription,
+            item.uom,
             item.vendor || row.vendor,
             item.department,
             item.taxCode,
