@@ -13,6 +13,7 @@ import {
   CrushedRisenSavingUpdatePayload,
 } from '../../../services/crushed-risen-saving.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
+import { displayDateSlash } from '../../../utils/date-format.util';
 import { MiscellaneousLayoutService } from '../../miscellaneous/miscellaneous-layout.service';
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
@@ -66,6 +67,7 @@ export class CrushedRisenSavingListComponent implements OnInit {
   readonly deletingId = signal<number | null>(null);
   readonly detailEditing = signal(false);
   readonly updating = signal(false);
+  readonly displayDateSlash = displayDateSlash;
   readonly machineOptions = computed(() =>
     this.oitmItemsService.getCatalog().filter((item) => item.fetchPro?.trim() === 'Y'),
   );
