@@ -227,6 +227,7 @@ describe('AddOvertimeComponent', () => {
     const monthFilter = fixture.nativeElement.querySelector('[name="hours-month"]') as HTMLInputElement;
     expect(monthFilter.type).toBe('month');
     expect(fixture.nativeElement.textContent).toContain('Overtime Hours (Month Total)');
+    expect(fixture.nativeElement.textContent).toContain('Add OT');
     expect(fixture.nativeElement.querySelector('[name="overtime-from-date"]')).toBeNull();
     expect(fixture.nativeElement.querySelector('[name="overtime-to-date"]')).toBeNull();
     expect(fixture.nativeElement.textContent).not.toContain('Overtime in Range');
@@ -423,6 +424,33 @@ describe('AddOvertimeComponent', () => {
 
     expect(fixture.componentInstance.hoursBeyondShift(overtimeEmployee)).toBe(104);
     expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(96);
+  });
+
+  it('requires a Cash or Leave choice for selected employees with additional overtime', () => {
+    const component = fixture.componentInstance;
+    const employee = component.employees()[0];
+    component.employees.set([{
+      ...employee,
+      workingHours: '300h',
+      shiftHours: '100h',
+      calculatedOvertimeHours: '200h',
+    }]);
+    component.selectedEmployeeKeys.set(new Set([employee.EmployeeCode]));
+    fixture.detectChanges();
+
+    const treatmentSelect = fixture.nativeElement.querySelector(
+      '[name="additional-overtime-treatment-EMP-001"]',
+    ) as HTMLSelectElement;
+    const submitButton = fixture.nativeElement.querySelector('.add-overtime-post') as HTMLButtonElement;
+    expect(treatmentSelect).toBeTruthy();
+    expect(treatmentSelect.value).toBe('');
+    expect(submitButton.disabled).toBeTrue();
+
+    component.onAdditionalOvertimeTreatmentChange(component.employees()[0], 'Cash');
+    fixture.detectChanges();
+
+    expect(submitButton.disabled).toBeFalse();
+    expect(treatmentSelect.value).toBe('Cash');
   });
 
   it('posts selected employees with hidden posted flag and marks successes Approved', () => {

@@ -35,6 +35,7 @@ interface OvertimeEmployee extends ApplicationFormRecord {
   workingHours: string | null;
   shiftHours: string | null;
   calculatedOvertimeHours: string | null;
+  additionalOvertimeTreatment: '' | 'Cash' | 'Leave';
 }
 
 const HOURS_BEYOND_SHIFT_LIMIT = 104;
@@ -129,6 +130,14 @@ export class AddOvertimeComponent implements OnInit {
       this.isSelectableForPosting(employee),
     ),
   );
+  readonly hasMissingAdditionalOvertimeTreatment = computed(() =>
+    this.employees().some((employee) =>
+      employee.flag === '0' &&
+      this.selectedEmployeeKeys().has(this.employeeKey(employee)) &&
+      this.additionalOvertimeHours(employee) > 0 &&
+      !employee.additionalOvertimeTreatment,
+    ),
+  );
   readonly allVisibleSelected = computed(() => {
     const visible = this.filteredSelectableEmployees();
     return visible.length > 0 && visible.every((employee) =>
@@ -163,6 +172,7 @@ export class AddOvertimeComponent implements OnInit {
       workingHours: null,
       shiftHours: null,
       calculatedOvertimeHours: null,
+      additionalOvertimeTreatment: '',
     })));
     this.loadMonthlyOvertime();
   }
@@ -217,6 +227,20 @@ export class AddOvertimeComponent implements OnInit {
     return Number.isInteger(hours) ? String(hours) : String(Number(hours.toFixed(2)));
   }
 
+  onAdditionalOvertimeTreatmentChange(
+    employee: OvertimeEmployee,
+    treatment: string,
+  ): void {
+    const additionalOvertimeTreatment = treatment === 'Cash' || treatment === 'Leave'
+      ? treatment
+      : '';
+    this.employees.update((employees) => employees.map((item) =>
+      this.employeeKey(item) === this.employeeKey(employee)
+        ? { ...item, additionalOvertimeTreatment }
+        : item,
+    ));
+  }
+
   hasOvertimeHours(employee: OvertimeEmployee): boolean {
     const overtimeMinutes = this.durationToMinutes(this.overtimeHours(employee));
     return overtimeMinutes !== null && overtimeMinutes > 0;
@@ -252,6 +276,9 @@ export class AddOvertimeComponent implements OnInit {
     }
     if (!this.shiftIdForMonth(employee, this.selectedMonth())) {
       return 'No shift assignment found for selected month';
+    }
+    if (this.additionalOvertimeHours(employee) > 0 && !employee.additionalOvertimeTreatment) {
+      return 'Choose Cash or Leave for additional overtime';
     }
 
     const basicSalary = employee.detail?.remuneration?.basicSalary ?? '';
@@ -334,6 +361,15 @@ export class AddOvertimeComponent implements OnInit {
       this.isSelectableForPosting(employee),
     );
     if (!employeesToPost.length || this.posting()) {
+      return;
+    }
+    if (employeesToPost.some((employee) =>
+      this.additionalOvertimeHours(employee) > 0 && !employee.additionalOvertimeTreatment,
+    )) {
+      void this.alertService.error(
+        'Overtime Treatment Required',
+        'Choose Cash or Leave for each selected employee with additional overtime hours.',
+      );
       return;
     }
 
@@ -526,6 +562,7 @@ export class AddOvertimeComponent implements OnInit {
             workingHours: null,
             shiftHours: null,
             calculatedOvertimeHours: null,
+            additionalOvertimeTreatment: '',
           };
         }));
         this.loading.set(false);
@@ -645,6 +682,7 @@ export class AddOvertimeComponent implements OnInit {
           workingHours: null,
           shiftHours: null,
           calculatedOvertimeHours: null,
+          additionalOvertimeTreatment: '' as const,
         })));
       }),
       finalize(() => {

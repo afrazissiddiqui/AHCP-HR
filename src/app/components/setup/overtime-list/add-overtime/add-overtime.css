@@ -260,7 +260,24 @@
 .add-overtime-additional-heading,
 .add-overtime-additional-value {
   text-align: center !important;
-  width: 70px;
+  width: 90px;
+}
+
+.add-overtime-treatment-select {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: #1f2d3d;
+  font: inherit;
+  min-height: 34px;
+  min-width: 110px;
+  padding: 6px 8px;
+}
+
+.add-overtime-treatment-select:focus-visible {
+  border-color: #0070f2;
+  outline: 2px solid rgba(0, 112, 242, 0.15);
 }
 
 .add-overtime-exceeding-input:focus-visible {

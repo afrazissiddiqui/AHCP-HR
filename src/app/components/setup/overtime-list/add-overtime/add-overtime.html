@@ -12,7 +12,7 @@
     <button
       type="button"
       class="add-overtime-post"
-      [disabled]="posting() || !selectedEmployeeKeys().size"
+      [disabled]="posting() || !selectedEmployeeKeys().size || hasMissingAdditionalOvertimeTreatment()"
       (click)="postSelectedEmployees()"
     >
       {{ posting() ? 'Submitting...' : 'Submit' }}
@@ -82,7 +82,8 @@
             <th scope="col">Shift Hours</th>
             <th scope="col">Overtime Hours (Month Total)</th>
             <th scope="col">Hours Beyond Shift</th>
-            <th scope="col" class="add-overtime-additional-heading">+</th>
+            <th scope="col" class="add-overtime-additional-heading">Add OT</th>
+            <th scope="col">Additional OT Treatment</th>
             <th scope="col">Shift Applicable</th>
             <th scope="col">Overtime Applicable</th>
             <th scope="col">Status</th>
@@ -92,11 +93,11 @@
         <tbody>
           @if (loading()) {
             <tr>
-              <td colspan="14" class="add-overtime-empty">Loading eligible employees...</td>
+              <td colspan="15" class="add-overtime-empty">Loading eligible employees...</td>
             </tr>
           } @else if (!filteredEmployees().length) {
             <tr>
-              <td colspan="14" class="add-overtime-empty">
+              <td colspan="15" class="add-overtime-empty">
                 {{ searchText().trim() || selectedDepartment() ? 'No employees match your filters.' : 'No eligible employees to display.' }}
               </td>
             </tr>
@@ -129,6 +130,25 @@
                 <td>{{ overtimeHours(employee) }}</td>
                 <td class="add-overtime-calculated-value">{{ formatOvertimeValue(hoursBeyondShift(employee)) }}</td>
                 <td class="add-overtime-calculated-value add-overtime-additional-value">{{ formatOvertimeValue(additionalOvertimeHours(employee)) }}</td>
+                <td>
+                  @if (additionalOvertimeHours(employee) > 0) {
+                    <select
+                      class="add-overtime-treatment-select"
+                      [ngModel]="employee.additionalOvertimeTreatment"
+                      (ngModelChange)="onAdditionalOvertimeTreatmentChange(employee, $event)"
+                      name="additional-overtime-treatment-{{ employeeKey(employee) }}"
+                      [disabled]="posting()"
+                      [attr.aria-label]="'Cash or Leave for additional overtime for ' + employee.EmployeeName"
+                      required
+                    >
+                      <option value="">Choose...</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Leave">Leave</option>
+                    </select>
+                  } @else {
+                    —
+                  }
+                </td>
                 <td>Yes</td>
                 <td>Yes</td>
                 <td>{{ employee.overtimeStatus }}</td>
