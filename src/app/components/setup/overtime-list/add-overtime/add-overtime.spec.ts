@@ -426,31 +426,24 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(96);
   });
 
-  it('requires a Cash or Leave choice for selected employees with additional overtime', () => {
-    const component = fixture.componentInstance;
-    const employee = component.employees()[0];
-    component.employees.set([{
+  it('subtracts 8 hours from additional overtime for each CPL Days Off', () => {
+    const employee = fixture.componentInstance.employees()[0];
+    const overtimeEmployee = {
       ...employee,
       workingHours: '300h',
       shiftHours: '100h',
       calculatedOvertimeHours: '200h',
-    }]);
-    component.selectedEmployeeKeys.set(new Set([employee.EmployeeCode]));
-    fixture.detectChanges();
+      cplDaysOff: 1,
+    };
 
-    const treatmentSelect = fixture.nativeElement.querySelector(
-      '[name="additional-overtime-treatment-EMP-001"]',
-    ) as HTMLSelectElement;
-    const submitButton = fixture.nativeElement.querySelector('.add-overtime-post') as HTMLButtonElement;
-    expect(treatmentSelect).toBeTruthy();
-    expect(treatmentSelect.value).toBe('');
-    expect(submitButton.disabled).toBeTrue();
+    expect(fixture.componentInstance.cplHoursToCash(overtimeEmployee)).toBe(88);
+    expect(fixture.componentInstance.cumulativeOTHours(overtimeEmployee)).toBe(192);
 
-    component.onAdditionalOvertimeTreatmentChange(component.employees()[0], 'Cash');
-    fixture.detectChanges();
-
-    expect(submitButton.disabled).toBeFalse();
-    expect(treatmentSelect.value).toBe('Cash');
+    fixture.componentInstance.onCplDaysOffChange(overtimeEmployee, '20');
+    expect(fixture.componentInstance.cplHoursToCash({
+      ...overtimeEmployee,
+      cplDaysOff: 20,
+    })).toBe(0);
   });
 
   it('posts selected employees with hidden posted flag and marks successes Approved', () => {

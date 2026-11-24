@@ -35,7 +35,7 @@ interface OvertimeEmployee extends ApplicationFormRecord {
   workingHours: string | null;
   shiftHours: string | null;
   calculatedOvertimeHours: string | null;
-  additionalOvertimeTreatment: '' | 'Cash' | 'Leave';
+  cplDaysOff?: number;
 }
 
 const HOURS_BEYOND_SHIFT_LIMIT = 104;
@@ -130,14 +130,6 @@ export class AddOvertimeComponent implements OnInit {
       this.isSelectableForPosting(employee),
     ),
   );
-  readonly hasMissingAdditionalOvertimeTreatment = computed(() =>
-    this.employees().some((employee) =>
-      employee.flag === '0' &&
-      this.selectedEmployeeKeys().has(this.employeeKey(employee)) &&
-      this.additionalOvertimeHours(employee) > 0 &&
-      !employee.additionalOvertimeTreatment,
-    ),
-  );
   readonly allVisibleSelected = computed(() => {
     const visible = this.filteredSelectableEmployees();
     return visible.length > 0 && visible.every((employee) =>
@@ -172,7 +164,7 @@ export class AddOvertimeComponent implements OnInit {
       workingHours: null,
       shiftHours: null,
       calculatedOvertimeHours: null,
-      additionalOvertimeTreatment: '',
+      cplDaysOff: 0,
     })));
     this.loadMonthlyOvertime();
   }
@@ -223,22 +215,28 @@ export class AddOvertimeComponent implements OnInit {
     return Math.max(0, overtimeMinutes / 60 - HOURS_BEYOND_SHIFT_LIMIT);
   }
 
-  formatOvertimeValue(hours: number): string {
-    return Number.isInteger(hours) ? String(hours) : String(Number(hours.toFixed(2)));
+  cplHoursToCash(employee: OvertimeEmployee): number {
+    return Math.max(0, this.additionalOvertimeHours(employee) - ((employee.cplDaysOff ?? 0) * 8));
   }
 
-  onAdditionalOvertimeTreatmentChange(
-    employee: OvertimeEmployee,
-    treatment: string,
-  ): void {
-    const additionalOvertimeTreatment = treatment === 'Cash' || treatment === 'Leave'
-      ? treatment
-      : '';
+  cumulativeOTHours(employee: OvertimeEmployee): number {
+    return this.hoursBeyondShift(employee) + this.cplHoursToCash(employee);
+  }
+
+  onCplDaysOffChange(employee: OvertimeEmployee, value: string): void {
+    const parsed = Number(value);
+    const cplDaysOff = value === '' || !Number.isFinite(parsed)
+      ? 0
+      : Math.max(0, Math.floor(parsed));
     this.employees.update((employees) => employees.map((item) =>
       this.employeeKey(item) === this.employeeKey(employee)
-        ? { ...item, additionalOvertimeTreatment }
+        ? { ...item, cplDaysOff }
         : item,
     ));
+  }
+
+  formatOvertimeValue(hours: number): string {
+    return Number.isInteger(hours) ? String(hours) : String(Number(hours.toFixed(2)));
   }
 
   hasOvertimeHours(employee: OvertimeEmployee): boolean {
@@ -277,10 +275,6 @@ export class AddOvertimeComponent implements OnInit {
     if (!this.shiftIdForMonth(employee, this.selectedMonth())) {
       return 'No shift assignment found for selected month';
     }
-    if (this.additionalOvertimeHours(employee) > 0 && !employee.additionalOvertimeTreatment) {
-      return 'Choose Cash or Leave for additional overtime';
-    }
-
     const basicSalary = employee.detail?.remuneration?.basicSalary ?? '';
     const grossSalary = Number(basicSalary.replace(/,/g, '').trim());
     if ((!Number.isFinite(grossSalary) || grossSalary <= 0) && !employee.apiId) {
@@ -361,15 +355,6 @@ export class AddOvertimeComponent implements OnInit {
       this.isSelectableForPosting(employee),
     );
     if (!employeesToPost.length || this.posting()) {
-      return;
-    }
-    if (employeesToPost.some((employee) =>
-      this.additionalOvertimeHours(employee) > 0 && !employee.additionalOvertimeTreatment,
-    )) {
-      void this.alertService.error(
-        'Overtime Treatment Required',
-        'Choose Cash or Leave for each selected employee with additional overtime hours.',
-      );
       return;
     }
 
@@ -455,6 +440,8 @@ export class AddOvertimeComponent implements OnInit {
           overtime_hours: overtimeMinutes / 60,
           overtime_rate: overtimeRate,
           exceptional_ot: this.additionalOvertimeHours(employee),
+          cpl_days_off: employee.cplDaysOff ?? 0,
+          cpl_hours_to_cash: this.cplHoursToCash(employee),
           flag: '1' as const,
         };
         return this.overtimeListService.postOvertimeEmployee([payload]).pipe(
@@ -562,7 +549,7 @@ export class AddOvertimeComponent implements OnInit {
             workingHours: null,
             shiftHours: null,
             calculatedOvertimeHours: null,
-            additionalOvertimeTreatment: '',
+            cplDaysOff: 0,
           };
         }));
         this.loading.set(false);
@@ -682,7 +669,7 @@ export class AddOvertimeComponent implements OnInit {
           workingHours: null,
           shiftHours: null,
           calculatedOvertimeHours: null,
-          additionalOvertimeTreatment: '' as const,
+          cplDaysOff: 0,
         })));
       }),
       finalize(() => {

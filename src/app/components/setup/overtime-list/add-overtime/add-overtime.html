@@ -12,7 +12,7 @@
     <button
       type="button"
       class="add-overtime-post"
-      [disabled]="posting() || !selectedEmployeeKeys().size || hasMissingAdditionalOvertimeTreatment()"
+      [disabled]="posting() || !selectedEmployeeKeys().size"
       (click)="postSelectedEmployees()"
     >
       {{ posting() ? 'Submitting...' : 'Submit' }}
@@ -80,10 +80,16 @@
             <th scope="col">Designation</th>
             <th scope="col">Working Hours</th>
             <th scope="col">Shift Hours</th>
-            <th scope="col">Overtime Hours (Month Total)</th>
             <th scope="col">Hours Beyond Shift</th>
-            <th scope="col" class="add-overtime-additional-heading">Add OT</th>
-            <th scope="col">Additional OT Treatment</th>
+            <th scope="col">Fixed OT Hours</th>
+            <th scope="col" class="add-overtime-additional-heading">Cumulative OT Hours</th>
+            <th scope="col" class="add-overtime-cpl-heading">
+              <span>Additional</span>
+              <div class="add-overtime-cpl-header">
+                <span>Hours to Cash</span>
+                <span>Days Off</span>
+              </div>
+            </th>
             <th scope="col">Shift Applicable</th>
             <th scope="col">Overtime Applicable</th>
             <th scope="col">Status</th>
@@ -129,25 +135,24 @@
                 <td>{{ employee.shiftHours || '—' }}</td>
                 <td>{{ overtimeHours(employee) }}</td>
                 <td class="add-overtime-calculated-value">{{ formatOvertimeValue(hoursBeyondShift(employee)) }}</td>
-                <td class="add-overtime-calculated-value add-overtime-additional-value">{{ formatOvertimeValue(additionalOvertimeHours(employee)) }}</td>
-                <td>
-                  @if (additionalOvertimeHours(employee) > 0) {
-                    <select
-                      class="add-overtime-treatment-select"
-                      [ngModel]="employee.additionalOvertimeTreatment"
-                      (ngModelChange)="onAdditionalOvertimeTreatmentChange(employee, $event)"
-                      name="additional-overtime-treatment-{{ employeeKey(employee) }}"
+                <td class="add-overtime-calculated-value add-overtime-additional-value">{{ formatOvertimeValue(cumulativeOTHours(employee)) }}</td>
+                <td class="add-overtime-cpl-cell">
+                  <div class="add-overtime-cpl-values">
+                    <span class="add-overtime-calculated-value">
+                      {{ formatOvertimeValue(cplHoursToCash(employee)) }}
+                    </span>
+                    <input
+                      class="add-overtime-cpl-days-off"
+                      type="number"
+                      min="0"
+                      step="1"
+                      [ngModel]="employee.cplDaysOff"
+                      (ngModelChange)="onCplDaysOffChange(employee, $event)"
                       [disabled]="posting()"
-                      [attr.aria-label]="'Cash or Leave for additional overtime for ' + employee.EmployeeName"
-                      required
-                    >
-                      <option value="">Choose...</option>
-                      <option value="Cash">Cash</option>
-                      <option value="Leave">Leave</option>
-                    </select>
-                  } @else {
-                    —
-                  }
+                      [attr.aria-label]="'Days Off for CPL for ' + employee.EmployeeName"
+                      name="cpl-days-off-{{ employeeKey(employee) }}"
+                    />
+                  </div>
                 </td>
                 <td>Yes</td>
                 <td>Yes</td>

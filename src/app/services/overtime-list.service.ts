@@ -18,6 +18,8 @@ export interface OvertimeEmployeePostPayload {
   overtime_hours: number;
   overtime_rate: number;
   exceptional_ot: number;
+  cpl_days_off?: number;
+  cpl_hours_to_cash?: number;
   flag: '1';
 }
 

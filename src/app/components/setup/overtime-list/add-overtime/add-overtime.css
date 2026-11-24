@@ -280,6 +280,42 @@
   outline: 2px solid rgba(0, 112, 242, 0.15);
 }
 
+.add-overtime-cpl-heading {
+  min-width: 180px;
+  text-align: center;
+}
+
+.add-overtime-cpl-header,
+.add-overtime-cpl-values {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 4px;
+  text-align: center;
+}
+
+.add-overtime-cpl-header {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.add-overtime-cpl-days-off {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  box-sizing: border-box;
+  font: inherit;
+  min-height: 34px;
+  padding: 6px 8px;
+  width: 72px;
+}
+
+.add-overtime-cpl-days-off:focus-visible {
+  border-color: #0070f2;
+  outline: 2px solid rgba(0, 112, 242, 0.15);
+}
+
 .add-overtime-exceeding-input:focus-visible {
   border-color: #0070f2;
   outline: 2px solid rgba(0, 112, 242, 0.15);
