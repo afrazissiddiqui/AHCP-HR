@@ -1,12 +1,12 @@
 import type { OvertimeListRecord } from '../../../../services/overtime-list.service';
 
-export function sumSubmittedCplHoursToCash(
+export function sumSubmittedOvertimeHours(
   records: OvertimeListRecord[],
   employeeKeys: string[],
   payrollMonth: string,
 ): number {
   const normalizedEmployeeKeys = new Set(
-    employeeKeys.map(normalizeKey).filter(Boolean),
+    employeeKeys.map(normalizeEmployeeKey).filter(Boolean),
   );
 
   return records.reduce((total, record) => {
@@ -17,7 +17,7 @@ export function sumSubmittedCplHoursToCash(
     }
 
     const matchesEmployee = getValues(values, ['employeeCode', 'employeeId']).some(
-      (employeeKey) => normalizedEmployeeKeys.has(normalizeKey(employeeKey)),
+      (employeeKey) => normalizedEmployeeKeys.has(normalizeEmployeeKey(employeeKey)),
     );
     if (!matchesEmployee) {
       return total;
@@ -28,11 +28,9 @@ export function sumSubmittedCplHoursToCash(
       return total;
     }
 
-    const cplHoursToCash = Number(
-      getValue(values, ['cplHoursToCash']) ?? getValue(values, ['overtimeHours']) ?? 0,
-    );
+    const overtimeHours = Number(getValue(values, ['overtimeHours']) ?? 0);
     return total + (
-      Number.isFinite(cplHoursToCash) && cplHoursToCash > 0 ? cplHoursToCash : 0
+      Number.isFinite(overtimeHours) && overtimeHours > 0 ? overtimeHours : 0
     );
   }, 0);
 }
@@ -58,8 +56,21 @@ function normalizeKey(value: unknown): string {
   return String(value ?? '').toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+function normalizeEmployeeKey(value: unknown): string {
+  const employeeKey = String(value ?? '').trim();
+  const empCode = employeeKey.match(/^emp-(\d+)$/i);
+  if (empCode) {
+    return empCode[1].padStart(8, '0');
+  }
+  if (/^\d+$/.test(employeeKey)) {
+    return employeeKey.padStart(8, '0');
+  }
+  return normalizeKey(employeeKey);
+}
+
 function isSubmitted(value: unknown): boolean {
-  return value === true || ['1', 'true', 'yes'].includes(String(value ?? '').trim().toLocaleLowerCase());
+  return value !== false &&
+    !['0', 'false', 'no'].includes(String(value ?? '').trim().toLocaleLowerCase());
 }
 
 function getPayrollMonth(value: unknown): string {
