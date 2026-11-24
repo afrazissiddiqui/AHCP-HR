@@ -1,6 +1,6 @@
 import type { OvertimeListRecord } from '../../../../services/overtime-list.service';
 
-export function sumSubmittedOvertimeHours(
+export function sumSubmittedCumulativeOvertimeHours(
   records: OvertimeListRecord[],
   employeeKeys: string[],
   payrollMonth: string,
@@ -28,9 +28,11 @@ export function sumSubmittedOvertimeHours(
       return total;
     }
 
-    const overtimeHours = Number(getValue(values, ['overtimeHours']) ?? 0);
+    const cumulativeOvertimeHours = Number(getValue(values, ['cumulativeOtHours']) ?? 0);
     return total + (
-      Number.isFinite(overtimeHours) && overtimeHours > 0 ? overtimeHours : 0
+      Number.isFinite(cumulativeOvertimeHours) && cumulativeOvertimeHours > 0
+        ? cumulativeOvertimeHours
+        : 0
     );
   }, 0);
 }

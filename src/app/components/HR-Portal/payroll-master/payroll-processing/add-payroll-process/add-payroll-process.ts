@@ -49,7 +49,7 @@ import {
   PayrollProcessingSubmitPayload,
 } from '../../../../../services/payroll-processing.service';
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
-import { sumSubmittedOvertimeHours } from '../payroll-overtime.util';
+import { sumSubmittedCumulativeOvertimeHours } from '../payroll-overtime.util';
 import {
   computePayrollLeaveDeduction,
   countPayrollLeaveDays,
@@ -1412,7 +1412,7 @@ export class AddPayrollProcessComponent implements OnInit {
           for (const [apiId, row] of next) {
             next.set(apiId, this.recalculateRow({
               ...row,
-              overtimeHours: sumSubmittedOvertimeHours(
+              overtimeHours: sumSubmittedCumulativeOvertimeHours(
                 records,
                 [row.employeeCode, row.apiId],
                 this.getSelectedPayrollMonth(),
@@ -1715,7 +1715,7 @@ export class AddPayrollProcessComponent implements OnInit {
       otherAllowances: this.parseAmount(remuneration?.otherAllowances ?? 0),
       bonus: 0,
       lastMonthGrossSalary,
-      overtimeHours: sumSubmittedOvertimeHours(
+      overtimeHours: sumSubmittedCumulativeOvertimeHours(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),

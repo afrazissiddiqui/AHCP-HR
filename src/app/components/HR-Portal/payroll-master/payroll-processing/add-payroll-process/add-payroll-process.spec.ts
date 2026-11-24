@@ -13,7 +13,7 @@ import {
   computeOvertimeRate,
   DEFAULT_MINIMUM_WAGE,
 } from '../../payroll-setup/payroll-setup.service';
-import { sumSubmittedOvertimeHours } from '../payroll-overtime.util';
+import { sumSubmittedCumulativeOvertimeHours } from '../payroll-overtime.util';
 
 describe('computeOvertimeRate', () => {
   it('calculates the hourly rate by dividing gross salary by 26 days and 8 hours', () => {
@@ -37,7 +37,7 @@ describe('EOBI contributions', () => {
   });
 });
 
-describe('sumSubmittedOvertimeHours', () => {
+describe('sumSubmittedCumulativeOvertimeHours', () => {
   it('sums only submitted hours for the selected employee and payroll month', () => {
     const records = [
       {
@@ -45,7 +45,7 @@ describe('sumSubmittedOvertimeHours', () => {
         values: {
           employee_code: 'EMP-001',
           overtime_date: '2026-10-01',
-          overtime_hours: 2.5,
+          cumulative_ot_hours: 2.5,
           flag: '1',
         },
       },
@@ -54,7 +54,7 @@ describe('sumSubmittedOvertimeHours', () => {
         values: {
           employeeCode: 'emp-001',
           overtimeDate: '2026-10-15',
-          overtimeHours: '1.5',
+          cumulativeOtHours: '1.5',
           flag: 1,
         },
       },
@@ -63,7 +63,7 @@ describe('sumSubmittedOvertimeHours', () => {
         values: {
           employee_code: 'EMP-001',
           overtime_date: '2026-09-30',
-          overtime_hours: 8,
+          cumulative_ot_hours: 8,
           flag: '1',
         },
       },
@@ -72,7 +72,7 @@ describe('sumSubmittedOvertimeHours', () => {
         values: {
           employee_code: 'EMP-001',
           overtime_date: '2026-10-20',
-          overtime_hours: 4,
+          cumulative_ot_hours: 4,
           flag: '0',
         },
       },
@@ -81,30 +81,31 @@ describe('sumSubmittedOvertimeHours', () => {
         values: {
           employee_code: 'EMP-002',
           overtime_date: '2026-10-20',
-          overtime_hours: 7,
+          cumulative_ot_hours: 7,
           flag: '1',
         },
       },
     ];
 
-    expect(sumSubmittedOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(4);
+    expect(sumSubmittedCumulativeOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(4);
   });
 
-  it('uses overtime_hours from submitted overtime records', () => {
+  it('uses cumulative_ot_hours from submitted overtime records', () => {
     const records = [
       {
         id: '1',
         values: {
           employee_code: 'EMP-001',
           overtime_date: '2026-10-01',
+          cumulative_ot_hours: '117.52',
           cpl_hours_to_cash: '13.52',
-          overtime_hours: '197.52',
+          overtime_hours: 99,
           flag: '1',
         },
       },
     ];
 
-    expect(sumSubmittedOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(197.52);
+    expect(sumSubmittedCumulativeOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(117.52);
   });
 
   it('includes approved overtime records when the API omits the flag field', () => {
@@ -115,14 +116,14 @@ describe('sumSubmittedOvertimeHours', () => {
           employee_code: 'Emp-00000004',
           overtime_date: '2026-10-01',
           status: 'Approved',
-          overtime_hours: '197.52',
+          cumulative_ot_hours: '117.52',
         },
       },
     ];
 
     expect(
-      sumSubmittedOvertimeHours(records, ['EMP-00000004'], '2026-10'),
-    ).toBe(197.52);
+      sumSubmittedCumulativeOvertimeHours(records, ['EMP-00000004'], '2026-10'),
+    ).toBe(117.52);
   });
 
   it('matches payroll numeric employee codes to overtime Emp-prefixed codes', () => {
@@ -133,14 +134,14 @@ describe('sumSubmittedOvertimeHours', () => {
           employee_code: 'Emp-00000004',
           overtime_date: '2026-10-01',
           status: 'Approved',
-          overtime_hours: '197.52',
+          cumulative_ot_hours: '117.52',
         },
       },
     ];
 
     expect(
-      sumSubmittedOvertimeHours(records, ['00000004'], '2026-10'),
-    ).toBe(197.52);
+      sumSubmittedCumulativeOvertimeHours(records, ['00000004'], '2026-10'),
+    ).toBe(117.52);
   });
 });
 
