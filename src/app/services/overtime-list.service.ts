@@ -14,13 +14,16 @@ export interface OvertimeEmployeePostPayload {
   overtime_date: string;
   shift_id: string;
   working_hours: number;
+  hours_beyond_shift: number;
+  fixed_ot_hours: number;
+  cumulative_ot_hours: number;
+  cpl_hours_to_cash: number;
+  cpl_days_off: number;
   shift_hours: number;
   overtime_hours: number;
   overtime_rate: number;
   exceptional_ot: number;
-  cpl_days_off?: number;
-  cpl_hours_to_cash?: number;
-  flag: '1';
+  flag: 1;
 }
 
 const OVERTIME_RECORD_LIST_URL = apiUrl('overtime-record-list');

@@ -31,6 +31,28 @@ interface OvertimeDetailField {
   value: string;
 }
 
+const ADD_OVERTIME_DETAIL_FIELDS: ReadonlyArray<{
+  key: string;
+  label: string;
+  aliases: string[];
+}> = [
+  { key: 'employee_code', label: 'Employee Code', aliases: ['employeecode', 'employeeid'] },
+  { key: 'employee_name', label: 'Employee Name', aliases: ['employeename'] },
+  { key: 'department', label: 'Department', aliases: ['department'] },
+  { key: 'designation', label: 'Designation', aliases: ['designation'] },
+  { key: 'working_hours', label: 'Working Hours', aliases: ['workinghours'] },
+  { key: 'shift_hours', label: 'Shift Hours', aliases: ['shifthours'] },
+  { key: 'hours_beyond_shift', label: 'Hours Beyond Shift', aliases: ['hoursbeyondshift'] },
+  { key: 'fixed_ot_hours', label: 'Fixed OT Hours', aliases: ['fixedothours'] },
+  { key: 'cumulative_ot_hours', label: 'Cumulative OT Hours', aliases: ['cumulativeothours'] },
+  { key: 'cpl_hours_to_cash', label: 'CPL Hours to Cash', aliases: ['cplhourstocash'] },
+  { key: 'cpl_days_off', label: 'CPL Days Off', aliases: ['cpldaysoff'] },
+  { key: 'shift_applicable', label: 'Shift Applicable', aliases: ['shiftapplicable', 'employeeshiftapplicable'] },
+  { key: 'overtime_applicable', label: 'Overtime Applicable', aliases: ['overtimeapplicable'] },
+  { key: 'status', label: 'Status', aliases: ['status'] },
+  { key: 'post_eligibility', label: 'Post Eligibility', aliases: ['posteligibility'] },
+];
+
 type OvertimeDateFilterMode = 'today' | 'all' | 'specific' | 'range';
 
 function toLocalDateInputValue(date: Date): string {
@@ -433,13 +455,27 @@ export class OvertimeListComponent implements OnInit {
   }
 
   detailFields(record: OvertimeListRecord): OvertimeDetailField[] {
-    return Object.entries(record.values)
-      .filter(([key]) => !this.isHiddenListField(key))
+    const knownFieldNames = new Set(ADD_OVERTIME_DETAIL_FIELDS.flatMap((field) => field.aliases));
+    const fields = ADD_OVERTIME_DETAIL_FIELDS.map((field) => {
+      const value = this.fieldValue(record, field.aliases);
+      return {
+        key: field.key,
+        label: field.label,
+        value: value === undefined ? '—' : this.formatCellValue(field.key, value),
+      };
+    });
+    const additionalFields = Object.entries(record.values)
+      .filter(([key]) =>
+        !this.isHiddenListField(key) &&
+        !knownFieldNames.has(this.normalizedFieldName(key)),
+      )
       .map(([key, value]) => ({
         key,
         label: this.formatColumnLabel(key),
         value: this.formatCellValue(key, value),
       }));
+
+    return [...fields, ...additionalFields];
   }
 
   private createColumns(): OvertimeListColumn[] {
@@ -447,6 +483,11 @@ export class OvertimeListComponent implements OnInit {
       { key: 'employee_code', label: 'Employee Code', visible: true },
       { key: 'employee_name', label: 'Employee Name', visible: true },
       { key: 'working_hours', label: 'Working Hours', visible: true },
+      { key: 'hours_beyond_shift', label: 'Hours Beyond Shift', visible: true },
+      { key: 'fixed_ot_hours', label: 'Fixed OT Hours', visible: true },
+      { key: 'cumulative_ot_hours', label: 'Cumulative OT Hours', visible: true },
+      { key: 'cpl_hours_to_cash', label: 'CPL Hours to Cash', visible: true },
+      { key: 'cpl_days_off', label: 'CPL Days Off', visible: true },
       { key: 'shift_hours', label: 'Shift Hours', visible: true },
       { key: 'status', label: 'Status', visible: true },
       { key: 'monthlyOvertime', label: 'Monthly Overtime', visible: true },

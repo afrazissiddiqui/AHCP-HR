@@ -76,11 +76,16 @@ describe('OvertimeListService', () => {
       overtime_date: '2026-10-01',
       shift_id: '1',
       working_hours: 8,
+      hours_beyond_shift: 0,
+      fixed_ot_hours: 0,
+      cumulative_ot_hours: 0,
+      cpl_hours_to_cash: 0,
+      cpl_days_off: 0,
       shift_hours: 8,
       overtime_hours: 0,
       overtime_rate: 0,
       exceptional_ot: 0,
-      flag: '1' as const,
+      flag: 1 as const,
     };
 
     service.postOvertimeEmployee([payload]).subscribe();
@@ -110,11 +115,16 @@ describe('OvertimeListService', () => {
       overtime_date: '2026-10-01',
       shift_id: '1',
       working_hours: 8,
+      hours_beyond_shift: 0,
+      fixed_ot_hours: 0,
+      cumulative_ot_hours: 0,
+      cpl_hours_to_cash: 0,
+      cpl_days_off: 0,
       shift_hours: 8,
       overtime_hours: 0,
       overtime_rate: 0,
       exceptional_ot: 0,
-      flag: '1' as const,
+      flag: 1 as const,
     }];
     spyOn(Math, 'random').and.returnValue(0);
 

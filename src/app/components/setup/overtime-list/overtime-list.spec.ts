@@ -23,6 +23,11 @@ describe('OvertimeListComponent', () => {
           department: 'Finance',
           overtime_date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
           working_hours: 8,
+          hours_beyond_shift: 1.5,
+          fixed_ot_hours: 1.5,
+          cumulative_ot_hours: 1.5,
+          cpl_hours_to_cash: 0,
+          cpl_days_off: 0,
           shift_hours: 8,
           overtime_hours: 1.5,
           status: 'Pending',
@@ -79,6 +84,11 @@ describe('OvertimeListComponent', () => {
         'Employee Code',
         'Employee Name',
         'Working Hours',
+        'Hours Beyond Shift',
+        'Fixed OT Hours',
+        'Cumulative OT Hours',
+        'CPL Hours to Cash',
+        'CPL Days Off',
         'Shift Hours',
         'Status',
         'Monthly Overtime',
@@ -86,7 +96,7 @@ describe('OvertimeListComponent', () => {
     expect(fixture.nativeElement.querySelector('.overtime-table thead').textContent).not.toContain('Overtime Rate');
     expect(Array.from(fixture.nativeElement.querySelectorAll('.overtime-table tbody tr:first-child td') as NodeListOf<Element>)
       .map((cell: Element) => cell.textContent.trim()))
-      .toEqual(['EMP-001', 'Ayesha Khan', '8', '8', 'Approved', '1h 30m']);
+      .toEqual(['EMP-001', 'Ayesha Khan', '8', '1.5', '1.5', '1.5', '0', '0', '8', 'Approved', '1h 30m']);
     expect(fixture.nativeElement.querySelector('.employee-detail-panel__body').textContent).toContain('Department');
     expect(fixture.nativeElement.querySelector('.employee-detail-panel__body').textContent).toContain('Finance');
     expect(fixture.componentInstance.formatRecordCell('overtime_rate', fixture.componentInstance.records()[0]))
@@ -109,6 +119,27 @@ describe('OvertimeListComponent', () => {
       'overtime_rate',
       fixture.componentInstance.records()[0],
     )).toBe('144.23');
+  });
+
+  it('shows every Add Overtime field in the employee detail panel', () => {
+    const detailText = fixture.nativeElement.querySelector('.employee-detail-panel__body').textContent;
+    [
+    'Employee Code',
+    'Employee Name',
+    'Department',
+    'Designation',
+    'Working Hours',
+    'Shift Hours',
+    'Hours Beyond Shift',
+    'Fixed OT Hours',
+    'Cumulative OT Hours',
+    'CPL Hours to Cash',
+    'CPL Days Off',
+    'Shift Applicable',
+    'Overtime Applicable',
+    'Status',
+    'Post Eligibility',
+    ].forEach((label) => expect(detailText).toContain(label));
   });
 
   it('shows the clicked overtime line in the side card', () => {

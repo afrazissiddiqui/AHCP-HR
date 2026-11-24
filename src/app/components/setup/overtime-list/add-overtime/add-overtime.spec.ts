@@ -484,11 +484,16 @@ describe('AddOvertimeComponent', () => {
       overtime_date: `${month}-01`,
       shift_id: '7',
       working_hours: 10.5,
+      hours_beyond_shift: 2.5,
+      fixed_ot_hours: 2.5,
+      cumulative_ot_hours: 2.5,
+      cpl_hours_to_cash: 0,
+      cpl_days_off: 0,
       shift_hours: 8,
       overtime_hours: 2.5,
       overtime_rate: 144.23,
       exceptional_ot: 0,
-      flag: '1',
+      flag: 1,
     }));
     expect(fixture.componentInstance.employees()[0].flag).toBe('1');
     expect(fixture.componentInstance.employees()[0].overtimeStatus).toBe('Approved');
