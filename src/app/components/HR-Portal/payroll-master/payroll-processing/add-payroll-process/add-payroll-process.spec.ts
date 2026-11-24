@@ -13,7 +13,7 @@ import {
   computeOvertimeRate,
   DEFAULT_MINIMUM_WAGE,
 } from '../../payroll-setup/payroll-setup.service';
-import { sumSubmittedOvertimeHours } from '../payroll-overtime.util';
+import { sumSubmittedCplHoursToCash } from '../payroll-overtime.util';
 
 describe('computeOvertimeRate', () => {
   it('calculates the hourly rate by dividing gross salary by 26 days and 8 hours', () => {
@@ -37,7 +37,7 @@ describe('EOBI contributions', () => {
   });
 });
 
-describe('sumSubmittedOvertimeHours', () => {
+describe('sumSubmittedCplHoursToCash', () => {
   it('sums only submitted hours for the selected employee and payroll month', () => {
     const records = [
       {
@@ -87,7 +87,24 @@ describe('sumSubmittedOvertimeHours', () => {
       },
     ];
 
-    expect(sumSubmittedOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(4);
+    expect(sumSubmittedCplHoursToCash(records, ['EMP-001'], '2026-10')).toBe(4);
+  });
+
+  it('uses cpl_hours_to_cash from submitted overtime records', () => {
+    const records = [
+      {
+        id: '1',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-10-01',
+          cpl_hours_to_cash: '13.52',
+          overtime_hours: 99,
+          flag: '1',
+        },
+      },
+    ];
+
+    expect(sumSubmittedCplHoursToCash(records, ['EMP-001'], '2026-10')).toBe(13.52);
   });
 });
 

@@ -49,7 +49,7 @@ import {
   PayrollProcessingSubmitPayload,
 } from '../../../../../services/payroll-processing.service';
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
-import { sumSubmittedOvertimeHours } from '../payroll-overtime.util';
+import { sumSubmittedCplHoursToCash } from '../payroll-overtime.util';
 import {
   computePayrollLeaveDeduction,
   countPayrollLeaveDays,
@@ -231,6 +231,7 @@ export class AddPayrollProcessComponent implements OnInit {
   readonly rowCache = signal<Map<string, PayrollProcessRow>>(new Map());
   readonly loading = signal(true);
   readonly loadingPageDetails = signal(false);
+  readonly loadingOvertimeRecords = signal(true);
   readonly loadingLeaveDays = signal(false);
   readonly leaveDaysLoadFailed = signal(false);
   readonly saving = signal(false);
@@ -1121,7 +1122,7 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   save(): void {
-    if (this.saving()) {
+    if (this.saving() || this.loadingOvertimeRecords()) {
       return;
     }
 
@@ -1398,7 +1399,12 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   private loadOvertimeRecords(): void {
-    this.overtimeListService.fetchOvertimeList().subscribe({
+    this.overtimeListService.fetchOvertimeList().pipe(
+      finalize(() => {
+        this.loadingOvertimeRecords.set(false);
+        this.cdr.markForCheck();
+      }),
+    ).subscribe({
       next: (records) => {
         this.overtimeRecords.set(records);
         this.rowCache.update((cache) => {
@@ -1406,7 +1412,7 @@ export class AddPayrollProcessComponent implements OnInit {
           for (const [apiId, row] of next) {
             next.set(apiId, this.recalculateRow({
               ...row,
-              overtimeHours: sumSubmittedOvertimeHours(
+              overtimeHours: sumSubmittedCplHoursToCash(
                 records,
                 [row.employeeCode, row.apiId],
                 this.getSelectedPayrollMonth(),
@@ -1709,7 +1715,7 @@ export class AddPayrollProcessComponent implements OnInit {
       otherAllowances: this.parseAmount(remuneration?.otherAllowances ?? 0),
       bonus: 0,
       lastMonthGrossSalary,
-      overtimeHours: sumSubmittedOvertimeHours(
+      overtimeHours: sumSubmittedCplHoursToCash(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),

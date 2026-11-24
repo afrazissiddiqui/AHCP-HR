@@ -5,7 +5,12 @@
       <h1 class="comp-topbar__title">Payroll Processing</h1>
     </div>
     <div class="comp-topbar__actions">
-      <button type="button" class="comp-btn comp-btn--primary" (click)="save()" [disabled]="loading() || loadingPageDetails() || saving() || filteredEmployeeSummaries().length === 0">
+      <button
+        type="button"
+        class="comp-btn comp-btn--primary"
+        (click)="save()"
+        [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || saving() || filteredEmployeeSummaries().length === 0"
+      >
         {{ saving() ? 'Saving…' : 'Save' }}
       </button>
     </div>
@@ -422,7 +427,13 @@
                           @switch (col.type) {
                             @case ('currency') {
                               @if (isRowLoaded(row.apiId)) {
-                                @if (isColumnReadonlyForRow(row, col)) {
+                                @if (col.key === 'overtimeHours' && loadingOvertimeRecords()) {
+                                  <span
+                                    class="comp-skeleton comp-skeleton--input"
+                                    role="status"
+                                    aria-label="Loading Overtime Hours (Month Total)"
+                                  ></span>
+                                } @else if (isColumnReadonlyForRow(row, col)) {
                                   <div class="comp-input-wrap comp-input-wrap--readonly">
                                     <input
                                       type="text"
@@ -552,7 +563,12 @@
                   <tr class="comp-total-row">
                     @for (col of payrollColumns; track col.key) {
                       <td class="comp-total-value" [class]="columnSectionClass(col)">
-                        @if (isLeaveDaysColumn(col.key) && loadingLeaveDays()) {
+                        @if (col.key === 'overtimeHours' && loadingOvertimeRecords()) {
+                          <span
+                            class="comp-skeleton comp-skeleton--line comp-skeleton--line-sm"
+                            aria-label="Loading Overtime Hours (Month Total)"
+                          ></span>
+                        } @else if (isLeaveDaysColumn(col.key) && loadingLeaveDays()) {
                           <span class="comp-skeleton comp-skeleton--line comp-skeleton--line-sm" aria-label="Loading leave day total"></span>
                         } @else if (isLeaveDaysColumn(col.key) && leaveDaysLoadFailed()) {
                           Unavailable

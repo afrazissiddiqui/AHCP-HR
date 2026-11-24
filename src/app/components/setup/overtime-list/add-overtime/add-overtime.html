@@ -145,6 +145,7 @@
                       class="add-overtime-cpl-days-off"
                       type="number"
                       min="0"
+                      [max]="maxCplDaysOff(employee)"
                       step="1"
                       [ngModel]="employee.cplDaysOff"
                       (ngModelChange)="onCplDaysOffChange(employee, $event)"

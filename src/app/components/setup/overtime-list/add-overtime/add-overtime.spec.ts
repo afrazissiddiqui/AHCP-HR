@@ -446,6 +446,23 @@ describe('AddOvertimeComponent', () => {
     })).toBe(0);
   });
 
+  it('prevents Days Off from reducing Hours to Cash below 7', () => {
+    const component = fixture.componentInstance;
+    const employee = {
+      ...component.employees()[0],
+      workingHours: '110h',
+      shiftHours: '0h',
+      calculatedOvertimeHours: '110h',
+      cplDaysOff: 0,
+    };
+
+    expect(component.cplHoursToCash(employee)).toBe(6);
+    expect(component.maxCplDaysOff(employee)).toBe(0);
+
+    component.onCplDaysOffChange(employee, '1');
+    expect(component.employees()[0].cplDaysOff).toBe(0);
+  });
+
   it('posts selected employees with hidden posted flag and marks successes Approved', () => {
     const month = fixture.componentInstance.selectedMonth();
     applicationFormService.fetchEmployeeRosterList.and.returnValue(of([{

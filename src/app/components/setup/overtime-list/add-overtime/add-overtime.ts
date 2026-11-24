@@ -219,15 +219,20 @@ export class AddOvertimeComponent implements OnInit {
     return Math.max(0, this.additionalOvertimeHours(employee) - ((employee.cplDaysOff ?? 0) * 8));
   }
 
+  maxCplDaysOff(employee: OvertimeEmployee): number {
+    return Math.max(0, Math.floor((this.additionalOvertimeHours(employee) - 7) / 8));
+  }
+
   cumulativeOTHours(employee: OvertimeEmployee): number {
     return this.hoursBeyondShift(employee) + this.cplHoursToCash(employee);
   }
 
   onCplDaysOffChange(employee: OvertimeEmployee, value: string): void {
     const parsed = Number(value);
-    const cplDaysOff = value === '' || !Number.isFinite(parsed)
+    const requestedDaysOff = value === '' || !Number.isFinite(parsed)
       ? 0
       : Math.max(0, Math.floor(parsed));
+    const cplDaysOff = Math.min(requestedDaysOff, this.maxCplDaysOff(employee));
     this.employees.update((employees) => employees.map((item) =>
       this.employeeKey(item) === this.employeeKey(employee)
         ? { ...item, cplDaysOff }
