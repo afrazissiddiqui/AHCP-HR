@@ -446,7 +446,7 @@ describe('AddOvertimeComponent', () => {
     })).toBe(0);
   });
 
-  it('limits Days Off to leave at least 7 Hours to Cash', () => {
+  it('allows one CPL Day Off for 11.68 additional hours and leaves 3.68 hours to cash', () => {
     const component = fixture.componentInstance;
     const employee = {
       ...component.employees()[0],
@@ -464,8 +464,8 @@ describe('AddOvertimeComponent', () => {
 
     const maximumCplDaysOffEmployee = {
       ...employee,
-      workingHours: '119h',
-      calculatedOvertimeHours: '119h',
+      workingHours: '115h 41m',
+      calculatedOvertimeHours: '115h 41m',
     };
     expect(component.maxCplDaysOff(maximumCplDaysOffEmployee)).toBe(1);
     component.onCplDaysOffChange(maximumCplDaysOffEmployee, 1);
@@ -473,7 +473,7 @@ describe('AddOvertimeComponent', () => {
     expect(component.cplHoursToCash({
       ...maximumCplDaysOffEmployee,
       cplDaysOff: component.employees()[0].cplDaysOff,
-    })).toBe(8);
+    })).toBeCloseTo(3.68, 2);
   });
 
   it('posts selected employees with hidden posted flag and marks successes Approved', () => {

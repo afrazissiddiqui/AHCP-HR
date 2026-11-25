@@ -220,7 +220,7 @@ export class AddOvertimeComponent implements OnInit {
   }
 
   maxCplDaysOff(employee: OvertimeEmployee): number {
-    return Math.max(0, Math.floor((this.additionalOvertimeHours(employee) - 7) / 8));
+    return Math.max(0, Math.floor(this.additionalOvertimeHours(employee) / 8));
   }
 
   cumulativeOTHours(employee: OvertimeEmployee): number {
