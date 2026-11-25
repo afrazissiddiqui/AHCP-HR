@@ -158,6 +158,29 @@ describe('ApplicationFormService', () => {
     request.flush({});
   });
 
+  it('sends the Login Detail legacy code as ExtEmpNo on add and update', () => {
+    const record = (service as any).mapApiItemToFullRecord({
+      id: 7,
+      employeeCode: 'Emp-00000001',
+    });
+    record.detail.loginDetails.legacyCode = '3';
+    const payload = service.buildFlatEmployeeProfilePayload(record.detail);
+
+    service.addEmployeeProfile(payload).subscribe();
+    const addRequest = TestBed.inject(HttpTestingController).expectOne((req) =>
+      req.url.endsWith('/employee-profile-add'),
+    );
+    expect(addRequest.request.body.ExtEmpNo).toBe('3');
+    addRequest.flush({});
+
+    service.updateEmployeeProfile(7, payload).subscribe();
+    const updateRequest = TestBed.inject(HttpTestingController).expectOne((req) =>
+      req.url.endsWith('/employee-profile-update/7'),
+    );
+    expect(updateRequest.request.body.ExtEmpNo).toBe('3');
+    updateRequest.flush({});
+  });
+
   it('maps shift and overtime applicability aliases to the employee profile flags', () => {
     const rootFlags = (service as any).mapApiItemToFullRecord({
       employeeCode: 'EMP-001',

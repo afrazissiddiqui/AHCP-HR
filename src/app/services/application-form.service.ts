@@ -495,6 +495,7 @@ export interface EmployeeProfileAddPayload {
     remainingLeave?: string;
   }>;
   loanAdvancesForm: string | null;
+  ExtEmpNo: string;
   employeeCode: string;
   userId: number | string;
   loginEmployeeName: string;
@@ -1046,6 +1047,7 @@ export class ApplicationFormService {
         remainingLeave: row.remainingLeave,
       })),
       loanAdvancesForm: toNullableString(hr.loanAdvancesForm),
+      ExtEmpNo: login.legacyCode ?? '',
       employeeCode: login.employeeCode,
       userId: toApiNumber(login.userId) || login.userId,
       loginEmployeeName: login.employeeName,
