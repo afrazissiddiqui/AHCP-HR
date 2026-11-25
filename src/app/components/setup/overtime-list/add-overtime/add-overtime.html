@@ -149,7 +149,7 @@
                       step="1"
                       [ngModel]="employee.cplDaysOff"
                       (ngModelChange)="onCplDaysOffChange(employee, $event)"
-                      [disabled]="posting()"
+                      [disabled]="posting() || hoursLoading()"
                       [attr.aria-label]="'Days Off for CPL for ' + employee.EmployeeName"
                       name="cpl-days-off-{{ employeeKey(employee) }}"
                     />

@@ -220,14 +220,14 @@ export class AddOvertimeComponent implements OnInit {
   }
 
   maxCplDaysOff(employee: OvertimeEmployee): number {
-    return Math.max(0, Math.floor((this.additionalOvertimeHours(employee) - 7) / 8));
+    return Math.max(0, Math.floor((this.additionalOvertimeHours(employee) - 8) / 8));
   }
 
   cumulativeOTHours(employee: OvertimeEmployee): number {
     return this.hoursBeyondShift(employee) + this.cplHoursToCash(employee);
   }
 
-  onCplDaysOffChange(employee: OvertimeEmployee, value: string): void {
+  onCplDaysOffChange(employee: OvertimeEmployee, value: string | number): void {
     const parsed = Number(value);
     const requestedDaysOff = value === '' || !Number.isFinite(parsed)
       ? 0

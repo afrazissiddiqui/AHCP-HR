@@ -446,7 +446,7 @@ describe('AddOvertimeComponent', () => {
     })).toBe(0);
   });
 
-  it('prevents Days Off from reducing Hours to Cash below 7', () => {
+  it('limits Days Off to leave at least 8 Hours to Cash', () => {
     const component = fixture.componentInstance;
     const employee = {
       ...component.employees()[0],
@@ -461,6 +461,19 @@ describe('AddOvertimeComponent', () => {
 
     component.onCplDaysOffChange(employee, '1');
     expect(component.employees()[0].cplDaysOff).toBe(0);
+
+    const maximumCplDaysOffEmployee = {
+      ...employee,
+      workingHours: '120h',
+      calculatedOvertimeHours: '120h',
+    };
+    expect(component.maxCplDaysOff(maximumCplDaysOffEmployee)).toBe(1);
+    component.onCplDaysOffChange(maximumCplDaysOffEmployee, 1);
+    expect(component.employees()[0].cplDaysOff).toBe(1);
+    expect(component.cplHoursToCash({
+      ...maximumCplDaysOffEmployee,
+      cplDaysOff: component.employees()[0].cplDaysOff,
+    })).toBe(8);
   });
 
   it('posts selected employees with hidden posted flag and marks successes Approved', () => {
@@ -480,11 +493,14 @@ describe('AddOvertimeComponent', () => {
     fixture.componentInstance.ngOnInit();
     fixture.componentInstance.employees.update((employees) => employees.map((employee) => ({
       ...employee,
-      workingHours: '10h 30m',
+      workingHours: '128h',
       shiftHours: '8h',
-      calculatedOvertimeHours: '2h 30m',
-      exceedingOt: 1.25,
+      calculatedOvertimeHours: '120h',
     })));
+    fixture.componentInstance.onCplDaysOffChange(
+      fixture.componentInstance.employees()[0],
+      1,
+    );
     fixture.detectChanges();
 
     const checkbox = fixture.nativeElement.querySelector('tbody input[type="checkbox"]') as HTMLInputElement;
@@ -500,16 +516,16 @@ describe('AddOvertimeComponent', () => {
       employee_name: 'Ayesha Khan',
       overtime_date: `${month}-01`,
       shift_id: '7',
-      working_hours: 10.5,
-      hours_beyond_shift: 2.5,
-      fixed_ot_hours: 2.5,
-      cumulative_ot_hours: 2.5,
-      cpl_hours_to_cash: 0,
-      cpl_days_off: 0,
+      working_hours: 128,
+      hours_beyond_shift: 120,
+      fixed_ot_hours: 104,
+      cumulative_ot_hours: 112,
+      cpl_hours_to_cash: 8,
+      cpl_days_off: 1,
       shift_hours: 8,
-      overtime_hours: 2.5,
+      overtime_hours: 120,
       overtime_rate: 144.23,
-      exceptional_ot: 0,
+      exceptional_ot: 16,
       flag: 1,
     }));
     expect(fixture.componentInstance.employees()[0].flag).toBe('1');
