@@ -46,7 +46,7 @@ describe('LeaveApplicationService', () => {
   it('posts an Unannounced Leave application with the leave application API payload shape', () => {
     const payload: LeaveApplicationAddPayload = {
       headerInfo: {
-        type: '',
+        type: '01',
         formNumber: 'LR-2026-0015',
         employeeId: 'EMP-1001',
         employeeName: 'Muhammad Umer',
@@ -80,6 +80,7 @@ describe('LeaveApplicationService', () => {
     const request = httpMock.expectOne((req) => req.url.endsWith('/leave-application-add'));
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual(payload);
+    expect(request.request.body.headerInfo.type).toBe('01');
     request.flush({ status: true });
   });
 
@@ -87,7 +88,7 @@ describe('LeaveApplicationService', () => {
     let submissionError: unknown;
     service.addLeaveApplication({
       headerInfo: {
-        type: '',
+        type: '02',
         formNumber: 'LR-2026-0015',
         employeeId: 'EMP-1001',
         employeeName: 'Muhammad Umer',

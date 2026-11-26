@@ -361,6 +361,14 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
       return;
     }
 
+    if (!this.resolveSelectedLeaveTypeCode()) {
+      void this.alertService.warning(
+        'Validation',
+        'The selected leave type has no Type code. Reload leave types and try again.',
+      );
+      return;
+    }
+
     const totalDays = this.totalLeaveDaysRequested();
     if (totalDays === null || totalDays <= 0) {
       void this.alertService.warning('Validation', 'Enter valid Total Leave Days Requested.');
@@ -847,12 +855,12 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     const matched = this.leaveTypeOptions().find((option) => {
       const name = String(option.name ?? '').trim().toLowerCase();
       const code = String(option.code ?? '').trim().toLowerCase();
-      const type = String(option.type ?? '').trim().toLowerCase();
+      const type = this.getLeaveTypeCode(option).toLowerCase();
       return name === normalized || code === normalized || type === normalized;
     });
 
     if (matched) {
-      return String(matched.type ?? '').trim();
+      return this.getLeaveTypeCode(matched);
     }
 
     const originalLeaveName = this.resolveLeaveTypeName(
@@ -862,6 +870,10 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
       return this.originalLeaveApplicationRecord?.LeaveTypeCode?.trim() || '';
     }
     return '';
+  }
+
+  private getLeaveTypeCode(option: LeaveTypeRecord): string {
+    return String(option.type ?? '').trim() || String(option['Type'] ?? '').trim();
   }
 
   protected isUnpaidLeaveType(value: string): boolean {
