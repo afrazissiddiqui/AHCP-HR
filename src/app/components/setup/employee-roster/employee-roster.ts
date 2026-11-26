@@ -15,7 +15,7 @@ import {
   LeaveApplicationRecord,
   LeaveApplicationService,
 } from '../../../services/leave-application.service';
-import { LeaveTypeService } from '../../../services/leave-type.service';
+import { LeaveTypeRecord, LeaveTypeService } from '../../../services/leave-type.service';
 import { PublicHolidayService } from '../../../services/public-holiday.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
 import { resolveBranchNameFromBplId } from '../../../utils/branch-name.util';
@@ -2101,31 +2101,50 @@ export class EmployeeRosterComponent implements OnInit {
     });
   }
 
-  private ensureUnannouncedLeaveType(): Observable<string> {
+  private ensureUnannouncedLeaveType(): Observable<LeaveTypeRecord> {
     return this.leaveTypeService.fetchLeaveTypes().pipe(
       retryRateLimitedRequest(),
       switchMap((leaveTypes) => {
-        const leaveTypeExists = leaveTypes.some((leaveType) =>
+        const leaveType = leaveTypes.find((leaveType) =>
           [leaveType.name, leaveType.code]
             .some((value) => normalizeLeaveType(value) === normalizeLeaveType(UNANNOUNCED_LEAVE_TYPE)),
         );
-        return leaveTypeExists
-          ? of(UNANNOUNCED_LEAVE_TYPE)
+        return leaveType
+          ? of(this.requireUnannouncedLeaveTypeCode(leaveType))
           : this.leaveTypeService.addLeaveType({
               name: UNANNOUNCED_LEAVE_TYPE,
               code: UNANNOUNCED_LEAVE_TYPE,
               description: UNANNOUNCED_LEAVE_DESCRIPTION,
+              type: '02',
               status: 1,
-            }).pipe(retryRateLimitedRequest(), map(() => UNANNOUNCED_LEAVE_TYPE));
+            }).pipe(
+              retryRateLimitedRequest(),
+              switchMap(() => this.leaveTypeService.fetchLeaveTypes().pipe(retryRateLimitedRequest())),
+              map((records) => {
+                const createdLeaveType = records.find((record) =>
+                  [record.name, record.code]
+                    .some((value) => normalizeLeaveType(value) === normalizeLeaveType(UNANNOUNCED_LEAVE_TYPE)),
+                );
+                return this.requireUnannouncedLeaveTypeCode(createdLeaveType);
+              }),
+            );
       }),
     );
+  }
+
+  private requireUnannouncedLeaveTypeCode(leaveType: LeaveTypeRecord | undefined): LeaveTypeRecord {
+    const type = String(leaveType?.type ?? '').trim();
+    if (!leaveType || !type) {
+      throw new Error('Unannounced Leave has no Type code in the leave type list.');
+    }
+    return { ...leaveType, type };
   }
 
   private submitUnannouncedLeaveDates(
     employee: RosterEmployee,
     dates: string[],
     formNumberSequence: UnannouncedLeaveFormNumberSequence = { value: Date.now() % 10_000 },
-    knownLeaveType?: string,
+    knownLeaveType?: LeaveTypeRecord,
     refreshLeaveListAfterPost = true,
   ): Observable<UnannouncedLeavePostResult> {
     const dateRanges = rosterUnannouncedLeaveDateRanges(dates);
@@ -2587,7 +2606,7 @@ export class EmployeeRosterComponent implements OnInit {
 
   private buildUnannouncedLeavePayload(
     employee: RosterEmployee,
-    leaveType: string,
+    leaveType: LeaveTypeRecord,
     dateRange: string[],
     sequence: number,
     previouslyPostedDays: number,
@@ -2601,7 +2620,7 @@ export class EmployeeRosterComponent implements OnInit {
     const lastDate = dateRange[dateRange.length - 1];
     return {
       headerInfo: {
-        type: '',
+        type: String(leaveType.type ?? '').trim(),
         formNumber: `LR-${requestDate.slice(0, 4)}-${String(suffix).padStart(4, '0')}`,
         employeeId: employee.EmployeeCode,
         employeeName: employee.EmployeeName,
@@ -2623,7 +2642,7 @@ export class EmployeeRosterComponent implements OnInit {
       },
       leaveRequest: {
         requestDate,
-        leaveType,
+        leaveType: leaveType.name || UNANNOUNCED_LEAVE_TYPE,
         causeOfLeave: 'Unannounced absence',
         fromDate: firstDate,
         toDate: lastDate,

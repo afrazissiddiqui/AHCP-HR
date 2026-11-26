@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { describe, expect, it } from 'vitest';
 import { ApplicationFormDetail, ApplicationFormRecord, EmployeeRosterListRecord } from '../../../services/application-form.service';
 import {
+  EmployeeRosterComponent,
   filterUnassignedEmployees,
   filterShiftApplicableRosterRecords,
   findUnassignedEmployees,
@@ -43,6 +44,7 @@ import {
 import { WorkstationRecord } from '../../../services/workstation.service';
 import { AttendanceDailyRecord } from '../../../services/attendance-management.service';
 import { LeaveApplicationRecord } from '../../../services/leave-application.service';
+import { LeaveTypeRecord } from '../../../services/leave-type.service';
 
 describe('indexRequestedLeaveDates', () => {
   it('marks requested single-day and date-range leaves in the selected month', () => {
@@ -512,6 +514,48 @@ describe('isUnpaidLeaveReportEmployeeIncluded', () => {
       EmployeeCode: 'EMP-00000041',
       detail: { hrSettings: { attendanceShiftManagement: 'Yes' } },
     } as ApplicationFormRecord, true)).toBe(false);
+  });
+});
+
+describe('employee roster unpaid leave payload', () => {
+  it('includes the Type code from the selected API leave type in headerInfo', () => {
+    const component = Object.create(EmployeeRosterComponent.prototype) as EmployeeRosterComponent;
+    const leaveType: LeaveTypeRecord = {
+      id: 1,
+      name: 'Unannounced Leave',
+      code: 'Unannounced Leave',
+      description: 'Unannounced leave',
+      type: '02',
+      status: 1,
+    };
+    const employee = {
+      EmployeeCode: 'Emp-00000041',
+      EmployeeName: 'Ali Khan',
+      EmploymentCategory: 'Permanent',
+      EmployeeNature: 'Full Time',
+      EmploymentType: 'Monthly',
+      Department: 'Operations',
+      Designation: 'Operator',
+      hub: '1',
+      detail: {
+        personalInfo: {},
+        hrSettings: {},
+        requisition: {},
+        leaveManagement: [],
+        remuneration: {},
+      },
+    };
+
+    const payload = (component as any).buildUnannouncedLeavePayload(
+      employee,
+      leaveType,
+      ['2026-10-20'],
+      1,
+      0,
+    );
+
+    expect(payload.headerInfo.type).toBe('02');
+    expect(payload.leaveRequest.leaveType).toBe('Unannounced Leave');
   });
 });
 
