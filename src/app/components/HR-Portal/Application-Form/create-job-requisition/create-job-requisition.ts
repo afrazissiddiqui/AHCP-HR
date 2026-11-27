@@ -622,7 +622,17 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
   }
 
   protected onAccountNoChange(value: string): void {
-    this.accountNo.set(this.sanitizeIntegerValue(value));
+    this.accountNo.set(this.sanitizeAlphanumericValue(value));
+  }
+
+  protected onAlphanumericKeyDown(event: KeyboardEvent): void {
+    if (this.isInputNavigationKey(event)) {
+      return;
+    }
+
+    if (event.key.length === 1 && !/[A-Za-z0-9]/.test(event.key)) {
+      event.preventDefault();
+    }
   }
 
   protected onIntegerKeyDown(event: KeyboardEvent): void {
@@ -655,6 +665,10 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
 
   private sanitizeIntegerValue(value: string): string {
     return String(value ?? '').replace(/\D/g, '');
+  }
+
+  private sanitizeAlphanumericValue(value: string): string {
+    return String(value ?? '').replace(/[^A-Za-z0-9]/g, '');
   }
 
   private sanitizeDecimalValue(value: string): string {
