@@ -177,6 +177,11 @@ export const routes: Routes = [
     canActivate: [authGuard, requirePermission('leave_application_form', 'update')],
   },
   {
+    path: 'employee-action/cpl-for-executive',
+    loadComponent: () => import('./components/HR-Portal/employee-action/cpl-for-executive/cpl-for-executive').then((m) => m.CplForExecutiveComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'employee-action/approval-authority-setup',
     loadComponent: () => import('./components/HR-Portal/employee-action/approval-authority-setup/approval-authority-setup').then((m) => m.ApprovalAuthoritySetupComponent),
     canActivate: [authGuard],

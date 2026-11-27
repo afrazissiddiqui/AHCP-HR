@@ -1,0 +1,274 @@
+:host {
+  display: block;
+  height: 100vh;
+}
+
+.cpl-layout {
+  display: flex;
+  height: 100%;
+}
+
+.page-content-column {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  background: #f7f7fb;
+}
+
+.cpl-page {
+  width: min(100%, 1020px);
+  margin: 0 auto;
+  padding: 28px 32px 40px;
+  color: #172033;
+}
+
+.cpl-page-header {
+  margin-bottom: 24px;
+}
+
+.cpl-page-header h1 {
+  margin: 0;
+  color: #172033;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cpl-page-header p {
+  margin: 7px 0 0;
+  color: #687386;
+  font-size: 14px;
+}
+
+.cpl-card {
+  overflow: hidden;
+  border: 1px solid #dedfe8;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(24, 34, 56, 0.04);
+}
+
+.cpl-card-header {
+  padding: 24px 32px;
+  border-bottom: 1px solid #e6e7ed;
+}
+
+.cpl-card-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.cpl-card-header p {
+  margin: 5px 0 0;
+  color: #687386;
+  font-size: 14px;
+}
+
+.cpl-form {
+  padding: 28px 32px 24px;
+}
+
+.cpl-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 22px;
+}
+
+.cpl-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cpl-field label {
+  color: #293448;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.cpl-field input,
+.cpl-field select,
+.cpl-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #d5d8e1;
+  border-radius: 9px;
+  outline: none;
+  background: #fff;
+  color: #273246;
+  font: inherit;
+  font-size: 14px;
+  padding: 11px 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cpl-employee-search {
+  position: relative;
+  min-width: 0;
+}
+
+.cpl-employee-search input {
+  display: block;
+}
+
+.cpl-employee-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+  list-style: none;
+}
+
+.cpl-employee-suggestion {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+}
+
+.cpl-employee-suggestion:last-child {
+  border-bottom: 0;
+}
+
+.cpl-employee-suggestion:hover {
+  background: #eff6ff;
+}
+
+.cpl-employee-suggestion__primary {
+  color: #1d2d3e;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cpl-employee-suggestion__meta,
+.cpl-employee-suggestion-empty {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.cpl-employee-suggestion-empty {
+  padding: 12px;
+  text-align: center;
+}
+
+.cpl-field input:focus,
+.cpl-field select:focus,
+.cpl-field textarea:focus {
+  border-color: #1264c8;
+  box-shadow: 0 0 0 3px rgba(18, 100, 200, 0.12);
+}
+
+.cpl-field input::placeholder,
+.cpl-field textarea::placeholder {
+  color: #9299a7;
+}
+
+.cpl-field input[readonly] {
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.cpl-field--wide {
+  grid-column: 1 / -1;
+}
+
+.cpl-field textarea {
+  min-height: 176px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.cpl-field small {
+  color: #687386;
+  font-size: 12px;
+}
+
+.cpl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #edf0f4;
+}
+
+.cpl-button {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cpl-button--secondary {
+  border-color: #d7dbe4;
+  background: #fff;
+  color: #344054;
+}
+
+.cpl-button--secondary:hover {
+  background: #f8fafc;
+}
+
+.cpl-button--primary {
+  background: #1264c8;
+  color: #fff;
+}
+
+.cpl-button--primary:hover:not(:disabled) {
+  background: #0c55ad;
+}
+
+.cpl-button--primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 700px) {
+  .cpl-page {
+    padding: 22px 16px 32px;
+  }
+
+  .cpl-page-header h1 {
+    font-size: 28px;
+  }
+
+  .cpl-card-header,
+  .cpl-form {
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+
+  .cpl-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .cpl-field--wide {
+    grid-column: auto;
+  }
+
+  .cpl-actions {
+    flex-direction: column-reverse;
+  }
+
+  .cpl-button {
+    width: 100%;
+  }
+}

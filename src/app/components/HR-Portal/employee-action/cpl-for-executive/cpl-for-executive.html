@@ -1,0 +1,182 @@
+<div class="cpl-layout">
+  <app-sidebar
+    [title]="'Forms'"
+    [items]="sidebarItems"
+    [sections]="sidebarSections"
+    [isCollapsed]="sidebarCollapsed()"
+    [activeItemId]="activeSidebarItemId"
+    (folderSelected)="onFolderSelected($event)"
+    (collapsedChange)="sidebarCollapsed.set($event)"
+  ></app-sidebar>
+
+  <div class="page-content-column">
+    <app-page-toolbar [showSidebarToggle]="true" (sidebarToggle)="toggleSidebar()"></app-page-toolbar>
+
+    <main class="cpl-page">
+      <header class="cpl-page-header">
+        <h1>CPL for Executives</h1>
+        <p>Log executive work completed and reporting dates for HRMS review.</p>
+      </header>
+
+      <section class="cpl-card" aria-labelledby="cpl-form-title">
+        <div class="cpl-card-header">
+          <h2 id="cpl-form-title">Executive Activity Details</h2>
+          <p>All fields are required for submission.</p>
+        </div>
+
+        <form #cplForm="ngForm" (ngSubmit)="onSubmit()" class="cpl-form">
+          <div class="cpl-fields">
+            <div class="cpl-field">
+              <label for="employee-code">Employee Code</label>
+              <div class="cpl-employee-search">
+                <input
+                  id="employee-code"
+                  name="employeeCode"
+                  type="search"
+                  role="combobox"
+                  [attr.aria-expanded]="codeSuggestionsOpen()"
+                  aria-autocomplete="list"
+                  aria-controls="cpl-employee-code-listbox"
+                  [ngModel]="employeeCode"
+                  (ngModelChange)="onEmployeeCodeInput($event)"
+                  (focus)="openCodeSuggestions()"
+                  (blur)="onEmployeeCodeBlur()"
+                  placeholder="Search by employee code"
+                  autocomplete="off"
+                  required
+                />
+                <ul
+                  id="cpl-employee-code-listbox"
+                  class="cpl-employee-suggestions"
+                  role="listbox"
+                  *ngIf="codeSuggestionsOpen() && employeeCode.trim()"
+                >
+                  <li
+                    *ngFor="let employee of codeSuggestions()"
+                    class="cpl-employee-suggestion"
+                    role="option"
+                    (mousedown)="selectEmployee(employee)"
+                  >
+                    <span class="cpl-employee-suggestion__primary">{{ employee.code }} — {{ employee.name }}</span>
+                    <span class="cpl-employee-suggestion__meta">{{ employee.department }}</span>
+                  </li>
+                  <li *ngIf="codeSuggestions().length === 0" class="cpl-employee-suggestion-empty" role="presentation">
+                    No matching employees
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="cpl-field">
+              <label for="employee-name">Employee Name</label>
+              <div class="cpl-employee-search">
+                <input
+                  id="employee-name"
+                  name="employeeName"
+                  type="search"
+                  role="combobox"
+                  [attr.aria-expanded]="nameSuggestionsOpen()"
+                  aria-autocomplete="list"
+                  aria-controls="cpl-employee-name-listbox"
+                  [ngModel]="employeeName"
+                  (ngModelChange)="onEmployeeNameInput($event)"
+                  (focus)="openNameSuggestions()"
+                  (blur)="onEmployeeNameBlur()"
+                  placeholder="Search by employee name"
+                  autocomplete="off"
+                  required
+                />
+                <ul
+                  id="cpl-employee-name-listbox"
+                  class="cpl-employee-suggestions"
+                  role="listbox"
+                  *ngIf="nameSuggestionsOpen() && employeeName.trim()"
+                >
+                  <li
+                    *ngFor="let employee of nameSuggestions()"
+                    class="cpl-employee-suggestion"
+                    role="option"
+                    (mousedown)="selectEmployee(employee)"
+                  >
+                    <span class="cpl-employee-suggestion__primary">{{ employee.name }} — {{ employee.code }}</span>
+                    <span class="cpl-employee-suggestion__meta">{{ employee.department }}</span>
+                  </li>
+                  <li *ngIf="nameSuggestions().length === 0" class="cpl-employee-suggestion-empty" role="presentation">
+                    No matching employees
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="cpl-field">
+              <label for="department">Department</label>
+              <input
+                id="department"
+                name="department"
+                type="text"
+                [(ngModel)]="department"
+                placeholder="Populated from selected employee"
+                readonly
+                required
+              />
+            </div>
+
+            <div class="cpl-field">
+              <label for="branch">Branch</label>
+              <input
+                id="branch"
+                name="branch"
+                type="text"
+                [(ngModel)]="branch"
+                placeholder="Populated from selected employee"
+                readonly
+                required
+              />
+            </div>
+
+            <div class="cpl-field">
+              <label for="date-from">Date From</label>
+              <input id="date-from" name="dateFrom" type="date" [(ngModel)]="dateFrom" required />
+            </div>
+
+            <div class="cpl-field">
+              <label for="date-to">Date To</label>
+              <input id="date-to" name="dateTo" type="date" [(ngModel)]="dateTo" [min]="dateFrom || null" required />
+            </div>
+
+            <div class="cpl-field">
+              <label for="number-of-days">Number of Days</label>
+              <input
+                id="number-of-days"
+                type="number"
+                [value]="numberOfDays ?? ''"
+                placeholder="Calculated from date range"
+                readonly
+              />
+            </div>
+
+            <div class="cpl-field cpl-field--wide">
+              <label for="work-done">Work Done</label>
+              <textarea
+                id="work-done"
+                name="workDone"
+                [(ngModel)]="workDone"
+                placeholder="Describe key deliverables, leadership initiatives, client meetings, and operational milestones completed during this period..."
+                rows="6"
+                required
+              ></textarea>
+              <small>Provide a clear summary of executive activities for the selected date range.</small>
+            </div>
+          </div>
+
+          <div class="cpl-actions">
+            <button type="button" class="cpl-button cpl-button--secondary" (click)="clearForm()">Clear</button>
+            <button type="submit" class="cpl-button cpl-button--primary" [disabled]="cplForm.invalid">
+              Submit for HRMS Review
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+</div>
