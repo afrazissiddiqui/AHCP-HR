@@ -29,6 +29,10 @@ export class ProfilePageComponent {
     )
   );
 
+  protected readonly portalLoginEmail = computed(
+    () => this.authService.getSessionUser()?.email?.trim() || '—',
+  );
+
   protected readonly displaySalary = computed(() => {
     const record = this.profileRecord();
     if (!record?.detail) {

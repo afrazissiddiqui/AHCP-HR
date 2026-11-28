@@ -96,9 +96,10 @@ describe('AddOvertimeComponent', () => {
     overtimeListService.postOvertimeEmployee.and.returnValue(of({}));
     attendanceService = jasmine.createSpyObj<AttendanceManagementService>(
       'AttendanceManagementService',
-      ['fetchRosterAttendance'],
+      ['fetchRosterAttendance', 'fetchEmployeeRosterAttendance'],
     );
     attendanceService.fetchRosterAttendance.and.returnValue(of(new Map()));
+    attendanceService.fetchEmployeeRosterAttendance.and.returnValue(of(new Map()));
     workstationService = jasmine.createSpyObj<WorkstationService>(
       'WorkstationService',
       ['fetchWorkstations'],
@@ -126,11 +127,126 @@ describe('AddOvertimeComponent', () => {
   it('displays only employees with shift and overtime applicability set to Yes', () => {
     expect(applicationFormService.fetchEmployeeProfiles).toHaveBeenCalled();
     expect(attendanceService.fetchRosterAttendance).toHaveBeenCalledTimes(1);
+    expect(attendanceService.fetchEmployeeRosterAttendance).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Ayesha Khan');
     expect(fixture.nativeElement.textContent).toContain('Hours Beyond Shift');
     expect(fixture.nativeElement.textContent).not.toContain('Bilal Ahmed');
     expect(fixture.nativeElement.textContent).not.toContain('Sara Ali');
     expect(fixture.nativeElement.querySelectorAll('tbody input[type="checkbox"]').length).toBe(1);
+  });
+
+  it('loads daily shift, punch, and overtime details only when requested and reuses the result', () => {
+    const component = fixture.componentInstance;
+    const employee = component.employees()[0];
+    expect(component.totalDowntimeAmount(employee)).toBe('—');
+    expect(component.totalOvertimeAmount(employee)).toBe('—');
+    const attendance: AttendanceDailyRecord = {
+      EmployeeId: employee.EmployeeCode,
+      EmployeeName: employee.EmployeeName,
+      AttendanceDate: '2026-10-12',
+      PunchIn: '2026-10-12T09:00:00',
+      PunchOut: '2026-10-12T19:00:00',
+      PunchInDevice: '',
+      PunchOutDevice: '',
+      WorkingMinutes: 600,
+      WorkingHours: '10h',
+      AttendanceStatus: 'Present',
+      PunchCount: 2,
+      Punches: [],
+    };
+    const shortDayAttendance: AttendanceDailyRecord = {
+      ...attendance,
+      AttendanceDate: '2026-10-13',
+      PunchIn: '2026-10-13T09:00:00',
+      PunchOut: '2026-10-13T16:00:00',
+      WorkingMinutes: 420,
+      WorkingHours: '7h',
+    };
+    (component as any).rosterRecords = [
+      {
+        employee_id: employee.EmployeeCode,
+        shift_date: '2026-10-12',
+        shift: '1',
+      },
+      {
+        employee_id: employee.EmployeeCode,
+        shift_date: '2026-10-13',
+        shift: '1',
+      },
+    ];
+    (component as any).shiftAllocations = [{
+      id: '1',
+      name: 'Morning',
+      code: 'M',
+      shift: 'Morning',
+      startTime: '09:00',
+      endTime: '17:00',
+    }];
+    attendanceService.fetchEmployeeRosterAttendance.and.returnValue(of(new Map([
+      [`${employee.EmployeeCode.toLocaleLowerCase()}|2026-10-12`, attendance],
+      [`${employee.EmployeeCode.toLocaleLowerCase()}|2026-10-13`, shortDayAttendance],
+    ])));
+
+    component.onMonthChange('2026-10');
+    component.toggleDailyDetails(employee);
+    fixture.detectChanges();
+
+    expect(attendanceService.fetchEmployeeRosterAttendance).toHaveBeenCalledOnceWith(
+      employee,
+      '2026-10-01',
+      '2026-10-31',
+    );
+    expect(fixture.nativeElement.textContent).toContain('9:00:00 AM');
+    expect(fixture.nativeElement.textContent).toContain('7:00:00 PM');
+    expect(fixture.nativeElement.textContent).toContain('Morning (1)');
+    expect(fixture.nativeElement.textContent).toContain('10h');
+    expect(fixture.nativeElement.textContent).toContain('2h');
+    expect(component.totalDowntimeAmount(employee)).toBe('120.97');
+    expect(component.totalOvertimeAmount(employee)).toBe('288.46');
+    expect(fixture.nativeElement.textContent).toContain('Approved hours');
+    expect(fixture.nativeElement.textContent).toContain('Downtime');
+    expect(fixture.nativeElement.textContent).toContain('Approved down time Hours');
+    expect(fixture.nativeElement.textContent).toContain('Downtime Rate');
+    expect(fixture.nativeElement.textContent).toContain('Regular Rate');
+    expect(fixture.nativeElement.textContent).toContain('Special Rate');
+    expect(fixture.nativeElement.textContent).toContain('Total Overtime');
+    expect(fixture.nativeElement.textContent).toContain('144.23');
+    expect(fixture.nativeElement.textContent).toContain('120.97');
+    expect(fixture.nativeElement.textContent).toContain('288.46');
+    const dailyRows = fixture.nativeElement.querySelectorAll(
+      '.add-overtime-daily-details tbody tr',
+    ) as NodeListOf<HTMLTableRowElement>;
+    expect(dailyRows).toHaveSize(2);
+    expect(dailyRows[1].cells[6].textContent?.trim()).toBe('0h');
+    expect(dailyRows[1].cells[8].textContent?.trim()).toBe('1h');
+    expect(dailyRows[1].cells[10].textContent?.trim()).toBe('120.97');
+
+    component.onApprovedDowntimeHoursChange(employee, '2026-10-13', '0.5');
+    fixture.detectChanges();
+    expect(component.totalDowntimeAmount(employee)).toBe('60.49');
+    const approvedDowntimeInput = fixture.nativeElement.querySelector(
+      '[name="approved-downtime-hours-EMP-001-2026-10-13"]',
+    ) as HTMLInputElement;
+    expect(approvedDowntimeInput.value).toBe('0.5');
+
+    component.onApprovedHoursChange(employee, '2026-10-12', '3.5');
+    component.onSpecialRateChange(employee, '2026-10-12', '200');
+    fixture.detectChanges();
+
+    expect(component.overtimeHours(employee)).toBe('3h 30m');
+    expect(component.totalOvertimeAmount(employee)).toBe('700.00');
+    expect(fixture.nativeElement.textContent).toContain('700.00');
+
+    component.onApprovedHoursChange(employee, '2026-10-12', null);
+    expect(component.overtimeHours(employee)).toBe('2h');
+    component.onSpecialRateChange(employee, '2026-10-12', null);
+    fixture.detectChanges();
+    expect(component.totalOvertimeAmount(employee)).toBe('288.46');
+    expect(fixture.nativeElement.textContent).toContain('288.46');
+
+    component.toggleDailyDetails(employee);
+    component.toggleDailyDetails(employee);
+    expect(attendanceService.fetchEmployeeRosterAttendance).toHaveBeenCalledTimes(1);
   });
 
   it('paginates eligible employees and resets to the first page when searching', () => {
@@ -279,7 +395,7 @@ describe('AddOvertimeComponent', () => {
     expect(component.selectedEmployeeKeys().has('EMP-006')).toBeFalse();
   });
 
-  it('calculates monthly working and shift hours from attendance records', () => {
+  it('sums only each day\'s positive overtime while retaining monthly working and shift hours', () => {
     applicationFormService.fetchEmployeeProfiles.and.returnValue(of([{
       EmployeeCode: 'EMP-001',
       EmployeeName: 'Ayesha Khan',
@@ -399,10 +515,10 @@ describe('AddOvertimeComponent', () => {
     );
     expect(fixture.componentInstance.employees()[0].workingHours).toBe('17h');
     expect(fixture.componentInstance.employees()[0].shiftHours).toBe('25h');
-    expect(fixture.componentInstance.employees()[0].calculatedOvertimeHours).toBe('0h');
+    expect(fixture.componentInstance.employees()[0].calculatedOvertimeHours).toBe('1h 30m');
     expect(fixture.nativeElement.textContent).toContain('17h');
     expect(fixture.nativeElement.textContent).toContain('25h');
-    expect(fixture.nativeElement.textContent).toContain('0h');
+    expect(fixture.nativeElement.textContent).toContain('1h 30m');
   });
 
   it('shows no overtime when working hours do not exceed shift hours', () => {

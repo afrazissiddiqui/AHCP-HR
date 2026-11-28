@@ -257,6 +257,70 @@
   text-align: center !important;
 }
 
+.add-overtime-details-toggle {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  color: #1f2d3d;
+  cursor: pointer;
+  font: inherit;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.add-overtime-details-toggle:hover {
+  background: #f1f5f9;
+}
+
+.add-overtime-daily-details-row > td {
+  background: #f8fafc;
+}
+
+.add-overtime-daily-details {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.add-overtime-daily-details table {
+  border-collapse: collapse;
+  min-width: 1400px;
+  width: 100%;
+}
+
+.add-overtime-daily-details th,
+.add-overtime-daily-details td {
+  border: 1px solid #e2e8f0;
+  padding: 8px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.add-overtime-daily-details th {
+  background: #eef2f7;
+  position: sticky;
+  top: 0;
+}
+
+.add-overtime-daily-input {
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  box-sizing: border-box;
+  font: inherit;
+  min-height: 32px;
+  padding: 5px 7px;
+  width: 100px;
+}
+
+.add-overtime-daily-input:focus-visible {
+  border-color: #0070f2;
+  outline: 2px solid rgba(0, 112, 242, 0.15);
+}
+
+.add-overtime-daily-details-error {
+  color: #b42318;
+  margin-right: 10px;
+}
+
 .add-overtime-additional-heading,
 .add-overtime-additional-value {
   text-align: center !important;

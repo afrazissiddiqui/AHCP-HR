@@ -29,7 +29,8 @@
           <div class="view-profile-item"><span class="view-profile-label">Designation</span><span>{{ field(record, r => r.Designation) }}</span></div>
           <div class="view-profile-item"><span class="view-profile-label">Reporting manager</span><span>{{ field(record, r => r.ReportingManager) }}</span></div>
           <div class="view-profile-item"><span class="view-profile-label">Contact</span><span>{{ record.detail?.personalInfo?.contactNumber || '—' }}</span></div>
-          <div class="view-profile-item"><span class="view-profile-label">Email / User ID</span><span>{{ loginField(record, 'userId') }}</span></div>
+          <div class="view-profile-item"><span class="view-profile-label">Employee User ID</span><span>{{ loginField(record, 'userId') }}</span></div>
+          <div class="view-profile-item"><span class="view-profile-label">Portal login email</span><span>{{ portalLoginEmail() }}</span></div>
         </div>
       </section>
 
