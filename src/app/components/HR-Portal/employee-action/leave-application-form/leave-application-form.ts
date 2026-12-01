@@ -65,7 +65,8 @@ type LeaveColumnKey = Exclude<
       z-index: 12;
       background: #f5f5f5;
     }
-    :host .branch-filter {
+    :host .branch-filter,
+    :host .month-filter {
       height: 32px;
       padding: 0 8px;
       border: 1px solid #ddd;
@@ -139,6 +140,7 @@ export class LeaveApplicationFormComponent implements OnInit {
   sidebarCollapsed = signal(false);
   searchText = '';
   selectedBranch = '';
+  selectedMonth = '';
   sortColumn: LeaveColumnKey = 'FormNumber';
   sortDirection: 'asc' | 'desc' = 'asc';
   currentPage = 1;
@@ -162,6 +164,9 @@ export class LeaveApplicationFormComponent implements OnInit {
     let list = this.tableFilter.filterItems([...this.leaveList], this.leaveTableFilter);
     if (this.selectedBranch) {
       list = list.filter((item) => resolveBranchCode(item.Location) === this.selectedBranch);
+    }
+    if (this.selectedMonth) {
+      list = list.filter((item) => this.getRequestMonth(item.RequestDate) === this.selectedMonth);
     }
     if (this.searchText) {
       const search = this.searchText.trim().toLowerCase();
@@ -225,7 +230,7 @@ export class LeaveApplicationFormComponent implements OnInit {
   }
 
   hasActiveListFilters(): boolean {
-    return this.tableFilter.hasActive(this.leaveTableFilter) || Boolean(this.selectedBranch);
+    return this.tableFilter.hasActive(this.leaveTableFilter) || Boolean(this.selectedBranch || this.selectedMonth);
   }
 
   onBranchChange(branch: string): void {
@@ -233,8 +238,28 @@ export class LeaveApplicationFormComponent implements OnInit {
     this.currentPage = 1;
   }
 
+  onMonthChange(month: string): void {
+    this.selectedMonth = month;
+    this.currentPage = 1;
+  }
+
   onTableFilterApplied(): void {
     this.currentPage = 1;
+  }
+
+  private getRequestMonth(requestDate: string): string {
+    const trimmed = requestDate.trim();
+    const isoDate = trimmed.match(/^(\d{4})-(\d{2})/);
+    if (isoDate) {
+      return `${isoDate[1]}-${isoDate[2]}`;
+    }
+
+    const dayMonthYear = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+    if (dayMonthYear) {
+      return `${dayMonthYear[3]}-${dayMonthYear[2].padStart(2, '0')}`;
+    }
+
+    return '';
   }
 
   sortData(column: LeaveColumnKey): void {

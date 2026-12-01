@@ -30,6 +30,13 @@
           <option value="">All Branches</option>
           <option *ngFor="let branch of branchOptions" [value]="branch.code">{{ branch.name }}</option>
         </select>
+        <input
+          class="month-filter"
+          type="month"
+          aria-label="Filter leave requests by submission month"
+          [ngModel]="selectedMonth"
+          (ngModelChange)="onMonthChange($event)"
+        />
         <app-table-filter [config]="leaveTableFilter" [data]="leaveList" (applied)="onTableFilterApplied()" />
         <button class="sapMBtnBase sapMBtn" (click)="openDialog()" title="Settings">⚙</button>
       </div>
