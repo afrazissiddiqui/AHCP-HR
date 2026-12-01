@@ -51,6 +51,7 @@ export interface PayrollProcessingDetailPayload {
   bonus: number;
   lastMonthGrossSalary: number;
   overtimeHours: number;
+  downTime: number;
   overtime: number;
   providentFund: number;
   providentFundEmployer: number;
@@ -220,6 +221,7 @@ export class PayrollProcessingService {
       bonus: this.pickAmount(item, ['bonus', 'Bonus']),
       lastMonthGrossSalary: this.pickAmount(item, ['lastMonthGrossSalary', 'last_month_gross_salary', 'LastMonthGrossSalary']),
       overtimeHours: this.pickAmount(item, ['overtimeHours', 'overtime_hours', 'OvertimeHours']),
+      downTime: this.pickAmount(item, ['downTime', 'down_time', 'DownTime']),
       overtime: this.pickAmount(item, ['overtime', 'Overtime']),
       providentFund: this.pickAmount(item, ['providentFund', 'provident_fund', 'ProvidentFund']),
       providentFundEmployer: this.pickAmount(item, ['providentFundEmployer', 'provident_fund_employer', 'ProvidentFundEmployer']),

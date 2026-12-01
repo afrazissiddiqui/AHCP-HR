@@ -65,6 +65,7 @@ const PAYROLL_DETAIL_COLUMNS: PayrollDetailColumn[] = [
   { key: 'bonus', label: 'Bonus', kind: 'amount' },
   { key: 'lastMonthGrossSalary', label: 'Last Month Gross Salary', kind: 'amount' },
   { key: 'overtimeHours', label: 'Overtime Hours', kind: 'number' },
+  { key: 'downTime', label: 'DownTime', kind: 'number' },
   { key: 'overtime', label: 'Overtime', kind: 'amount' },
   { key: 'providentFundEmployer', label: 'Provident Fund (Employer)', kind: 'amount' },
   { key: 'providentFund', label: 'Provident Fund (Employee)', kind: 'amount' },

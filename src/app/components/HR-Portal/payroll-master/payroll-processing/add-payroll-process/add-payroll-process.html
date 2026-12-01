@@ -464,7 +464,13 @@
                             }
                             @case ('readonly') {
                               @if (isRowLoaded(row.apiId)) {
-                                @if (isLeaveDaysColumn(col.key) && loadingLeaveDays()) {
+                                @if (col.key === 'downTime' && loadingOvertimeRecords()) {
+                                  <span
+                                    class="comp-skeleton comp-skeleton--input"
+                                    role="status"
+                                    aria-label="Loading DownTime"
+                                  ></span>
+                                } @else if (isLeaveDaysColumn(col.key) && loadingLeaveDays()) {
                                   <span
                                     class="comp-skeleton comp-skeleton--input"
                                     role="status"
@@ -563,10 +569,10 @@
                   <tr class="comp-total-row">
                     @for (col of payrollColumns; track col.key) {
                       <td class="comp-total-value" [class]="columnSectionClass(col)">
-                        @if (col.key === 'overtimeHours' && loadingOvertimeRecords()) {
+                        @if ((col.key === 'overtimeHours' || col.key === 'downTime') && loadingOvertimeRecords()) {
                           <span
                             class="comp-skeleton comp-skeleton--line comp-skeleton--line-sm"
-                            aria-label="Loading Overtime Hours (Month Total)"
+                            [attr.aria-label]="'Loading ' + col.label"
                           ></span>
                         } @else if (isLeaveDaysColumn(col.key) && loadingLeaveDays()) {
                           <span class="comp-skeleton comp-skeleton--line comp-skeleton--line-sm" aria-label="Loading leave day total"></span>

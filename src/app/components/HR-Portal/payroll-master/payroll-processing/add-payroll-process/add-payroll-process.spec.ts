@@ -15,6 +15,7 @@ import {
 } from '../../payroll-setup/payroll-setup.service';
 import {
   sumSubmittedCumulativeOvertimeHours,
+  sumSubmittedTotalDownTimeHours,
   sumSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
 
@@ -217,6 +218,60 @@ describe('sumSubmittedTotalOvertimeAmount', () => {
     expect(
       sumSubmittedTotalOvertimeAmount(records, ['00000004'], '2026-10'),
     ).toBe(117.52);
+  });
+});
+
+describe('sumSubmittedTotalDownTimeHours', () => {
+  it('sums only selected-employee down time hours from submitted records in the payroll month', () => {
+    const records = [
+      {
+        id: '1',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-10-01',
+          total_down_time_hours: 2.5,
+          flag: '1',
+        },
+      },
+      {
+        id: '2',
+        values: {
+          employeeCode: 'emp-001',
+          overtimeDate: '2026-10-15',
+          totalDownTimeHours: '1.25',
+          flag: 1,
+        },
+      },
+      {
+        id: '3',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-09-30',
+          total_down_time_hours: 8,
+          flag: '1',
+        },
+      },
+      {
+        id: '4',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-10-20',
+          total_down_time_hours: 4,
+          flag: '0',
+        },
+      },
+      {
+        id: '5',
+        values: {
+          employee_code: 'EMP-002',
+          overtime_date: '2026-10-20',
+          total_down_time_hours: 7,
+          flag: '1',
+        },
+      },
+    ];
+
+    expect(sumSubmittedTotalDownTimeHours(records, ['EMP-001'], '2026-10')).toBe(3.75);
   });
 });
 

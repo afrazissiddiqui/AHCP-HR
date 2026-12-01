@@ -51,6 +51,7 @@ import {
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
 import {
   sumSubmittedCumulativeOvertimeHours,
+  sumSubmittedTotalDownTimeHours,
   sumSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
 import {
@@ -128,6 +129,7 @@ export interface PayrollProcessRow {
   bonus: number;
   lastMonthGrossSalary: number;
   overtimeHours: number;
+  downTime: number;
   overtime: number;
   providentFund: number;
   providentFundEmployer: number;
@@ -321,6 +323,7 @@ export class AddPayrollProcessComponent implements OnInit {
     { key: 'gratuity', label: 'Gratuity', groupId: 'other', type: 'currency', minWidth: 145 },
     { key: 'paidLeaveDays', label: 'Paid', groupId: 'loan', type: 'readonly', minWidth: 110 },
     { key: 'unpaidLeaveDays', label: 'Unpaid Leave', groupId: 'loan', type: 'readonly', minWidth: 130 },
+    { key: 'downTime', label: 'DownTime', groupId: 'loan', type: 'readonly', minWidth: 130 },
     { key: 'loanAdjustment', label: 'Loan Deduction', groupId: 'loan', type: 'currency', minWidth: 158 },
     { key: 'loanAdvForm', label: 'Advance Deduction', groupId: 'loan', type: 'currency', minWidth: 152 },
     { key: 'lateAttendDeduction', label: 'Leaves Deduction', groupId: 'loan', type: 'currency', minWidth: 182 },
@@ -425,6 +428,7 @@ export class AddPayrollProcessComponent implements OnInit {
       lateAttendDeduction: 0,
       paidLeaveDays: 0,
       unpaidLeaveDays: 0,
+      downTime: 0,
       costToCompany: 0,
       taxDeduction: 0,
       netPayable: 0,
@@ -465,6 +469,7 @@ export class AddPayrollProcessComponent implements OnInit {
       totals.lateAttendDeduction += row.lateAttendDeduction;
       totals.paidLeaveDays += row.paidLeaveDays;
       totals.unpaidLeaveDays += row.unpaidLeaveDays;
+      totals.downTime += row.downTime;
       totals.costToCompany += row.costToCompany;
       totals.taxDeduction += row.taxDeduction;
       totals.netPayable += this.grossPayableForRow(row);
@@ -766,6 +771,9 @@ export class AddPayrollProcessComponent implements OnInit {
     if (column.key === 'overtimeHours') {
       return row.overtimeHours;
     }
+    if (column.key === 'downTime') {
+      return row.downTime;
+    }
     const value = row[column.key as keyof PayrollProcessRow];
     return typeof value === 'number' ? value : String(value ?? '');
   }
@@ -791,7 +799,7 @@ export class AddPayrollProcessComponent implements OnInit {
     if (this.isLeaveDaysColumn(column.key)) {
       return `${typeof value === 'number' ? value : this.parseAmount(value)} days`;
     }
-    if (column.key === 'overtimeHours' || column.key === 'allowedLiters') {
+    if (column.key === 'overtimeHours' || column.key === 'downTime' || column.key === 'allowedLiters') {
       return typeof value === 'number'
         ? value.toLocaleString('en-PK', { maximumFractionDigits: 2 })
         : String(value);
@@ -859,7 +867,7 @@ export class AddPayrollProcessComponent implements OnInit {
     if (this.isLeaveDaysColumn(column.key)) {
       return `${total} days`;
     }
-    if (column.key === 'allowedLiters' || column.key === 'overtimeHours') {
+    if (column.key === 'allowedLiters' || column.key === 'overtimeHours' || column.key === 'downTime') {
       return total.toLocaleString('en-PK', { maximumFractionDigits: 2 });
     }
     return this.formatMoney(total);
@@ -1314,6 +1322,7 @@ export class AddPayrollProcessComponent implements OnInit {
         bonus: row.bonus,
         lastMonthGrossSalary: row.lastMonthGrossSalary,
         overtimeHours: row.overtimeHours,
+        downTime: row.downTime,
         overtime: row.overtime,
         providentFund: row.providentFund,
         providentFundEmployer: row.providentFundEmployer,
@@ -1414,6 +1423,11 @@ export class AddPayrollProcessComponent implements OnInit {
             next.set(apiId, this.recalculateRow({
               ...row,
               overtimeHours: sumSubmittedCumulativeOvertimeHours(
+                records,
+                [row.employeeCode, row.apiId],
+                this.getSelectedPayrollMonth(),
+              ),
+              downTime: sumSubmittedTotalDownTimeHours(
                 records,
                 [row.employeeCode, row.apiId],
                 this.getSelectedPayrollMonth(),
@@ -1638,6 +1652,7 @@ export class AddPayrollProcessComponent implements OnInit {
       bonus: 0,
       lastMonthGrossSalary: 0,
       overtimeHours: 0,
+      downTime: 0,
       overtime: 0,
       providentFund: 0,
       providentFundEmployer: 0,
@@ -1722,6 +1737,11 @@ export class AddPayrollProcessComponent implements OnInit {
       bonus: 0,
       lastMonthGrossSalary,
       overtimeHours: sumSubmittedCumulativeOvertimeHours(
+        this.overtimeRecords(),
+        [employeeCode, record.apiId ?? ''],
+        this.getSelectedPayrollMonth(),
+      ),
+      downTime: sumSubmittedTotalDownTimeHours(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),

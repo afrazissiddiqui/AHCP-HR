@@ -10,7 +10,6 @@ function resolveBiometricsApiBaseUrl(): string {
   {
     return 'http://pioneerattendance.com:3002/api';
   }
-
   // Same-origin path avoids browser CORS. Local dev: proxy.conf.json.
   // Deployed IIS: public/web.config rewrites /biometrics-api → pioneerattendance.com.
   return '/biometrics-api';
