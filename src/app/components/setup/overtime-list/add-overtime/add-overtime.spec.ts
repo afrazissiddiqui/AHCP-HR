@@ -538,6 +538,96 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('1h 30m');
   });
 
+  it('uses the latest roster shift when duplicate assignments exist for a date', () => {
+    applicationFormService.fetchEmployeeProfiles.and.returnValue(of([{
+      EmployeeCode: 'EMP-001',
+      EmployeeName: 'Ayesha Khan',
+      Department: 'Finance',
+      EmployeeNature: '',
+      Designation: 'Analyst',
+      ReportingManager: '',
+      EmploymentType: '',
+      EmploymentStatus: '',
+      EmploymentCategory: '',
+      status: '',
+      detail: {
+        hrSettings: { attendanceShiftManagement: 'Yes' },
+        remuneration: { overTimeApplicable: 'Yes', basicSalary: '30,000' },
+      } as ApplicationFormDetail,
+    }]));
+    applicationFormService.fetchEmployeeRosterList.and.returnValue(of([
+      {
+        id: '24',
+        updated_at: '2026-10-02T10:00:00',
+        employee_id: 'EMP-001',
+        employee_name: 'Ayesha Khan',
+        department: 'Finance',
+        designation: 'Analyst',
+        employment_status: 'Active',
+        shift_date: '2026-10-01',
+        shift: '2',
+        role: '',
+        hub: '',
+        note: null,
+      },
+      {
+        id: '12',
+        updated_at: '2026-10-01T10:00:00',
+        employee_id: 'EMP-001',
+        employee_name: 'Ayesha Khan',
+        department: 'Finance',
+        designation: 'Analyst',
+        employment_status: 'Active',
+        shift_date: '2026-10-01',
+        shift: '1',
+        role: '',
+        hub: '',
+        note: null,
+      },
+    ]));
+    employeeShiftAllocationService.fetchShiftAllocations.and.returnValue(of([
+      {
+        id: '1',
+        name: 'Old Shift',
+        code: '',
+        shift: '',
+        startTime: '09:00',
+        endTime: '17:00',
+      },
+      {
+        id: '2',
+        name: 'Updated Shift',
+        code: '',
+        shift: '',
+        startTime: '09:00',
+        endTime: '16:00',
+      },
+    ]));
+    attendanceService.fetchRosterAttendance.and.returnValue(of(new Map([
+      ['emp-001|2026-10-01', {
+        EmployeeId: 'EMP-001',
+        EmployeeName: 'Ayesha Khan',
+        AttendanceDate: '2026-10-01',
+        PunchIn: '',
+        PunchOut: '',
+        PunchInDevice: '',
+        PunchOutDevice: '',
+        WorkingMinutes: 540,
+        WorkingHours: '9h',
+        AttendanceStatus: 'Present' as const,
+        PunchCount: 1,
+        Punches: [],
+      }],
+    ])));
+
+    fixture.componentInstance.onMonthChange('2026-10');
+    fixture.componentInstance.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.employees()[0].shiftHours).toBe('7h');
+    expect(fixture.componentInstance.employees()[0].calculatedOvertimeHours).toBe('2h');
+  });
+
   it('shows monthly overtime and downtime amounts before daily details are opened', () => {
     const component = fixture.componentInstance;
     const employee = {

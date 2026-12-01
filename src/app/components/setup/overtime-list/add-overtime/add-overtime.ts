@@ -892,13 +892,11 @@ export class AddOvertimeComponent implements OnInit {
     const fromDate = `${month}-01`;
     const toDate = this.localDateValue(new Date(year, monthNumber, 0));
     const employeeCode = this.normalizeEmployeeKey(employee.EmployeeCode);
-    const assignments = this.rosterRecords
-      .filter((assignment) => this.normalizeEmployeeKey(assignment.employee_id) === employeeCode)
-      .map((assignment) => ({
-        date: this.dateValue(assignment.shift_date),
-        shift: assignment.shift.trim(),
-      }))
-      .filter((assignment) => assignment.date >= fromDate && assignment.date <= toDate && assignment.shift)
+    const assignments = Array.from(
+      this.rosterShiftsByDate(employeeCode, fromDate, toDate),
+      ([date, shift]) => ({ date, shift: shift.trim() }),
+    )
+      .filter((assignment) => assignment.shift)
       .sort((left, right) => left.date.localeCompare(right.date));
 
     for (const assignment of assignments) {
@@ -1154,16 +1152,7 @@ export class AddOvertimeComponent implements OnInit {
     toDate: string,
   ): DailyOvertimeDetail[] {
     const employeeCode = this.normalizeEmployeeKey(employee.EmployeeCode);
-    const shiftsByDate = new Map<string, string>();
-    for (const assignment of this.rosterRecords) {
-      if (this.normalizeEmployeeKey(assignment.employee_id) !== employeeCode) {
-        continue;
-      }
-      const date = this.dateValue(assignment.shift_date);
-      if (date >= fromDate && date <= toDate && date) {
-        shiftsByDate.set(date, assignment.shift);
-      }
-    }
+    const shiftsByDate = this.rosterShiftsByDate(employeeCode, fromDate, toDate);
 
     const attendanceByDate = new Map<string, AttendanceDailyRecord>();
     const attendanceKey = `${employee.EmployeeCode.trim().toLocaleLowerCase()}|`;
@@ -1259,16 +1248,7 @@ export class AddOvertimeComponent implements OnInit {
 
     const employeeCode = this.normalizeEmployeeKey(employee.EmployeeCode);
     const daysInMonth = Number(toDate.slice(-2));
-    const shiftsByDate = new Map<string, string>();
-    for (const assignment of this.rosterRecords) {
-      if (this.normalizeEmployeeKey(assignment.employee_id) !== employeeCode) {
-        continue;
-      }
-      const date = this.dateValue(assignment.shift_date);
-      if (date >= fromDate && date <= toDate) {
-        shiftsByDate.set(date, assignment.shift);
-      }
-    }
+    const shiftsByDate = this.rosterShiftsByDate(employeeCode, fromDate, toDate);
 
     for (const [key, attendance] of attendanceByEmployeeDay) {
       if (!key.startsWith(employeeAttendanceKey)) {
@@ -1404,6 +1384,52 @@ export class AddOvertimeComponent implements OnInit {
     const hours = Math.floor(duration / 60);
     const minutes = duration % 60;
     return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
+  }
+
+  private rosterShiftsByDate(
+    employeeCode: string,
+    fromDate: string,
+    toDate: string,
+  ): Map<string, string> {
+    const latestAssignments = new Map<string, EmployeeRosterListRecord>();
+    for (const assignment of this.rosterRecords) {
+      if (this.normalizeEmployeeKey(assignment.employee_id) !== employeeCode) {
+        continue;
+      }
+
+      const date = this.dateValue(assignment.shift_date);
+      if (!date || date < fromDate || date > toDate) {
+        continue;
+      }
+
+      const current = latestAssignments.get(date);
+      if (!current || this.compareRosterRecordVersion(current, assignment) <= 0) {
+        latestAssignments.set(date, assignment);
+      }
+    }
+
+    return new Map(
+      Array.from(latestAssignments, ([date, assignment]) => [date, assignment.shift]),
+    );
+  }
+
+  private compareRosterRecordVersion(
+    left: EmployeeRosterListRecord,
+    right: EmployeeRosterListRecord,
+  ): number {
+    const leftTimestamp = Date.parse(left.updated_at || left.created_at || '');
+    const rightTimestamp = Date.parse(right.updated_at || right.created_at || '');
+    if (Number.isFinite(leftTimestamp) && Number.isFinite(rightTimestamp) && leftTimestamp !== rightTimestamp) {
+      return leftTimestamp - rightTimestamp;
+    }
+
+    const leftId = Number(left.id);
+    const rightId = Number(right.id);
+    if (Number.isFinite(leftId) && Number.isFinite(rightId) && leftId !== rightId) {
+      return leftId - rightId;
+    }
+
+    return 0;
   }
 
   private normalizeEmployeeKey(value: string): string {
