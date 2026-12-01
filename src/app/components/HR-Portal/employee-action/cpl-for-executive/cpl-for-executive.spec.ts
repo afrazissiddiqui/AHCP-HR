@@ -38,16 +38,30 @@ describe('CplForExecutiveComponent', () => {
     expect(component.branch).toBe('AHCP_HO');
   });
 
-  it('calculates inclusive calendar days and ignores reversed date ranges', () => {
-    component.dateFrom = '2026-03-10';
-    component.dateTo = '2026-03-12';
-    expect(component.numberOfDays).toBe(3);
+  it('calculates inclusive calendar days for each range and ignores reversed ranges', () => {
+    const range = component.dateRanges[0];
+    if (!range) {
+      throw new Error('Expected the form to start with one date range.');
+    }
+    range.dateFrom = '2026-03-10';
+    range.dateTo = '2026-03-12';
+    expect(component.numberOfDaysFor(range)).toBe(3);
 
-    component.dateTo = '2026-03-10';
-    expect(component.numberOfDays).toBe(1);
+    range.dateTo = '2026-03-10';
+    expect(component.numberOfDaysFor(range)).toBe(1);
 
-    component.dateTo = '2026-03-09';
-    expect(component.numberOfDays).toBeNull();
+    range.dateTo = '2026-03-09';
+    expect(component.numberOfDaysFor(range)).toBeNull();
+  });
+
+  it('adds and removes date ranges without allowing the last range to be removed', () => {
+    component.addDateRange();
+    expect(component.dateRanges).toHaveSize(2);
+
+    component.removeDateRange(1);
+    component.removeDateRange(0);
+
+    expect(component.dateRanges).toHaveSize(1);
   });
 });
 

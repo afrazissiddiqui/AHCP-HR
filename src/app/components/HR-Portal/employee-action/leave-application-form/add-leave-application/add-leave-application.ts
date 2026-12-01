@@ -25,6 +25,12 @@ import {
 } from '../../../../../services/application-form.service';
 import { LeaveTypeRecord, LeaveTypeService } from '../../../../../services/leave-type.service';
 import { formatApiErrorMessage } from '../../../../../utils/api-error.util';
+import {
+  CPL_MONTHLY_LEAVE_DAY_LIMIT,
+  exceedsCplMonthlyLeaveDayLimit,
+  getCplMonthlyQueryRange,
+  isCplLeaveType,
+} from '../../../../../utils/cpl-leave-limit.util';
 import { normalizeEmploymentStatus } from '../../../../../utils/employment-status.util';
 import {
   formatApiToDateSlash,
@@ -402,6 +408,67 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     }
 
     const payload = this.buildPayload();
+    if (isCplLeaveType(payload.leaveRequest.leaveType)) {
+      this.checkCplMonthlyLimit(payload);
+      return;
+    }
+
+    this.submitPayload(payload);
+  }
+
+  private checkCplMonthlyLimit(payload: LeaveApplicationAddPayload): void {
+    const queryRange = getCplMonthlyQueryRange(
+      payload.leaveRequest.fromDate,
+      payload.leaveRequest.toDate,
+    );
+    if (!queryRange) {
+      void this.alertService.warning('Validation', 'Enter valid From Date and To Date for CPL leave.');
+      return;
+    }
+
+    this.saving.set(true);
+    this.cdr.markForCheck();
+    this.leaveService
+      .fetchLeaveApplicationsForEmployee(
+        payload.headerInfo.employeeId,
+        queryRange.fromDate,
+        queryRange.toDate,
+        payload.leaveRequest.leaveType,
+      )
+      .subscribe({
+        next: (applications) => {
+          if (
+            exceedsCplMonthlyLeaveDayLimit(
+              applications,
+              payload.headerInfo.employeeId,
+              payload.leaveRequest.fromDate,
+              payload.leaveRequest.toDate,
+              this.editingId,
+            )
+          ) {
+            this.saving.set(false);
+            this.cdr.markForCheck();
+            void this.alertService.warning(
+              'Validation',
+              `CPL leave is limited to ${CPL_MONTHLY_LEAVE_DAY_LIMIT} days per employee per calendar month.`,
+            );
+            return;
+          }
+
+          this.submitPayload(payload);
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.cdr.markForCheck();
+          void this.alertService.error(
+            'Validation Failed',
+            formatApiErrorMessage(error, "Could not verify the employee's monthly CPL usage."),
+          );
+        },
+      });
+  }
+
+  private submitPayload(payload: LeaveApplicationAddPayload): void {
     const request$ = this.editingId
       ? this.leaveService.updateLeaveApplication(this.editingId, payload)
       : this.leaveService.addLeaveApplication(payload);

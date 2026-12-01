@@ -76,6 +76,44 @@
   row-gap: 22px;
 }
 
+.cpl-date-ranges {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cpl-date-range {
+  padding: 16px;
+  border: 1px solid #e6e7ed;
+  border-radius: 9px;
+}
+
+.cpl-date-range__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.cpl-date-range__header h3 {
+  margin: 0;
+  color: #293448;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cpl-date-range__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.cpl-date-range__remove {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
 .cpl-field {
   display: flex;
   min-width: 0;
@@ -257,6 +295,14 @@
   }
 
   .cpl-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .cpl-date-ranges {
+    grid-column: auto;
+  }
+
+  .cpl-date-range__fields {
     grid-template-columns: 1fr;
   }
 

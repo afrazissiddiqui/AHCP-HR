@@ -16,6 +16,11 @@ interface CplEmployeeOption {
   branch: string;
 }
 
+interface CplDateRange {
+  dateFrom: string;
+  dateTo: string;
+}
+
 @Component({
   selector: 'app-cpl-for-executive',
   standalone: true,
@@ -34,8 +39,7 @@ export class CplForExecutiveComponent implements OnInit {
   employeeName = '';
   department = '';
   branch = '';
-  dateFrom = '';
-  dateTo = '';
+  dateRanges: CplDateRange[] = [{ dateFrom: '', dateTo: '' }];
   workDone = '';
   private readonly employeeOptions = signal<CplEmployeeOption[]>([]);
   readonly codeSuggestionsOpen = signal(false);
@@ -46,18 +50,28 @@ export class CplForExecutiveComponent implements OnInit {
     private readonly applicationFormService: ApplicationFormService,
   ) {}
 
-  get numberOfDays(): number | null {
-    if (!this.dateFrom || !this.dateTo) {
+  numberOfDaysFor(range: CplDateRange): number | null {
+    if (!range.dateFrom || !range.dateTo) {
       return null;
     }
 
-    const from = this.parseDate(this.dateFrom);
-    const to = this.parseDate(this.dateTo);
+    const from = this.parseDate(range.dateFrom);
+    const to = this.parseDate(range.dateTo);
     if (from === null || to === null || to < from) {
       return null;
     }
 
     return Math.floor((to - from) / 86_400_000) + 1;
+  }
+
+  addDateRange(): void {
+    this.dateRanges.push({ dateFrom: '', dateTo: '' });
+  }
+
+  removeDateRange(index: number): void {
+    if (this.dateRanges.length > 1 && index >= 0 && index < this.dateRanges.length) {
+      this.dateRanges.splice(index, 1);
+    }
   }
 
   ngOnInit(): void {
@@ -150,8 +164,7 @@ export class CplForExecutiveComponent implements OnInit {
     this.employeeName = '';
     this.department = '';
     this.branch = '';
-    this.dateFrom = '';
-    this.dateTo = '';
+    this.dateRanges = [{ dateFrom: '', dateTo: '' }];
     this.workDone = '';
     this.closeCodeSuggestions();
     this.closeNameSuggestions();

@@ -134,25 +134,59 @@
               />
             </div>
 
-            <div class="cpl-field">
-              <label for="date-from">Date From</label>
-              <input id="date-from" name="dateFrom" type="date" [(ngModel)]="dateFrom" required />
-            </div>
+            <div class="cpl-date-ranges">
+              <div class="cpl-date-range" *ngFor="let range of dateRanges; let i = index">
+                <div class="cpl-date-range__header">
+                  <h3>Date Range {{ i + 1 }}</h3>
+                  <button
+                    *ngIf="dateRanges.length > 1"
+                    type="button"
+                    class="cpl-button cpl-button--secondary cpl-date-range__remove"
+                    (click)="removeDateRange(i)"
+                    [attr.aria-label]="'Remove date range ' + (i + 1)"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div class="cpl-date-range__fields">
+                  <div class="cpl-field">
+                    <label [for]="'date-from-' + i">Date From</label>
+                    <input
+                      [id]="'date-from-' + i"
+                      [name]="'dateFrom' + i"
+                      type="date"
+                      [(ngModel)]="range.dateFrom"
+                      required
+                    />
+                  </div>
 
-            <div class="cpl-field">
-              <label for="date-to">Date To</label>
-              <input id="date-to" name="dateTo" type="date" [(ngModel)]="dateTo" [min]="dateFrom || null" required />
-            </div>
+                  <div class="cpl-field">
+                    <label [for]="'date-to-' + i">Date To</label>
+                    <input
+                      [id]="'date-to-' + i"
+                      [name]="'dateTo' + i"
+                      type="date"
+                      [(ngModel)]="range.dateTo"
+                      [min]="range.dateFrom || null"
+                      required
+                    />
+                  </div>
 
-            <div class="cpl-field">
-              <label for="number-of-days">Number of Days</label>
-              <input
-                id="number-of-days"
-                type="number"
-                [value]="numberOfDays ?? ''"
-                placeholder="Calculated from date range"
-                readonly
-              />
+                  <div class="cpl-field">
+                    <label [for]="'number-of-days-' + i">Number of Days</label>
+                    <input
+                      [id]="'number-of-days-' + i"
+                      type="number"
+                      [value]="numberOfDaysFor(range) ?? ''"
+                      placeholder="Calculated from date range"
+                      readonly
+                    />
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="cpl-button cpl-button--secondary" (click)="addDateRange()">
+                + Add Date Range
+              </button>
             </div>
 
             <div class="cpl-field cpl-field--wide">
