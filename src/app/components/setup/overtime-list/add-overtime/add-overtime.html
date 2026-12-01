@@ -101,8 +101,6 @@
                 <span>Days Off</span>
               </div>
             </th>
-            <th scope="col">Shift Applicable</th>
-            <th scope="col">Overtime Applicable</th>
             <th scope="col">Status</th>
             <th scope="col">Daily OT Details</th>
             <th scope="col">Post Eligibility</th>
@@ -111,11 +109,11 @@
         <tbody>
           @if (loading()) {
             <tr>
-              <td colspan="18" class="add-overtime-empty">Loading eligible employees...</td>
+              <td colspan="16" class="add-overtime-empty">Loading eligible employees...</td>
             </tr>
           } @else if (!filteredEmployees().length) {
             <tr>
-              <td colspan="18" class="add-overtime-empty">
+              <td colspan="16" class="add-overtime-empty">
                 {{ searchText().trim() || selectedDepartment() ? 'No employees match your filters.' : 'No eligible employees to display.' }}
               </td>
             </tr>
@@ -155,22 +153,14 @@
                     <span class="add-overtime-calculated-value">
                       {{ formatOvertimeValue(cplHoursToCash(employee)) }}
                     </span>
-                    <input
+                    <span
                       class="add-overtime-cpl-days-off"
-                      type="number"
-                      min="0"
-                      [max]="maxCplDaysOff(employee)"
-                      step="1"
-                      [ngModel]="employee.cplDaysOff"
-                      (ngModelChange)="onCplDaysOffChange(employee, $event)"
-                      [disabled]="posting() || hoursLoading()"
                       [attr.aria-label]="'Days Off for CPL for ' + employee.EmployeeName"
-                      name="cpl-days-off-{{ employeeKey(employee) }}"
-                    />
+                    >
+                      {{ employee.cplDaysOff ?? 0 }}
+                    </span>
                   </div>
                 </td>
-                <td>Yes</td>
-                <td>Yes</td>
                 <td>{{ employee.overtimeStatus }}</td>
                 <td>
                   <button
@@ -189,7 +179,7 @@
               </tr>
               @if (dailyDetailsEmployeeKey() === employeeKey(employee)) {
                 <tr class="add-overtime-daily-details-row">
-                  <td colspan="18">
+                  <td colspan="16">
                     @if (dailyDetailsLoading()) {
                       <span class="add-overtime-hours-loader" role="status" aria-label="Loading daily overtime details"></span>
                       <span>Loading daily shift and punch details...</span>
