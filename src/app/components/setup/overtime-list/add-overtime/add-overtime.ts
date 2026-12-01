@@ -39,6 +39,9 @@ interface OvertimeEmployee extends ApplicationFormRecord {
   workingHours: string | null;
   shiftHours: string | null;
   calculatedOvertimeHours: string | null;
+  calculatedOvertimeAmount: number | null;
+  calculatedDowntimeHours: string | null;
+  calculatedDowntimeAmount: number | null;
   cplDaysOff?: number;
 }
 
@@ -49,6 +52,7 @@ interface DailyOvertimeDetail {
   punchIn: string;
   punchOut: string;
   workingHours: string | null;
+  cplChecked?: boolean;
   overtimeHours: string | null;
   approvedHours: string;
   downtimeHours: string | null;
@@ -57,8 +61,6 @@ interface DailyOvertimeDetail {
   specialRate: string;
   downtimeRate: number | null;
 }
-
-const HOURS_BEYOND_SHIFT_LIMIT = 104;
 
 @Component({
   selector: 'app-add-overtime',
@@ -86,6 +88,7 @@ export class AddOvertimeComponent implements OnInit {
   readonly searchText = signal('');
   readonly selectedDepartment = signal('');
   readonly selectedMonth = signal(this.localDateValue(new Date()).slice(0, 7));
+  readonly fixedOtHours = signal(0);
   readonly employees = signal<OvertimeEmployee[]>([]);
   readonly selectedEmployeeKeys = signal<ReadonlySet<string>>(new Set());
   readonly postErrors = signal<Record<string, string>>({});
@@ -196,6 +199,9 @@ export class AddOvertimeComponent implements OnInit {
       workingHours: null,
       shiftHours: null,
       calculatedOvertimeHours: null,
+      calculatedOvertimeAmount: null,
+      calculatedDowntimeHours: null,
+      calculatedDowntimeAmount: null,
       cplDaysOff: 0,
     })));
     this.loadMonthlyOvertime();
@@ -259,8 +265,10 @@ export class AddOvertimeComponent implements OnInit {
 
   totalDowntimeAmount(employee: OvertimeEmployee): string {
     const details = this.dailyDetailsForEmployee(employee);
-    if (!details) {
-      return '—';
+    if (!details?.length) {
+      return employee.calculatedDowntimeAmount === null
+        ? '—'
+        : employee.calculatedDowntimeAmount.toFixed(2);
     }
 
     let total = 0;
@@ -275,7 +283,7 @@ export class AddOvertimeComponent implements OnInit {
   }
 
   approvedDowntimePlaceholder(detail: DailyOvertimeDetail): string {
-    const downtimeMinutes = this.durationToMinutes(detail.downtimeHours);
+    const downtimeMinutes = this.effectiveDowntimeMinutes(detail);
     return downtimeMinutes === null ? '0' : String(downtimeMinutes / 60);
   }
 
@@ -289,10 +297,24 @@ export class AddOvertimeComponent implements OnInit {
     });
   }
 
+  onCplChange(
+    employee: OvertimeEmployee,
+    date: string,
+    checked: boolean,
+  ): void {
+    const detail = this.dailyDetailsForEmployee(employee)?.find((item) => item.date === date);
+    if (!detail || !this.isCplEligible(detail)) {
+      return;
+    }
+    this.updateDailyDetail(employee, date, { cplChecked: checked });
+  }
+
   totalOvertimeAmount(employee: OvertimeEmployee): string {
     const details = this.dailyDetailsForEmployee(employee);
-    if (!details) {
-      return '—';
+    if (!details?.length) {
+      return employee.calculatedOvertimeAmount === null
+        ? '—'
+        : employee.calculatedOvertimeAmount.toFixed(2);
     }
 
     let total = 0;
@@ -311,7 +333,7 @@ export class AddOvertimeComponent implements OnInit {
     if (overtimeMinutes === null) {
       return 0;
     }
-    return Math.min(overtimeMinutes / 60, HOURS_BEYOND_SHIFT_LIMIT);
+    return Math.min(overtimeMinutes / 60, this.fixedOtHours());
   }
 
   additionalOvertimeHours(employee: OvertimeEmployee): number {
@@ -319,7 +341,11 @@ export class AddOvertimeComponent implements OnInit {
     if (overtimeMinutes === null) {
       return 0;
     }
-    return Math.max(0, overtimeMinutes / 60 - HOURS_BEYOND_SHIFT_LIMIT);
+    const specialRateMinutes = this.specialRateOvertimeMinutes(employee);
+    return Math.max(
+      0,
+      overtimeMinutes / 60 - this.fixedOtHours() - specialRateMinutes / 60,
+    );
   }
 
   cplHoursToCash(employee: OvertimeEmployee): number {
@@ -352,8 +378,54 @@ export class AddOvertimeComponent implements OnInit {
   }
 
   approvedHoursPlaceholder(detail: DailyOvertimeDetail): string {
-    const overtimeMinutes = this.durationToMinutes(detail.overtimeHours);
-    return overtimeMinutes === null ? '0' : String(overtimeMinutes / 60);
+    return String(this.effectiveOvertimeMinutes(detail) / 60);
+  }
+
+  effectiveWorkingMinutes(detail: DailyOvertimeDetail): number {
+    const workingMinutes = this.durationToMinutes(detail.workingHours) ?? 0;
+    return workingMinutes - (detail.cplChecked && this.isCplEligible(detail) ? 8 * 60 : 0);
+  }
+
+  isCplEligible(detail: DailyOvertimeDetail): boolean {
+    if (detail.shift.trim().toLocaleLowerCase() === 'no shift assigned') {
+      return false;
+    }
+    const shiftMinutes = this.durationToMinutes(detail.shiftHours);
+    return shiftMinutes === 0;
+  }
+
+  effectiveWorkingHours(detail: DailyOvertimeDetail): string {
+    const minutes = this.effectiveWorkingMinutes(detail);
+    if (minutes < 0) {
+      const absoluteMinutes = Math.abs(minutes);
+      return `-${this.formatDuration(absoluteMinutes)}`;
+    }
+    return this.formatDuration(minutes);
+  }
+
+  effectiveOvertimeMinutes(detail: DailyOvertimeDetail): number {
+    const shiftMinutes = this.durationToMinutes(detail.shiftHours);
+    if (shiftMinutes === null) {
+      return 0;
+    }
+    return Math.max(0, this.effectiveWorkingMinutes(detail) - shiftMinutes);
+  }
+
+  effectiveDowntimeMinutes(detail: DailyOvertimeDetail): number | null {
+    const shiftMinutes = this.durationToMinutes(detail.shiftHours);
+    if (shiftMinutes === null) {
+      return null;
+    }
+    return Math.max(0, shiftMinutes - this.effectiveWorkingMinutes(detail));
+  }
+
+  effectiveOvertimeHours(detail: DailyOvertimeDetail): string {
+    return this.formatDuration(this.effectiveOvertimeMinutes(detail));
+  }
+
+  effectiveDowntimeHours(detail: DailyOvertimeDetail): string {
+    const minutes = this.effectiveDowntimeMinutes(detail);
+    return minutes === null ? '—' : this.formatDuration(minutes);
   }
 
   approvedHoursForDetail(detail: DailyOvertimeDetail): number {
@@ -363,7 +435,7 @@ export class AddOvertimeComponent implements OnInit {
         return approvedHours;
       }
     }
-    return (this.durationToMinutes(detail.overtimeHours) ?? 0) / 60;
+    return this.effectiveOvertimeMinutes(detail) / 60;
   }
 
   dailyOvertimeTotal(detail: DailyOvertimeDetail): string {
@@ -588,12 +660,23 @@ export class AddOvertimeComponent implements OnInit {
         const workingMinutes = this.durationToMinutes(employee.workingHours);
         const shiftMinutes = this.durationToMinutes(employee.shiftHours);
         const overtimeMinutes = this.durationToMinutes(this.overtimeHours(employee));
+        const overtimeAmount = this.overtimeAmountForPosting(employee);
+        const downtimeMinutes = this.durationToMinutes(employee.calculatedDowntimeHours);
+        const downtimeAmount = this.downtimeAmountForPosting(employee);
         const shiftId = this.shiftIdForMonth(employee, month);
-        if (workingMinutes === null || shiftMinutes === null || overtimeMinutes === null || !shiftId) {
+        if (
+          workingMinutes === null ||
+          shiftMinutes === null ||
+          overtimeMinutes === null ||
+          overtimeAmount === null ||
+          downtimeMinutes === null ||
+          downtimeAmount === null ||
+          !shiftId
+        ) {
           return of({
             employee,
             success: false as const,
-            errorMessage: 'Monthly hours or shift assignment are unavailable; this employee was not posted.',
+            errorMessage: 'Monthly hours, downtime, or shift assignment are unavailable; this employee was not posted.',
           });
         }
 
@@ -602,6 +685,9 @@ export class AddOvertimeComponent implements OnInit {
           employee_name: employee.EmployeeName,
           overtime_date: overtimeDate,
           shift_id: String(shiftId),
+          total_overtime_amount: overtimeAmount,
+          total_down_time_hours: downtimeMinutes / 60,
+          total_down_time_amount: downtimeAmount,
           working_hours: workingMinutes / 60,
           hours_beyond_shift: overtimeMinutes / 60,
           fixed_ot_hours: this.hoursBeyondShift(employee),
@@ -719,6 +805,9 @@ export class AddOvertimeComponent implements OnInit {
             workingHours: null,
             shiftHours: null,
             calculatedOvertimeHours: null,
+            calculatedOvertimeAmount: null,
+            calculatedDowntimeHours: null,
+            calculatedDowntimeAmount: null,
             cplDaysOff: 0,
           };
         }));
@@ -850,6 +939,9 @@ export class AddOvertimeComponent implements OnInit {
           workingHours: null,
           shiftHours: null,
           calculatedOvertimeHours: null,
+          calculatedOvertimeAmount: null,
+          calculatedDowntimeHours: null,
+          calculatedDowntimeAmount: null,
           cplDaysOff: 0,
         })));
       }),
@@ -929,7 +1021,7 @@ export class AddOvertimeComponent implements OnInit {
   private updateDailyDetail(
     employee: OvertimeEmployee,
     date: string,
-    changes: Partial<Pick<DailyOvertimeDetail, 'approvedHours' | 'approvedDowntimeHours' | 'specialRate'>>,
+    changes: Partial<Pick<DailyOvertimeDetail, 'approvedHours' | 'approvedDowntimeHours' | 'specialRate' | 'cplChecked'>>,
   ): void {
     const employeeKey = this.employeeKey(employee);
     const cacheKey = `${this.selectedMonth()}|${employeeKey}`;
@@ -964,6 +1056,23 @@ export class AddOvertimeComponent implements OnInit {
     return undefined;
   }
 
+  private specialRateOvertimeMinutes(employee: OvertimeEmployee): number {
+    const details = this.dailyDetailsForEmployee(employee);
+    if (!details?.length) {
+      return 0;
+    }
+    return details.reduce((total, detail) => {
+      if (!detail.specialRate.trim()) {
+        return total;
+      }
+      const specialRate = Number(detail.specialRate);
+      if (!Number.isFinite(specialRate) || specialRate < 0) {
+        return total;
+      }
+      return total + this.approvedHoursForDetail(detail) * 60;
+    }, 0);
+  }
+
   private approvedDowntimeMinutesForDetail(detail: DailyOvertimeDetail): number | null {
     if (detail.approvedDowntimeHours.trim()) {
       const approvedHours = Number(detail.approvedDowntimeHours);
@@ -971,7 +1080,41 @@ export class AddOvertimeComponent implements OnInit {
         ? approvedHours * 60
         : null;
     }
-    return this.durationToMinutes(detail.downtimeHours);
+    return this.effectiveDowntimeMinutes(detail);
+  }
+
+  private downtimeAmountForPosting(employee: OvertimeEmployee): number | null {
+    const details = this.dailyDetailsForEmployee(employee);
+    if (details === undefined) {
+      return employee.calculatedDowntimeAmount;
+    }
+
+    let total = 0;
+    for (const detail of details) {
+      const dailyTotal = this.dailyDowntimeTotal(detail);
+      if (dailyTotal === '—') {
+        return null;
+      }
+      total += Number(dailyTotal);
+    }
+    return roundPayrollAmount(total);
+  }
+
+  private overtimeAmountForPosting(employee: OvertimeEmployee): number | null {
+    const details = this.dailyDetailsForEmployee(employee);
+    if (details === undefined) {
+      return employee.calculatedOvertimeAmount;
+    }
+
+    let total = 0;
+    for (const detail of details) {
+      const dailyTotal = this.dailyOvertimeTotal(detail);
+      if (dailyTotal === '—') {
+        return null;
+      }
+      total += Number(dailyTotal);
+    }
+    return roundPayrollAmount(total);
   }
 
   private calculateDailyDetails(
@@ -1018,6 +1161,7 @@ export class AddOvertimeComponent implements OnInit {
         punchIn: attendance ? formatPunchTime(attendance.PunchIn) : '—',
         punchOut: attendance ? formatPunchTime(attendance.PunchOut) : '—',
         workingHours: attendance ? this.formatDuration(workingMinutes) : null,
+        cplChecked: false,
         overtimeHours: attendance && shiftMinutes !== null
           ? this.formatDuration(Math.max(0, workingMinutes - shiftMinutes))
           : null,
@@ -1066,15 +1210,25 @@ export class AddOvertimeComponent implements OnInit {
     attendanceByEmployeeDay: Map<string, AttendanceDailyRecord>,
     fromDate: string,
     toDate: string,
-  ): Pick<OvertimeEmployee, 'workingHours' | 'shiftHours' | 'calculatedOvertimeHours'> {
+  ): Pick<
+    OvertimeEmployee,
+    'workingHours' | 'shiftHours' | 'calculatedOvertimeHours' | 'calculatedOvertimeAmount' |
+    'calculatedDowntimeHours' | 'calculatedDowntimeAmount'
+  > {
     let totalWorkingMinutes = 0;
     let totalShiftMinutes = 0;
     let totalOvertimeMinutes = 0;
+    let totalOvertimeAmount = 0;
+    let totalDowntimeMinutes = 0;
+    let totalDowntimeAmount = 0;
     let hasAttendance = false;
     let hasShiftHours = false;
+    let overtimeAmountAvailable = true;
+    let downtimeAmountAvailable = true;
     const employeeAttendanceKey = `${employee.EmployeeCode.trim().toLocaleLowerCase()}|`;
 
     const employeeCode = this.normalizeEmployeeKey(employee.EmployeeCode);
+    const daysInMonth = Number(toDate.slice(-2));
     const shiftsByDate = new Map<string, string>();
     for (const assignment of this.rosterRecords) {
       if (this.normalizeEmployeeKey(assignment.employee_id) !== employeeCode) {
@@ -1109,7 +1263,26 @@ export class AddOvertimeComponent implements OnInit {
       }
       hasShiftHours = true;
       totalShiftMinutes += shiftMinutes;
-      totalOvertimeMinutes += Math.max(0, attendance.WorkingMinutes - shiftMinutes);
+      const overtimeMinutes = Math.max(0, attendance.WorkingMinutes - shiftMinutes);
+      totalOvertimeMinutes += overtimeMinutes;
+      if (overtimeMinutes > 0) {
+        const rate = this.overtimeRate(employee);
+        if (rate === null) {
+          overtimeAmountAvailable = false;
+        } else {
+          totalOvertimeAmount += Number(((overtimeMinutes / 60) * rate).toFixed(2));
+        }
+      }
+      const downtimeMinutes = Math.max(0, shiftMinutes - attendance.WorkingMinutes);
+      totalDowntimeMinutes += downtimeMinutes;
+      if (downtimeMinutes > 0) {
+        const rate = this.downtimeRate(employee, daysInMonth);
+        if (rate === null) {
+          downtimeAmountAvailable = false;
+        } else {
+          totalDowntimeAmount += roundPayrollAmount((downtimeMinutes / 60) * rate);
+        }
+      }
     }
 
     return {
@@ -1117,6 +1290,15 @@ export class AddOvertimeComponent implements OnInit {
       shiftHours: hasShiftHours ? this.formatDuration(totalShiftMinutes) : null,
       calculatedOvertimeHours: hasAttendance && hasShiftHours
         ? this.formatDuration(totalOvertimeMinutes)
+        : null,
+      calculatedOvertimeAmount: hasAttendance && hasShiftHours && overtimeAmountAvailable
+        ? roundPayrollAmount(totalOvertimeAmount)
+        : null,
+      calculatedDowntimeHours: hasAttendance && hasShiftHours
+        ? this.formatDuration(totalDowntimeMinutes)
+        : null,
+      calculatedDowntimeAmount: hasAttendance && hasShiftHours && downtimeAmountAvailable
+        ? roundPayrollAmount(totalDowntimeAmount)
         : null,
     };
   }

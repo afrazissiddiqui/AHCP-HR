@@ -49,7 +49,10 @@ import {
   PayrollProcessingSubmitPayload,
 } from '../../../../../services/payroll-processing.service';
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
-import { sumSubmittedCumulativeOvertimeHours } from '../payroll-overtime.util';
+import {
+  sumSubmittedCumulativeOvertimeHours,
+  sumSubmittedTotalOvertimeAmount,
+} from '../payroll-overtime.util';
 import {
   computePayrollLeaveDeduction,
   countPayrollLeaveDays,
@@ -67,8 +70,6 @@ import {
   computeGrossSalaryBreakdown,
   computeGrossSalaryPayables,
   computeMedicalAllowance,
-  computeOvertimeAmount,
-  computeOvertimeRate,
   computeProvidentFund,
   computeYearsOfService,
 } from '../../payroll-setup/payroll-setup.service';
@@ -1417,6 +1418,11 @@ export class AddPayrollProcessComponent implements OnInit {
                 [row.employeeCode, row.apiId],
                 this.getSelectedPayrollMonth(),
               ),
+              overtime: sumSubmittedTotalOvertimeAmount(
+                records,
+                [row.employeeCode, row.apiId],
+                this.getSelectedPayrollMonth(),
+              ),
             }));
           }
           return next;
@@ -1720,7 +1726,11 @@ export class AddPayrollProcessComponent implements OnInit {
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),
       ),
-      overtime: 0,
+      overtime: sumSubmittedTotalOvertimeAmount(
+        this.overtimeRecords(),
+        [employeeCode, record.apiId ?? ''],
+        this.getSelectedPayrollMonth(),
+      ),
       providentFund: 0,
       providentFundEmployer: 0,
       socialSecurityPunjab: 0,
@@ -1761,9 +1771,7 @@ export class AddPayrollProcessComponent implements OnInit {
     const otherAllowances = row.allowancesApplicable ? row.otherAllowances : 0;
 
     const overtimeHours = row.overtimeApplicable ? row.overtimeHours : 0;
-    const overtime = row.overtimeApplicable
-      ? computeOvertimeAmount(computeOvertimeRate(row.lastMonthGrossSalary), overtimeHours)
-      : 0;
+    const overtime = row.overtimeApplicable ? row.overtime : 0;
 
     const gratuity = computeGratuity(
       grossSalaryBreakdown.grossSalaryInBank,

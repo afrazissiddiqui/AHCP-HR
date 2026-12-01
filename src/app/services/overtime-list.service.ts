@@ -13,6 +13,9 @@ export interface OvertimeEmployeePostPayload {
   employee_name: string;
   overtime_date: string;
   shift_id: string;
+  total_overtime_amount: number;
+  total_down_time_hours: number;
+  total_down_time_amount: number;
   working_hours: number;
   hours_beyond_shift: number;
   fixed_ot_hours: number;

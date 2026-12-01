@@ -37,6 +37,40 @@ export function sumSubmittedCumulativeOvertimeHours(
   }, 0);
 }
 
+export function sumSubmittedTotalOvertimeAmount(
+  records: OvertimeListRecord[],
+  employeeKeys: string[],
+  payrollMonth: string,
+): number {
+  const normalizedEmployeeKeys = new Set(
+    employeeKeys.map(normalizeEmployeeKey).filter(Boolean),
+  );
+
+  const total = records.reduce((sum, record) => {
+    const values = record.values;
+    if (!isSubmitted(getValue(values, ['flag']))) {
+      return sum;
+    }
+
+    const matchesEmployee = getValues(values, ['employeeCode', 'employeeId']).some(
+      (employeeKey) => normalizedEmployeeKeys.has(normalizeEmployeeKey(employeeKey)),
+    );
+    if (!matchesEmployee) {
+      return sum;
+    }
+
+    const overtimeDate = getValue(values, ['overtimeDate', 'otDate', 'date']);
+    if (getPayrollMonth(overtimeDate) !== payrollMonth) {
+      return sum;
+    }
+
+    const amount = Number(getValue(values, ['totalOvertimeAmount']));
+    return Number.isFinite(amount) && amount > 0 ? sum + amount : sum;
+  }, 0);
+
+  return Math.round((total + Number.EPSILON) * 100) / 100;
+}
+
 function getValue(record: Record<string, unknown>, keys: string[]): unknown {
   return getValues(record, keys)[0];
 }

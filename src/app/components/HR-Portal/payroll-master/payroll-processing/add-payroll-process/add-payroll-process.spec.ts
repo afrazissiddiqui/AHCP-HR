@@ -13,7 +13,10 @@ import {
   computeOvertimeRate,
   DEFAULT_MINIMUM_WAGE,
 } from '../../payroll-setup/payroll-setup.service';
-import { sumSubmittedCumulativeOvertimeHours } from '../payroll-overtime.util';
+import {
+  sumSubmittedCumulativeOvertimeHours,
+  sumSubmittedTotalOvertimeAmount,
+} from '../payroll-overtime.util';
 
 describe('computeOvertimeRate', () => {
   it('calculates the hourly rate by dividing gross salary by 26 days and 8 hours', () => {
@@ -141,6 +144,78 @@ describe('sumSubmittedCumulativeOvertimeHours', () => {
 
     expect(
       sumSubmittedCumulativeOvertimeHours(records, ['00000004'], '2026-10'),
+    ).toBe(117.52);
+  });
+});
+
+describe('sumSubmittedTotalOvertimeAmount', () => {
+  it('sums submitted overtime amounts for the selected employee and payroll month', () => {
+    const records = [
+      {
+        id: '1',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-10-01',
+          total_overtime_amount: '1250.25',
+          flag: '1',
+        },
+      },
+      {
+        id: '2',
+        values: {
+          employeeCode: 'emp-001',
+          overtimeDate: '2026-10-15',
+          totalOvertimeAmount: 750.5,
+          flag: 1,
+        },
+      },
+      {
+        id: '3',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-09-30',
+          total_overtime_amount: 500,
+          flag: '1',
+        },
+      },
+      {
+        id: '4',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-10-20',
+          total_overtime_amount: 900,
+          flag: '0',
+        },
+      },
+      {
+        id: '5',
+        values: {
+          employee_code: 'EMP-002',
+          overtime_date: '2026-10-20',
+          total_overtime_amount: 300,
+          flag: '1',
+        },
+      },
+    ];
+
+    expect(sumSubmittedTotalOvertimeAmount(records, ['EMP-001'], '2026-10')).toBe(2000.75);
+  });
+
+  it('matches payroll numeric employee codes to overtime Emp-prefixed codes', () => {
+    const records = [
+      {
+        id: '1',
+        values: {
+          employee_code: 'Emp-00000004',
+          overtime_date: '2026-10-01',
+          total_overtime_amount: '117.52',
+          status: 'Approved',
+        },
+      },
+    ];
+
+    expect(
+      sumSubmittedTotalOvertimeAmount(records, ['00000004'], '2026-10'),
     ).toBe(117.52);
   });
 });

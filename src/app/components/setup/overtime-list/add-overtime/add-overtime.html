@@ -45,6 +45,15 @@
             name="hours-month"
           />
         </label>
+        <label class="add-overtime-fixed-hours">
+          <span>Fixed OT Hours</span>
+          <input
+            type="text"
+            [value]="fixedOtHours().toString().padStart(2, '0')"
+            readonly
+            name="fixed-ot-hours"
+          />
+        </label>
         <label class="add-overtime-search">
           <span class="visually-hidden">Search eligible employees</span>
           <input
@@ -218,8 +227,22 @@
                                 <td>{{ detail.shiftHours || '—' }}</td>
                                 <td>{{ detail.punchIn }}</td>
                                 <td>{{ detail.punchOut }}</td>
-                                <td>{{ detail.workingHours || '—' }}</td>
-                                <td>{{ detail.overtimeHours || '—' }}</td>
+                                <td>
+                                  <span>{{ detail.workingHours || detail.cplChecked ? effectiveWorkingHours(detail) : '—' }}</span>
+                                  @if (isCplEligible(detail)) {
+                                  <label class="add-overtime-cpl-check">
+                                    <input
+                                      type="checkbox"
+                                      [checked]="detail.cplChecked"
+                                      (change)="onCplChange(employee, detail.date, $any($event.target).checked)"
+                                      [attr.aria-label]="'CPL for ' + employee.EmployeeName + ' on ' + detail.date"
+                                      name="cpl-{{ employeeKey(employee) }}-{{ detail.date }}"
+                                    />
+                                    <span>CPL</span>
+                                  </label>
+                                  }
+                                </td>
+                                <td>{{ effectiveOvertimeHours(detail) }}</td>
                                 <td>
                                   <input
                                     class="add-overtime-daily-input"
@@ -233,7 +256,7 @@
                                     name="approved-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
                                   />
                                 </td>
-                                <td>{{ detail.downtimeHours || '—' }}</td>
+                                <td>{{ effectiveDowntimeHours(detail) }}</td>
                                 <td>
                                   <input
                                     class="add-overtime-daily-input"
@@ -265,6 +288,12 @@
                               </tr>
                             }
                           </tbody>
+                          <tfoot>
+                            <tr class="add-overtime-daily-total">
+                              <th scope="row" colspan="13">Total Overtime</th>
+                              <td>{{ totalOvertimeAmount(employee) }}</td>
+                            </tr>
+                          </tfoot>
                         </table>
                       </div>
                     }

@@ -220,6 +220,11 @@ describe('AddOvertimeComponent', () => {
     expect(dailyRows[1].cells[6].textContent?.trim()).toBe('0h');
     expect(dailyRows[1].cells[8].textContent?.trim()).toBe('1h');
     expect(dailyRows[1].cells[10].textContent?.trim()).toBe('120.97');
+    const dailyTotal = fixture.nativeElement.querySelector(
+      '.add-overtime-daily-details tfoot tr',
+    ) as HTMLTableRowElement;
+    expect(dailyTotal.cells[0].textContent?.trim()).toBe('Total Overtime');
+    expect(dailyTotal.cells[1].textContent?.trim()).toBe('288.46');
 
     component.onApprovedDowntimeHoursChange(employee, '2026-10-13', '0.5');
     fixture.detectChanges();
@@ -349,6 +354,15 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Overtime in Range');
   });
 
+  it('displays Fixed OT Hours as 00 and prevents editing', () => {
+    const fixedOtHoursInput = fixture.nativeElement.querySelector(
+      '[name="fixed-ot-hours"]',
+    ) as HTMLInputElement;
+
+    expect(fixedOtHoursInput.value).toBe('00');
+    expect(fixedOtHoursInput.readOnly).toBe(true);
+  });
+
   it('shows the loading indicator in the working-hours cell only', () => {
     fixture.componentInstance.hoursLoading.set(true);
     fixture.detectChanges();
@@ -410,7 +424,7 @@ describe('AddOvertimeComponent', () => {
       ExtEmpNo: '9999',
       detail: {
         hrSettings: { attendanceShiftManagement: 'Yes' },
-        remuneration: { overTimeApplicable: 'Yes' },
+        remuneration: { overTimeApplicable: 'Yes', basicSalary: '30,000' },
         loginDetails: { legacyCode: '4023' },
       } as ApplicationFormDetail,
     }]));
@@ -516,9 +530,24 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.componentInstance.employees()[0].workingHours).toBe('17h');
     expect(fixture.componentInstance.employees()[0].shiftHours).toBe('25h');
     expect(fixture.componentInstance.employees()[0].calculatedOvertimeHours).toBe('1h 30m');
+    expect(fixture.componentInstance.employees()[0].calculatedOvertimeAmount).toBe(216.35);
+    expect(fixture.componentInstance.employees()[0].calculatedDowntimeHours).toBe('9h 30m');
+    expect(fixture.componentInstance.employees()[0].calculatedDowntimeAmount).toBe(1149.22);
     expect(fixture.nativeElement.textContent).toContain('17h');
     expect(fixture.nativeElement.textContent).toContain('25h');
     expect(fixture.nativeElement.textContent).toContain('1h 30m');
+  });
+
+  it('shows monthly overtime and downtime amounts before daily details are opened', () => {
+    const component = fixture.componentInstance;
+    const employee = {
+      ...component.employees()[0],
+      calculatedOvertimeAmount: 216.35,
+      calculatedDowntimeAmount: 1149.22,
+    };
+
+    expect(component.totalOvertimeAmount(employee)).toBe('216.35');
+    expect(component.totalDowntimeAmount(employee)).toBe('1149.22');
   });
 
   it('shows no overtime when working hours do not exceed shift hours', () => {
@@ -529,7 +558,7 @@ describe('AddOvertimeComponent', () => {
     })).toBe('0h');
   });
 
-  it('splits monthly overtime above 104 hours into the plus field', () => {
+  it('uses zero fixed OT hours by default', () => {
     const employee = fixture.componentInstance.employees()[0];
     const overtimeEmployee = {
       ...employee,
@@ -538,8 +567,89 @@ describe('AddOvertimeComponent', () => {
       calculatedOvertimeHours: '200h',
     };
 
-    expect(fixture.componentInstance.hoursBeyondShift(overtimeEmployee)).toBe(104);
-    expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(96);
+    expect(fixture.componentInstance.fixedOtHours()).toBe(0);
+    expect(fixture.componentInstance.hoursBeyondShift(overtimeEmployee)).toBe(0);
+    expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(200);
+  });
+
+  it('subtracts 8 CPL hours per checked day and adds negative working hours to downtime', () => {
+    const component = fixture.componentInstance;
+    const detail = {
+      date: `${component.selectedMonth()}-01`,
+      shift: 'Off',
+      shiftHours: '0h',
+      punchIn: '9:00 AM',
+      punchOut: '2:00 PM',
+      workingHours: '5h',
+      cplChecked: true,
+      overtimeHours: '0h',
+      approvedHours: '',
+      downtimeHours: '3h',
+      approvedDowntimeHours: '',
+      regularRate: 144.23,
+      specialRate: '',
+      downtimeRate: 120.97,
+    };
+
+    expect(component.effectiveWorkingHours(detail)).toBe('-3h');
+    expect(component.effectiveOvertimeMinutes(detail)).toBe(0);
+    expect(component.effectiveDowntimeMinutes(detail)).toBe(180);
+  });
+
+  it('does not show CPL for assigned shifts or days with no assigned shift', () => {
+    const component = fixture.componentInstance;
+    const baseDetail = {
+      date: `${component.selectedMonth()}-01`,
+      shift: 'Off',
+      shiftHours: '0h',
+      punchIn: '—',
+      punchOut: '—',
+      workingHours: '0h',
+      cplChecked: false,
+      overtimeHours: '0h',
+      approvedHours: '',
+      downtimeHours: '0h',
+      approvedDowntimeHours: '',
+      regularRate: null,
+      specialRate: '',
+      downtimeRate: null,
+    };
+
+    expect(component.isCplEligible(baseDetail)).toBeTrue();
+    expect(component.isCplEligible({ ...baseDetail, shift: 'Day', shiftHours: '8h' })).toBeFalse();
+    expect(component.isCplEligible({ ...baseDetail, shift: 'No shift assigned', shiftHours: null })).toBeFalse();
+  });
+
+  it('excludes approved overtime hours with a special rate from additional hours to cash', () => {
+    const component = fixture.componentInstance;
+    const employee = component.employees()[0];
+    const overtimeEmployee = {
+      ...employee,
+      workingHours: '128h',
+      shiftHours: '8h',
+      calculatedOvertimeHours: '120h',
+      cplDaysOff: 0,
+    };
+
+    component.dailyDetailsEmployeeKey.set(component.employeeKey(overtimeEmployee));
+    component.dailyDetails.set([{
+      date: `${component.selectedMonth()}-01`,
+      shift: 'Day',
+      shiftHours: '8h',
+      punchIn: '9:00 AM',
+      punchOut: '5:00 PM',
+      workingHours: '18h',
+      overtimeHours: '10h',
+      approvedHours: '10',
+      downtimeHours: null,
+      approvedDowntimeHours: '',
+      regularRate: 144.23,
+      specialRate: '200',
+      downtimeRate: null,
+    }]);
+
+    expect(component.additionalOvertimeHours(overtimeEmployee)).toBe(6);
+    expect(component.cplHoursToCash(overtimeEmployee)).toBe(6);
   });
 
   it('subtracts 8 hours from additional overtime for each CPL Days Off', () => {
@@ -612,6 +722,9 @@ describe('AddOvertimeComponent', () => {
       workingHours: '128h',
       shiftHours: '8h',
       calculatedOvertimeHours: '120h',
+      calculatedOvertimeAmount: 17307.6,
+      calculatedDowntimeHours: '2h 30m',
+      calculatedDowntimeAmount: 302.43,
     })));
     fixture.componentInstance.onCplDaysOffChange(
       fixture.componentInstance.employees()[0],
@@ -632,16 +745,19 @@ describe('AddOvertimeComponent', () => {
       employee_name: 'Ayesha Khan',
       overtime_date: `${month}-01`,
       shift_id: '7',
+      total_overtime_amount: 17307.6,
+      total_down_time_hours: 2.5,
+      total_down_time_amount: 302.43,
       working_hours: 128,
       hours_beyond_shift: 120,
-      fixed_ot_hours: 104,
+      fixed_ot_hours: 0,
       cumulative_ot_hours: 112,
-      cpl_hours_to_cash: 8,
+      cpl_hours_to_cash: 112,
       cpl_days_off: 1,
       shift_hours: 8,
       overtime_hours: 120,
       overtime_rate: 144.23,
-      exceptional_ot: 16,
+      exceptional_ot: 120,
       flag: 1,
     }));
     expect(fixture.componentInstance.employees()[0].flag).toBe('1');
