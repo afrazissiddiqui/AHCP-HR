@@ -711,13 +711,14 @@ describe('AddOvertimeComponent', () => {
     expect(component.isCplEligible({ ...baseDetail, shift: 'No shift assigned', shiftHours: null })).toBeFalse();
   });
 
-  it('increments and decrements Days Off when a daily CPL checkbox is marked', () => {
+  it('increments and decrements CPL Availed without changing CPL Claimable', () => {
     const component = fixture.componentInstance;
     const employee = {
       ...component.employees()[0],
       workingHours: '120h',
       shiftHours: '0h',
       calculatedOvertimeHours: '120h',
+      cplAvailedDays: 0,
       cplDaysOff: 0,
     };
     const detail = {
@@ -742,10 +743,29 @@ describe('AddOvertimeComponent', () => {
     component.dailyDetails.set([detail]);
 
     component.onCplChange(employee, detail.date, true);
-    expect(component.employees()[0].cplDaysOff).toBe(1);
+    expect(component.employees()[0].cplAvailedDays).toBe(1);
+    expect(component.employees()[0].cplDaysOff).toBe(0);
 
     component.onCplChange(employee, detail.date, false);
+    expect(component.employees()[0].cplAvailedDays).toBe(0);
     expect(component.employees()[0].cplDaysOff).toBe(0);
+  });
+
+  it('does not read CPL Availed from application profile leave management', () => {
+    const component = fixture.componentInstance;
+    const employee = {
+      ...component.employees()[0],
+      cplAvailedDays: 0,
+      detail: {
+        ...component.employees()[0].detail,
+        leaveManagement: [{
+          leaveType: 'CPL',
+          leavesAvailed: '4',
+        }],
+      },
+    };
+
+    expect(component.cplAvailed(employee)).toBe('—');
   });
 
   it('excludes approved overtime hours with a special rate from additional hours to cash', () => {

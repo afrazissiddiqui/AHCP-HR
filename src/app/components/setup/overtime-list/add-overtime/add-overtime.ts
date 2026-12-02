@@ -42,6 +42,7 @@ interface OvertimeEmployee extends ApplicationFormRecord {
   calculatedOvertimeAmount: number | null;
   calculatedDowntimeHours: string | null;
   calculatedDowntimeAmount: number | null;
+  cplAvailedDays?: number;
   cplDaysOff?: number;
 }
 
@@ -202,6 +203,7 @@ export class AddOvertimeComponent implements OnInit {
       calculatedOvertimeAmount: null,
       calculatedDowntimeHours: null,
       calculatedDowntimeAmount: null,
+      cplAvailedDays: 0,
       cplDaysOff: 0,
     })));
     this.loadMonthlyOvertime();
@@ -307,7 +309,7 @@ export class AddOvertimeComponent implements OnInit {
       return;
     }
     this.updateDailyDetail(employee, date, { cplChecked: checked });
-    this.adjustCplDaysOff(employee, checked && !detail.cplChecked ? 1 : !checked && detail.cplChecked ? -1 : 0);
+    this.adjustCplAvailed(employee, checked && !detail.cplChecked ? 1 : !checked && detail.cplChecked ? -1 : 0);
   }
 
   totalOvertimeAmount(employee: OvertimeEmployee): string {
@@ -351,6 +353,25 @@ export class AddOvertimeComponent implements OnInit {
 
   cplHoursToCash(employee: OvertimeEmployee): number {
     return Math.max(0, this.additionalOvertimeHours(employee) - ((employee.cplDaysOff ?? 0) * 8));
+  }
+
+  cplAvailed(employee: OvertimeEmployee): string {
+    const availedDays = employee.cplAvailedDays ?? 0;
+    return availedDays ? String(availedDays) : '—';
+  }
+
+  private adjustCplAvailed(employee: OvertimeEmployee, adjustment: number): void {
+    if (adjustment === 0) {
+      return;
+    }
+    this.employees.update((employees) => employees.map((item) =>
+      this.employeeKey(item) === this.employeeKey(employee)
+        ? {
+            ...item,
+            cplAvailedDays: Math.max(0, (item.cplAvailedDays ?? 0) + adjustment),
+          }
+        : item,
+    ));
   }
 
   maxCplDaysOff(employee: OvertimeEmployee): number {
@@ -504,7 +525,7 @@ export class AddOvertimeComponent implements OnInit {
       cplChecked: specialRate ? false : detail?.cplChecked,
     });
     if (specialRate && detail?.cplChecked) {
-      this.adjustCplDaysOff(employee, -1);
+      this.adjustCplAvailed(employee, -1);
     }
   }
 
@@ -838,6 +859,7 @@ export class AddOvertimeComponent implements OnInit {
             calculatedOvertimeAmount: null,
             calculatedDowntimeHours: null,
             calculatedDowntimeAmount: null,
+            cplAvailedDays: 0,
             cplDaysOff: 0,
           };
         }));
@@ -970,6 +992,7 @@ export class AddOvertimeComponent implements OnInit {
           calculatedOvertimeAmount: null,
           calculatedDowntimeHours: null,
           calculatedDowntimeAmount: null,
+          cplAvailedDays: 0,
           cplDaysOff: 0,
         })));
       }),

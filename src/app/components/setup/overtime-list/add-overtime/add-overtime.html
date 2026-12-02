@@ -88,6 +88,7 @@
             <th scope="col">Department</th>
             <th scope="col">Designation</th>
             <th scope="col">Working Hours</th>
+            <th scope="col">CPL Availed</th>
             <th scope="col">Shift Hours</th>
             <th scope="col">Hours Beyond Shift</th>
             <th scope="col">Total Downtime</th>
@@ -98,7 +99,7 @@
               <span>Additional</span>
               <div class="add-overtime-cpl-header">
                 <span>Hours to Cash</span>
-                <span>Days Off</span>
+                <span>CPL Claimable</span>
               </div>
             </th>
             <th scope="col">Status</th>
@@ -109,11 +110,11 @@
         <tbody>
           @if (loading()) {
             <tr>
-              <td colspan="16" class="add-overtime-empty">Loading eligible employees...</td>
+              <td colspan="17" class="add-overtime-empty">Loading eligible employees...</td>
             </tr>
           } @else if (!filteredEmployees().length) {
             <tr>
-              <td colspan="16" class="add-overtime-empty">
+              <td colspan="17" class="add-overtime-empty">
                 {{ searchText().trim() || selectedDepartment() ? 'No employees match your filters.' : 'No eligible employees to display.' }}
               </td>
             </tr>
@@ -142,6 +143,7 @@
                     —
                   }
                 </td>
+                <td>{{ cplAvailed(employee) }}</td>
                 <td>{{ employee.shiftHours || '—' }}</td>
                 <td>{{ overtimeHours(employee) }}</td>
                 <td>{{ totalDowntimeAmount(employee) }}</td>
@@ -153,12 +155,17 @@
                     <span class="add-overtime-calculated-value">
                       {{ formatOvertimeValue(cplHoursToCash(employee)) }}
                     </span>
-                    <span
+                    <input
+                      type="number"
                       class="add-overtime-cpl-days-off"
-                      [attr.aria-label]="'Days Off for CPL for ' + employee.EmployeeName"
-                    >
-                      {{ employee.cplDaysOff ?? 0 }}
-                    </span>
+                      [attr.aria-label]="'CPL Claimable for ' + employee.EmployeeName"
+                      [disabled]="posting()"
+                      [value]="employee.cplDaysOff ?? 0"
+                      [min]="0"
+                      [max]="maxCplDaysOff(employee)"
+                      step="1"
+                      (input)="onCplDaysOffChange(employee, $any($event.target).value)"
+                    />
                   </div>
                 </td>
                 <td>{{ employee.overtimeStatus }}</td>
@@ -179,7 +186,7 @@
               </tr>
               @if (dailyDetailsEmployeeKey() === employeeKey(employee)) {
                 <tr class="add-overtime-daily-details-row">
-                  <td colspan="16">
+                  <td colspan="17">
                     @if (dailyDetailsLoading()) {
                       <span class="add-overtime-hours-loader" role="status" aria-label="Loading daily overtime details"></span>
                       <span>Loading daily shift and punch details...</span>
@@ -199,6 +206,7 @@
                               <th scope="col">Punch In</th>
                               <th scope="col">Punch Out</th>
                               <th scope="col">Working Hours</th>
+                              <th scope="col">CPL Check</th>
                               <th scope="col">Overtime</th>
                               <th scope="col">Approved hours</th>
                               <th scope="col">Downtime</th>
@@ -217,8 +225,8 @@
                                 <td>{{ detail.shiftHours || '—' }}</td>
                                 <td>{{ detail.punchIn }}</td>
                                 <td>{{ detail.punchOut }}</td>
+                                <td>{{ detail.workingHours || detail.cplChecked ? effectiveWorkingHours(detail) : '—' }}</td>
                                 <td>
-                                  <span>{{ detail.workingHours || detail.cplChecked ? effectiveWorkingHours(detail) : '—' }}</span>
                                   @if (isCplEligible(detail)) {
                                   <label class="add-overtime-cpl-check">
                                     <input
@@ -228,8 +236,9 @@
                                       [attr.aria-label]="'CPL for ' + employee.EmployeeName + ' on ' + detail.date"
                                       name="cpl-{{ employeeKey(employee) }}-{{ detail.date }}"
                                     />
-                                    <span>CPL</span>
                                   </label>
+                                  } @else {
+                                    —
                                   }
                                 </td>
                                 <td>{{ effectiveOvertimeHours(detail) }}</td>
@@ -280,7 +289,7 @@
                           </tbody>
                           <tfoot>
                             <tr class="add-overtime-daily-total">
-                              <th scope="row" colspan="13">Total Overtime</th>
+                              <th scope="row" colspan="14">Total Overtime</th>
                               <td>{{ totalOvertimeAmount(employee) }}</td>
                             </tr>
                           </tfoot>

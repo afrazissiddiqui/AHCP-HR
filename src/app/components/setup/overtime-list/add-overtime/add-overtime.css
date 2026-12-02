@@ -306,7 +306,7 @@
 
 .add-overtime-daily-details table {
   border-collapse: collapse;
-  min-width: 1400px;
+  min-width: 1500px;
   width: 100%;
 }
 
@@ -352,7 +352,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin-left: 8px;
+  margin: 0;
   white-space: nowrap;
 }
 
@@ -412,15 +412,13 @@
 }
 
 .add-overtime-cpl-days-off {
-  align-items: center;
   border: 1px solid #cbd5e1;
   border-radius: 4px;
   box-sizing: border-box;
-  display: inline-flex;
   font: inherit;
-  justify-content: center;
   min-height: 34px;
   padding: 6px 8px;
+  text-align: center;
   width: 72px;
 }
 

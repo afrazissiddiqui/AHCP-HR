@@ -3,6 +3,7 @@ import { LeaveApplicationRecord } from '../services/leave-application.service';
 import {
   exceedsCplMonthlyLeaveDayLimit,
   getCplMonthlyQueryRange,
+  isCplDailyAdjustmentLeaveType,
   isCplLeaveType,
 } from './cpl-leave-limit.util';
 
@@ -88,10 +89,24 @@ describe('CPL monthly leave limit', () => {
 
   it('recognizes CPL leave types and queries the full calendar months touched', () => {
     expect(isCplLeaveType('Compensatory Leave (CPL)')).toBe(true);
+    expect(isCplLeaveType('CPL ( Daily Adjustment)')).toBe(false);
+    expect(isCplDailyAdjustmentLeaveType('CPL ( Daily Adjustment)')).toBe(true);
     expect(isCplLeaveType('Annual Leave')).toBe(false);
     expect(getCplMonthlyQueryRange('2026-05-18', '2026-06-03')).toEqual({
       fromDate: '2026-05-01',
       toDate: '2026-06-30',
     });
+  });
+
+  it('does not apply the regular CPL monthly cap to Daily Adjustment requests', () => {
+    const dailyAdjustment = application({
+      LeaveType: 'CPL ( Daily Adjustment)',
+      FromDate: '2026-05-01',
+      ToDate: '2026-05-05',
+    });
+
+    expect(
+      exceedsCplMonthlyLeaveDayLimit([dailyAdjustment], 'EMP-1', '2026-05-06', '2026-05-06'),
+    ).toBe(false);
   });
 });

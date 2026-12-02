@@ -29,6 +29,7 @@ import {
   CPL_MONTHLY_LEAVE_DAY_LIMIT,
   exceedsCplMonthlyLeaveDayLimit,
   getCplMonthlyQueryRange,
+  isCplDailyAdjustmentLeaveType,
   isCplLeaveType,
 } from '../../../../../utils/cpl-leave-limit.util';
 import { normalizeEmploymentStatus } from '../../../../../utils/employment-status.util';
@@ -103,7 +104,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   protected readonly leaveTypeOptions = signal<LeaveTypeRecord[]>([]);
   protected readonly selectedEmployeeLeaveRows = computed(() => {
     const rows = this.selectedEmployeeRecord()?.detail?.leaveManagement ?? [];
-    return this.getLeaveRowsWithDefaultUnpaid(rows);
+    return this.getLeaveRowsWithDefaultTypes(rows);
   });
   protected readonly selectedEmployeeLeaveTypeOptions = computed(() => {
     const seen = new Set<string>();
@@ -381,8 +382,11 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
       return;
     }
 
-    if (
+    const requiresConfiguredBalance =
       !this.isUnpaidLeaveType(this.leaveType()) &&
+      !isCplDailyAdjustmentLeaveType(this.leaveType());
+    if (
+      requiresConfiguredBalance &&
       this.selectedEmployeeRecord() &&
       this.selectedLeaveTypeTotalLeaves() === null &&
       this.selectedLeaveTypeLeavesAvailed() === null
@@ -396,7 +400,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
 
     const remaining = this.selectedLeaveTypeRemainingLeaves();
     if (
-      !this.isUnpaidLeaveType(this.leaveType()) &&
+      requiresConfiguredBalance &&
       remaining !== null &&
       totalDays > remaining
     ) {
@@ -758,7 +762,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   } {
     const emptyIfDash = (value: string): string => (value === '—' ? '' : value);
     const remuneration = record.detail?.remuneration;
-    const leaveRows = this.getLeaveRowsWithDefaultUnpaid(
+    const leaveRows = this.getLeaveRowsWithDefaultTypes(
       record.detail?.leaveManagement ?? [],
     );
     const primaryLeave = leaveRows[0];
@@ -852,7 +856,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
   } {
     const emptyIfDash = (value: string): string => (value === '—' ? '' : value);
     const remuneration = record.detail?.remuneration;
-    const leaveRows = this.getLeaveRowsWithDefaultUnpaid(
+    const leaveRows = this.getLeaveRowsWithDefaultTypes(
       record.detail?.leaveManagement ?? [],
     );
     const resolvedLeaveType = this.resolveLeaveTypeName(selectedLeaveType);
@@ -967,29 +971,32 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     return Boolean(normalizedLeft && normalizedRight && normalizedLeft === normalizedRight);
   }
 
-  private getLeaveRowsWithDefaultUnpaid(
+  private getLeaveRowsWithDefaultTypes(
     rows: ApplicationFormDetail['leaveManagement'],
   ): ApplicationFormDetail['leaveManagement'] {
-    const unpaidOptions = this.leaveTypeOptions().filter((option) =>
-      String(option.type ?? '').trim() === '02',
+    const defaultOptions = this.leaveTypeOptions().filter(
+      (option) =>
+        String(option.type ?? '').trim() === '02' ||
+        isCplLeaveType(`${option.name} ${option.code}`) ||
+        isCplDailyAdjustmentLeaveType(`${option.name} ${option.code}`),
     );
-    if (!unpaidOptions.length) {
+    if (!defaultOptions.length) {
       return rows;
     }
 
     const combinedRows = rows.map((row) => ({ ...row }));
-    for (const option of unpaidOptions) {
-      const unpaidName = String(option.name ?? '').trim();
-      if (!unpaidName) {
+    for (const option of defaultOptions) {
+      const leaveTypeName = String(option.name ?? '').trim();
+      if (!leaveTypeName) {
         continue;
       }
 
       const exists = combinedRows.some((row) =>
-        this.leaveTypesMatch(row.leaveType, unpaidName),
+        this.leaveTypesMatch(row.leaveType, leaveTypeName),
       );
       if (!exists) {
         combinedRows.push({
-          leaveType: unpaidName,
+          leaveType: leaveTypeName,
           leavesAllocated: '0',
           leavesAvailed: '0',
           remainingLeave: '0',

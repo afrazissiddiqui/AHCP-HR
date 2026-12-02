@@ -47,6 +47,10 @@ import {
   countUnannouncedLeaveDaysForYear,
   countUnannouncedLeaveDaysIncludingRosterAbsences,
 } from '../../../../utils/unannounced-leave-count.util';
+import {
+  isCplDailyAdjustmentLeaveType,
+  isCplLeaveType,
+} from '../../../../utils/cpl-leave-limit.util';
 
 interface AttachmentRow {
   type: string;
@@ -508,6 +512,49 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
         return [{ leaveType: '', leavesAllocated: '', leavesAvailed: '' }];
       }
       return rows.filter((_, rowIndex) => rowIndex !== index);
+    });
+  }
+
+  private ensureCplLeaveManagementRows(): void {
+    const cplOptions = this.leaveTypeOptions().filter((option) => {
+      const optionName = `${option.name} ${option.code}`;
+      return (
+        isCplLeaveType(optionName) ||
+        isCplDailyAdjustmentLeaveType(optionName)
+      );
+    });
+    if (!cplOptions.length) {
+      return;
+    }
+
+    this.leaveManagementRows.update((rows) => {
+      const populatedRows = rows
+        .filter((row) => row.leaveType.trim() || row.leavesAllocated.trim() || row.leavesAvailed.trim())
+        .map((row) => ({ ...row }));
+      const emptyRows = rows.filter(
+        (row) => !row.leaveType.trim() && !row.leavesAllocated.trim() && !row.leavesAvailed.trim(),
+      );
+
+      for (const option of cplOptions) {
+        const leaveType = option.name.trim();
+        if (!leaveType) {
+          continue;
+        }
+
+        const normalizedName = leaveType.toLowerCase();
+        const alreadyPresent = populatedRows.some(
+          (row) => row.leaveType.trim().toLowerCase() === normalizedName,
+        );
+        if (!alreadyPresent) {
+          populatedRows.push({
+            leaveType,
+            leavesAllocated: '0',
+            leavesAvailed: '0',
+          });
+        }
+      }
+
+      return [...populatedRows, ...emptyRows];
     });
   }
 
@@ -1445,6 +1492,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
             return !status || status === '1' || status === 'active';
           }),
         );
+        this.ensureCplLeaveManagementRows();
         this.cdr.markForCheck();
       },
       error: (error: unknown) => {
@@ -2097,6 +2145,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
           }))
         : [{ leaveType: '', leavesAllocated: '', leavesAvailed: '' }],
     );
+    this.ensureCplLeaveManagementRows();
 
     const hrSettings = detail.hrSettings;
     if (hrSettings) {

@@ -4,9 +4,16 @@ import { formatDateForInput, parseSlashOrIsoDate } from './date-format.util';
 export const CPL_MONTHLY_LEAVE_DAY_LIMIT = 4;
 
 const MILLISECONDS_PER_DAY = 86_400_000;
+const CPL_LEAVE_TYPE_PATTERN = /\bcpl\b|compensatory/i;
 
 export function isCplLeaveType(value: string): boolean {
-  return /\bcpl\b|compensatory/i.test(value.trim());
+  const normalized = value.trim();
+  return CPL_LEAVE_TYPE_PATTERN.test(normalized) && !/daily\s+adjustment/i.test(normalized);
+}
+
+export function isCplDailyAdjustmentLeaveType(value: string): boolean {
+  const normalized = value.trim();
+  return CPL_LEAVE_TYPE_PATTERN.test(normalized) && /daily\s+adjustment/i.test(normalized);
 }
 
 export function getCplMonthlyQueryRange(
