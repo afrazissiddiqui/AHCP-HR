@@ -386,8 +386,8 @@ function resolveCrudBucket(actionKey: string): CrudBucket {
   return 'other';
 }
 
-const BACKEND_PERMISSION_VALUE_ALLOWED = 0;
-const BACKEND_PERMISSION_VALUE_DENIED = 1;
+const BACKEND_PERMISSION_VALUE_ALLOWED = 1;
+const BACKEND_PERMISSION_VALUE_DENIED = 0;
 
 /**
  * Internal permission encoding used by the frontend: `1` = allowed, `0` = denied.
@@ -429,10 +429,10 @@ function normalizeBackendPermissionValue(value: unknown): number {
   }
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase();
-    if (normalized === '0' || normalized === 'false' || normalized === 'no' || normalized === 'off') {
+    if (normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on') {
       return 1;
     }
-    if (normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on') {
+    if (normalized === '0' || normalized === 'false' || normalized === 'no' || normalized === 'off') {
       return 0;
     }
     const parsed = Number.parseInt(normalized, 10);

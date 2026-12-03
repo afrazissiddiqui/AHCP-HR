@@ -209,22 +209,22 @@ export const routes: Routes = [
   {
     path: 'setup/kpi-setup/add',
     loadComponent: () => import('./components/setup/kpi-setup/add-kpi-setup/add-kpi-setup').then((m) => m.AddKpiSetupComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, requirePermission('itr_setup_form', 'add')],
   },
   {
     path: 'setup/kpi-setup/:id/edit',
     loadComponent: () => import('./components/setup/kpi-setup/edit-kpi-setup/edit-kpi-setup').then((m) => m.EditKpiSetupComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, requirePermission('itr_setup_form', 'add')],
   },
   {
     path: 'setup/kpi-setup',
     loadComponent: () => import('./components/setup/kpi-setup/kpi-setup').then((m) => m.KpiSetupComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, requirePermission('itr_setup_form', 'add')],
   },
   {
     path: 'setup/overtime-list/add',
     loadComponent: () => import('./components/setup/overtime-list/add-overtime/add-overtime').then((m) => m.AddOvertimeComponent),
-    canActivate: [authGuard, requirePermission('overtime_list_form', 'list')],
+    canActivate: [authGuard, requirePermission('overtime_list_form', 'add')],
   },
   {
     path: 'setup/overtime-list',
@@ -259,7 +259,7 @@ export const routes: Routes = [
   {
     path: 'setup/purchase-request',
     loadComponent: () => import('./components/setup/purchase-request/purchase-request').then((m) => m.PurchaseRequestComponent),
-    canActivate: [authGuard],
+    canActivate: [authGuard, requirePermission('purchase_request_form', 'add')],
   },
   {
     path: 'setup/purchase-order-list',

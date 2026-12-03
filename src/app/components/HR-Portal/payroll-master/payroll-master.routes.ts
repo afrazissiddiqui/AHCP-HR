@@ -18,10 +18,12 @@ export const payrollMasterRoutes: Routes = [
         {
           anyOf: [
             { moduleSlug: 'payroll_processing_form', action: 'list' },
+            { moduleSlug: 'payroll_processing_form', action: 'add' },
             { moduleSlug: 'attendance_managment_form', action: 'list' },
             { moduleSlug: 'employee_roster_form', action: 'list' },
             { moduleSlug: 'tax_allowance_form', action: 'list' },
             { moduleSlug: 'tax_computation_form', action: 'list' },
+            { moduleSlug: 'tax_computation_form', action: 'add' },
           ],
         },
         'payroll_processing_form',

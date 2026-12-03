@@ -22,8 +22,14 @@ export const plantMaintenanceRoutes: Routes = [
         {
           anyOf: [
             { moduleSlug: 'plant_maintenance_master_form', action: 'list' },
+            { moduleSlug: 'plant_maintenance_master_form', action: 'add' },
+            { moduleSlug: 'plant_maintenance_master_form', action: 'update' },
             { moduleSlug: 'husky_form', action: 'list' },
+            { moduleSlug: 'husky_form', action: 'add' },
+            { moduleSlug: 'husky_form', action: 'update' },
             { moduleSlug: 'itr_form', action: 'list' },
+            { moduleSlug: 'itr_form', action: 'add' },
+            { moduleSlug: 'itr_form', action: 'update' },
           ],
         },
         'plant_maintenance_master_form',
@@ -87,7 +93,11 @@ export const plantMaintenanceRoutes: Routes = [
         {
           anyOf: [
             { moduleSlug: 'sub_component_defination_form', action: 'list' },
+            { moduleSlug: 'sub_component_defination_form', action: 'add' },
+            { moduleSlug: 'sub_component_defination_form', action: 'update' },
             { moduleSlug: 'maintenance_activity_defination_form', action: 'list' },
+            { moduleSlug: 'maintenance_activity_defination_form', action: 'add' },
+            { moduleSlug: 'maintenance_activity_defination_form', action: 'update' },
           ],
         },
         'sub_component_defination_form',

@@ -45,7 +45,25 @@ export const HR_MENU_OPTIONS: HrMenuOption[] = [
       { label: 'Employee Separation', value: 'Employee Separation', icon: 'feedback', route: '/termination', access: { moduleSlug: 'termination_form', action: 'list' } },
     ],
   },
-  { label: 'Gate Pass', value: 'gate-pass/ogp', icon: 'shipping-status', route: '/gate-pass' },
+  {
+    label: 'Gate Pass',
+    value: 'gate-pass/ogp',
+    icon: 'shipping-status',
+    route: '/gate-pass',
+    access: {
+      anyOf: [
+        { moduleSlug: 'igp_form', action: 'list' },
+        { moduleSlug: 'igp_form', action: 'add' },
+        { moduleSlug: 'igp_form', action: 'update' },
+        { moduleSlug: 'ogp_form', action: 'list' },
+        { moduleSlug: 'ogp_form', action: 'add' },
+        { moduleSlug: 'ogp_form', action: 'update' },
+        { moduleSlug: 'agp_form', action: 'list' },
+        { moduleSlug: 'agp_form', action: 'add' },
+        { moduleSlug: 'agp_form', action: 'update' },
+      ],
+    },
+  },
   { label: 'SAP Form', value: 'miscellaneous', icon: 'grid', route: '/miscellaneous', access: { anyOf: [
     { moduleSlug: 'good_receipt_note_form', action: 'list' },
     { moduleSlug: 'good_issue_form', action: 'list' },
