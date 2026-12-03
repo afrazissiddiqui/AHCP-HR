@@ -36,8 +36,11 @@ export class WorkstationComponent implements OnInit {
   readonly formOutGraceMinutes = signal<string | number>('0');
   readonly formShift = signal('');
   readonly formDescription = signal('');
+  readonly formZeroWorkingHours = signal(false);
   readonly formWorkingHours = computed(() =>
-    this.calculateWorkingHours(this.formOfficeInTime(), this.formOfficeOutTime()),
+    this.formZeroWorkingHours()
+      ? '0h'
+      : this.calculateWorkingHours(this.formOfficeInTime(), this.formOfficeOutTime()),
   );
   readonly totalWorkstations = computed(() => this.workstations().length);
 
@@ -135,6 +138,7 @@ export class WorkstationComponent implements OnInit {
           this.formOutGraceMinutes.set(this.valueToText(detail.outGraceMinutes ?? record.outGraceMinutes ?? '0'));
           this.formShift.set(detail.shift || this.valueToText(record.shift));
           this.formDescription.set(detail.description || this.valueToText(record.description));
+          this.formZeroWorkingHours.set(this.isZeroWorkingHours(detail, record));
         },
         error: (error: unknown) => {
           void this.alertService.error(
@@ -220,6 +224,10 @@ export class WorkstationComponent implements OnInit {
     return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}m`;
   }
 
+  setZeroWorkingHours(checked: boolean): void {
+    this.formZeroWorkingHours.set(checked);
+  }
+
   private validateForm(): string | null {
     if (!this.formName().trim()) {
       return 'Workstation name is required.';
@@ -259,6 +267,9 @@ export class WorkstationComponent implements OnInit {
       payload.workstation_id = editId;
       payload.code = name;
     }
+    if (this.formZeroWorkingHours()) {
+      payload.working_hours = 0;
+    }
 
     return payload;
   }
@@ -281,6 +292,20 @@ export class WorkstationComponent implements OnInit {
     this.formOutGraceMinutes.set('0');
     this.formShift.set('');
     this.formDescription.set('');
+    this.formZeroWorkingHours.set(false);
+  }
+
+  private isZeroWorkingHours(detail: WorkstationRecord, record: WorkstationRecord): boolean {
+    const values = [
+      detail['working_hours'],
+      detail['workingHours'],
+      detail['WorkingHours'],
+      record['working_hours'],
+      record['workingHours'],
+      record['WorkingHours'],
+    ];
+
+    return values.some((value) => value !== null && value !== undefined && Number(value) === 0);
   }
 
   private valueToText(value: unknown): string {

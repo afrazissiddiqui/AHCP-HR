@@ -16,6 +16,10 @@ export function isCplDailyAdjustmentLeaveType(value: string): boolean {
   return CPL_LEAVE_TYPE_PATTERN.test(normalized) && /daily\s+adjustment/i.test(normalized);
 }
 
+export function isCplMonthlyLimitLeaveType(value: string): boolean {
+  return isCplLeaveType(value) || isCplDailyAdjustmentLeaveType(value);
+}
+
 export function getCplMonthlyQueryRange(
   fromDate: string,
   toDate: string,
@@ -73,8 +77,8 @@ export function exceedsCplMonthlyLeaveDayLimit(
   const normalizedEmployeeId = employeeId.trim().toLowerCase();
   for (const application of applications) {
     if (
-      !isCplLeaveType(application.LeaveType) &&
-      !isCplLeaveType(application.LeaveTypeCode ?? '')
+      !isCplMonthlyLimitLeaveType(application.LeaveType) &&
+      !isCplMonthlyLimitLeaveType(application.LeaveTypeCode ?? '')
     ) {
       continue;
     }

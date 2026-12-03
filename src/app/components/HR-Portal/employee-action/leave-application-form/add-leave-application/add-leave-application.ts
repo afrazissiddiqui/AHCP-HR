@@ -31,6 +31,7 @@ import {
   getCplMonthlyQueryRange,
   isCplDailyAdjustmentLeaveType,
   isCplLeaveType,
+  isCplMonthlyLimitLeaveType,
 } from '../../../../../utils/cpl-leave-limit.util';
 import { normalizeEmploymentStatus } from '../../../../../utils/employment-status.util';
 import {
@@ -412,7 +413,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     }
 
     const payload = this.buildPayload();
-    if (isCplLeaveType(payload.leaveRequest.leaveType)) {
+    if (isCplMonthlyLimitLeaveType(payload.leaveRequest.leaveType)) {
       this.checkCplMonthlyLimit(payload);
       return;
     }
@@ -437,7 +438,6 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
         payload.headerInfo.employeeId,
         queryRange.fromDate,
         queryRange.toDate,
-        payload.leaveRequest.leaveType,
       )
       .subscribe({
         next: (applications) => {

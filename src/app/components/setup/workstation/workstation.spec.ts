@@ -98,6 +98,26 @@ describe('WorkstationComponent', () => {
     expect(component.calculateWorkingHours('', '18:00')).toBe('\u2014');
   });
 
+  it('sets working hours to zero without changing office times', () => {
+    component.formName.set('Head Office');
+    component.formOfficeInTime.set('09:00');
+    component.formOfficeOutTime.set('18:00');
+    component.setZeroWorkingHours(true);
+
+    expect(component.formWorkingHours()).toBe('0h');
+    expect(component.formOfficeInTime()).toBe('09:00');
+    expect(component.formOfficeOutTime()).toBe('18:00');
+
+    component.submitWorkstation();
+    expect(workstationService.addWorkstation).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        office_in_time: '09:00',
+        office_out_time: '18:00',
+        working_hours: 0,
+      }),
+    );
+  });
+
   it('renders the shift returned by the workstation list', () => {
     workstationService.fetchWorkstations.and.returnValue(
       of([

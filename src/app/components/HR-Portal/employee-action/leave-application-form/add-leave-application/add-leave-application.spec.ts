@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { ChangeDetectorRef, WritableSignal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { of } from 'rxjs';
 import { AddLeaveApplicationComponent } from './add-leave-application';
 import {
   ApplicationFormDetail,
@@ -26,6 +27,7 @@ interface LeaveManagementComponentState {
   selectedLeaveTypeTotalLeaves: WritableSignal<number | null>;
   selectedLeaveTypeLeavesAvailed: WritableSignal<number | null>;
   selectedLeaveTypeRemainingLeaves: WritableSignal<number | null>;
+  saving: WritableSignal<boolean>;
   save: () => void;
   submitPayload: () => void;
 }
@@ -34,9 +36,11 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
   let component: AddLeaveApplicationComponent;
   let state: LeaveManagementComponentState;
   let warningMessages: string[];
+  let queriedLeaveTypes: Array<string | undefined>;
 
   beforeEach(() => {
     warningMessages = [];
+    queriedLeaveTypes = [];
     component = new AddLeaveApplicationComponent(
       {} as Router,
       {} as ActivatedRoute,
@@ -44,7 +48,12 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
         error: () => undefined,
         warning: (_title: string, message: string) => warningMessages.push(message),
       } as unknown as AlertService,
-      {} as LeaveApplicationService,
+      {
+        fetchLeaveApplicationsForEmployee: (...args: [string, string, string, string?]) => {
+          queriedLeaveTypes.push(args[3]);
+          return of([]);
+        },
+      } as unknown as LeaveApplicationService,
       {} as ApplicationFormService,
       {} as LeaveTypeService,
       { markForCheck: () => undefined } as ChangeDetectorRef,
@@ -162,7 +171,9 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
 
     expect(submitted).toBe(true);
     expect(warningMessages).toEqual([]);
+    expect(queriedLeaveTypes).toEqual([undefined]);
 
+    formState.saving.set(false);
     submitted = false;
     formState.leaveType.set('CPL');
     formState.save();

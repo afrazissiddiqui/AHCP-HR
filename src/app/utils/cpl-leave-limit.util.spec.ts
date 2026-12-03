@@ -5,6 +5,7 @@ import {
   getCplMonthlyQueryRange,
   isCplDailyAdjustmentLeaveType,
   isCplLeaveType,
+  isCplMonthlyLimitLeaveType,
 } from './cpl-leave-limit.util';
 
 function application(overrides: Partial<LeaveApplicationRecord> = {}): LeaveApplicationRecord {
@@ -91,6 +92,8 @@ describe('CPL monthly leave limit', () => {
     expect(isCplLeaveType('Compensatory Leave (CPL)')).toBe(true);
     expect(isCplLeaveType('CPL ( Daily Adjustment)')).toBe(false);
     expect(isCplDailyAdjustmentLeaveType('CPL ( Daily Adjustment)')).toBe(true);
+    expect(isCplMonthlyLimitLeaveType('CPL')).toBe(true);
+    expect(isCplMonthlyLimitLeaveType('CPL ( Daily Adjustment)')).toBe(true);
     expect(isCplLeaveType('Annual Leave')).toBe(false);
     expect(getCplMonthlyQueryRange('2026-05-18', '2026-06-03')).toEqual({
       fromDate: '2026-05-01',
@@ -98,15 +101,33 @@ describe('CPL monthly leave limit', () => {
     });
   });
 
-  it('does not apply the regular CPL monthly cap to Daily Adjustment requests', () => {
-    const dailyAdjustment = application({
-      LeaveType: 'CPL ( Daily Adjustment)',
-      FromDate: '2026-05-01',
-      ToDate: '2026-05-05',
-    });
+  it('counts CPL and Daily Adjustment days together against the monthly cap', () => {
+    const existing = [
+      application({ LeaveType: 'CPL', ToDate: '2026-05-01' }),
+      application({
+        Id: 2,
+        LeaveType: 'CPL ( Daily Adjustment)',
+        LeaveTypeCode: 'CPL-DA',
+        FromDate: '2026-05-03',
+        ToDate: '2026-05-04',
+      }),
+    ];
+
+    expect(exceedsCplMonthlyLeaveDayLimit(existing, 'EMP-1', '2026-05-05', '2026-05-05')).toBe(false);
+    expect(exceedsCplMonthlyLeaveDayLimit(existing, 'EMP-1', '2026-05-05', '2026-05-06')).toBe(true);
+  });
+
+  it('applies the same monthly cap when the request uses Daily Adjustment', () => {
+    const existing = [
+      application({
+        LeaveType: 'CPL',
+        FromDate: '2026-05-01',
+        ToDate: '2026-05-04',
+      }),
+    ];
 
     expect(
-      exceedsCplMonthlyLeaveDayLimit([dailyAdjustment], 'EMP-1', '2026-05-06', '2026-05-06'),
-    ).toBe(false);
+      exceedsCplMonthlyLeaveDayLimit(existing, 'EMP-1', '2026-05-05', '2026-05-05'),
+    ).toBe(true);
   });
 });

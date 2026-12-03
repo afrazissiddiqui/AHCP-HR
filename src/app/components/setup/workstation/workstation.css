@@ -115,6 +115,22 @@
   width: 100%;
 }
 
+.zero-working-hours {
+  align-items: center;
+  color: #1d2d3e;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.zero-working-hours input {
+  accent-color: #4f46b8;
+  height: 16px;
+  width: 16px;
+}
+
 .field-input:focus {
   border-color: #4f46b8;
   box-shadow: 0 0 0 3px rgba(79, 70, 184, 0.12);

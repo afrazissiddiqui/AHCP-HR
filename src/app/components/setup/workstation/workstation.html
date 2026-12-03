@@ -58,10 +58,19 @@
             />
           </label>
 
-          <label class="field-block">
+          <div class="field-block">
             <span class="field-label">Working Hours</span>
             <output class="field-output">{{ formWorkingHours() }}</output>
-          </label>
+            <label class="zero-working-hours">
+              <input
+                type="checkbox"
+                [checked]="formZeroWorkingHours()"
+                (change)="setZeroWorkingHours($any($event.target).checked)"
+                name="zero-working-hours"
+              />
+              <span>Set Working Hours to 0</span>
+            </label>
+          </div>
 
           <label class="field-block">
             <span class="field-label">In Grace Time (Minutes)</span>
