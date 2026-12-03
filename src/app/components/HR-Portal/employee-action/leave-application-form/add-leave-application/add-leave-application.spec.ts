@@ -11,7 +11,7 @@ import {
 } from '../../../../../services/application-form.service';
 import { AlertService } from '../../../../../services/alert.service';
 import { FormDraftService } from '../../../../../services/form-draft.service';
-import { LeaveApplicationService } from '../../../../../services/leave-application.service';
+import { LeaveApplicationRecord, LeaveApplicationService } from '../../../../../services/leave-application.service';
 import { LeaveTypeRecord, LeaveTypeService } from '../../../../../services/leave-type.service';
 
 interface LeaveManagementComponentState {
@@ -38,10 +38,12 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
   let state: LeaveManagementComponentState;
   let warningMessages: string[];
   let queriedLeaveTypes: Array<string | undefined>;
+  let existingApplications: LeaveApplicationRecord[];
 
   beforeEach(() => {
     warningMessages = [];
     queriedLeaveTypes = [];
+    existingApplications = [];
     component = new AddLeaveApplicationComponent(
       {} as Router,
       {} as ActivatedRoute,
@@ -52,7 +54,7 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
       {
         fetchLeaveApplicationsForEmployee: (...args: [string, string, string, string?]) => {
           queriedLeaveTypes.push(args[3]);
-          return of([]);
+          return of(existingApplications);
         },
       } as unknown as LeaveApplicationService,
       {} as ApplicationFormService,
@@ -62,6 +64,14 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
     );
     state = component as unknown as LeaveManagementComponentState;
     state.leaveTypeOptions.set([
+      {
+        id: 32,
+        type: '01',
+        name: 'Annual Leave',
+        code: 'Annual Leave',
+        description: '',
+        status: 1,
+      },
       {
         id: 33,
         type: '01',
@@ -173,7 +183,7 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
 
     expect(submitted).toBe(true);
     expect(warningMessages).toEqual([]);
-    expect(queriedLeaveTypes).toEqual([undefined]);
+    expect(queriedLeaveTypes).toEqual([undefined, undefined]);
 
     formState.saving.set(false);
     submitted = false;
@@ -183,6 +193,42 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
     expect(submitted).toBe(false);
     expect(warningMessages).toContain(
       'Requested leave days exceed the remaining leave balance for the selected leave type.',
+    );
+  });
+
+  it('blocks submission when the employee already has leave on an overlapping date', () => {
+    existingApplications = [{
+      Id: 42,
+      EmployeeId: 'EMP-1',
+      EmployeeName: 'Employee One',
+      FromDate: '2026-12-03',
+      ToDate: '2026-12-05',
+      RequestStatus: 'Submitted',
+      LeaveType: 'Annual Leave',
+    } as LeaveApplicationRecord];
+
+    state.leaveType.set('Annual Leave');
+    state.formNumber.set('LR-2');
+    state.employeeId.set('EMP-1');
+    state.employeeName.set('Employee One');
+    state.fromDate.set('2026-12-03');
+    state.toDate.set('2026-12-04');
+    state.totalLeaveDaysRequested.set(2);
+    state.selectedEmployeeRecord.set({} as unknown as ApplicationFormRecord);
+    state.selectedLeaveTypeTotalLeaves.set(10);
+    state.selectedLeaveTypeLeavesAvailed.set(2);
+    state.selectedLeaveTypeRemainingLeaves.set(8);
+
+    let submitted = false;
+    state.submitPayload = () => {
+      submitted = true;
+    };
+
+    state.save();
+
+    expect(submitted).toBe(false);
+    expect(warningMessages).toContain(
+      'The employee already has a leave application that overlaps one of the selected dates.',
     );
   });
 });

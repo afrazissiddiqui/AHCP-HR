@@ -34,6 +34,7 @@ import {
   isCplLeaveType,
   isCplMonthlyLimitLeaveType,
 } from '../../../../../utils/cpl-leave-limit.util';
+import { hasOverlappingLeaveApplication } from '../../../../../utils/leave-date-overlap.util';
 import { normalizeEmploymentStatus } from '../../../../../utils/employment-status.util';
 import {
   formatApiToDateSlash,
@@ -528,12 +529,54 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     }
 
     const payload = this.buildPayload();
-    if (isCplMonthlyLimitLeaveType(payload.leaveRequest.leaveType)) {
-      this.checkCplMonthlyLimit(payload);
-      return;
-    }
+    this.checkDuplicateLeaveApplication(payload);
+  }
 
-    this.submitPayload(payload);
+  private checkDuplicateLeaveApplication(payload: LeaveApplicationAddPayload): void {
+    this.saving.set(true);
+    this.cdr.markForCheck();
+    this.leaveService
+      .fetchLeaveApplicationsForEmployee(
+        payload.headerInfo.employeeId,
+        payload.leaveRequest.fromDate,
+        payload.leaveRequest.toDate,
+      )
+      .subscribe({
+        next: (applications) => {
+          if (
+            hasOverlappingLeaveApplication(
+              applications,
+              payload.headerInfo.employeeId,
+              payload.leaveRequest.fromDate,
+              payload.leaveRequest.toDate,
+              this.editingId,
+            )
+          ) {
+            this.saving.set(false);
+            this.cdr.markForCheck();
+            void this.alertService.warning(
+              'Validation',
+              'The employee already has a leave application that overlaps one of the selected dates.',
+            );
+            return;
+          }
+
+          if (isCplMonthlyLimitLeaveType(payload.leaveRequest.leaveType)) {
+            this.checkCplMonthlyLimit(payload);
+            return;
+          }
+
+          this.submitPayload(payload);
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.cdr.markForCheck();
+          void this.alertService.error(
+            'Validation Failed',
+            formatApiErrorMessage(error, "Could not verify the employee's existing leave applications."),
+          );
+        },
+      });
   }
 
   private checkCplMonthlyLimit(payload: LeaveApplicationAddPayload): void {
