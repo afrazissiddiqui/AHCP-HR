@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   signal,
 } from '@angular/core';
@@ -28,6 +29,29 @@ import {
   formatDateOfBirthToApi,
 } from '../../../../../utils/date-format.util';
 import { GlAccountDeterminationService } from '../../../../../services/gl-account-determination.service';
+import { FormDraftService } from '../../../../../services/form-draft.service';
+import { isDraftString, matchesDraftSchema } from '../../form-draft.utils';
+
+const EXPENSE_DRAFT_KEY = 'hr:employee-action:expense-reimbursement:add';
+
+interface ExpenseReimbursementDraft {
+  employeeCode: string; headerEmployeeName: string; headerDepartment: string; designation: string;
+  claimMonth: string; formNumber: string; submissionDate: string; employeeId: string;
+  detailEmployeeName: string; detailDepartment: string; expenseType: string; claimAmount: string;
+  expenseFromDate: string; expenseToDate: string; claimDate: string; approvalStatus: string;
+  expenseRemarks: string;
+}
+
+function isExpenseReimbursementDraft(value: unknown): value is ExpenseReimbursementDraft {
+  return matchesDraftSchema(value, {
+    employeeCode: isDraftString, headerEmployeeName: isDraftString, headerDepartment: isDraftString,
+    designation: isDraftString, claimMonth: isDraftString, formNumber: isDraftString,
+    submissionDate: isDraftString, employeeId: isDraftString, detailEmployeeName: isDraftString,
+    detailDepartment: isDraftString, expenseType: isDraftString, claimAmount: isDraftString,
+    expenseFromDate: isDraftString, expenseToDate: isDraftString, claimDate: isDraftString,
+    approvalStatus: isDraftString, expenseRemarks: isDraftString,
+  });
+}
 
 interface ExpenseEmployeeOption {
   code: string;
@@ -108,6 +132,7 @@ export class AddExpenseReimbursmentComponent implements OnInit {
     private readonly glAccountDeterminationService: GlAccountDeterminationService,
     private readonly applicationFormService: ApplicationFormService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {}
 
   ngOnInit(): void {
@@ -139,6 +164,14 @@ export class AddExpenseReimbursmentComponent implements OnInit {
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.initialDraft = this.buildDraftSnapshot();
+      const savedDraft = this.formDraftService.loadDraft(EXPENSE_DRAFT_KEY, isExpenseReimbursementDraft);
+      if (savedDraft) {
+        this.restoreDraft(savedDraft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+        this.cdr.markForCheck();
+      }
       return;
     }
 
@@ -158,6 +191,74 @@ export class AddExpenseReimbursmentComponent implements OnInit {
         );
       },
     });
+  }
+
+  protected draftRestored = false;
+  protected draftSaved = false;
+  private initialDraft: ExpenseReimbursementDraft | null = null;
+
+  @HostListener('input')
+  @HostListener('change')
+  protected onDraftInput(): void {
+    if (this.editingId) return;
+    this.formDraftService.scheduleSave(EXPENSE_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  @HostListener('click', ['$event'])
+  protected onDraftClick(event: Event): void {
+    if (this.editingId || (event.target instanceof Element && event.target.closest('.hr-draft-controls'))) return;
+    this.formDraftService.scheduleSave(EXPENSE_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  protected clearSavedDraft(): void {
+    this.formDraftService.clearDraft(EXPENSE_DRAFT_KEY);
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  protected async clearForm(): Promise<void> {
+    if (this.editingId || this.saving()) return;
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear expense form?',
+      'This will remove all entered reimbursement details.',
+      'Clear form',
+    );
+    if (!confirmed) return;
+    this.formDraftService.clearDraft(EXPENSE_DRAFT_KEY);
+    this.restoreDraft(this.initialDraft ?? this.buildDraftSnapshot());
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.validationTouched.set(false);
+    this.codeSuggestionsOpen.set(false);
+    this.nameSuggestionsOpen.set(false);
+    this.cdr.markForCheck();
+  }
+
+  private buildDraftSnapshot(): ExpenseReimbursementDraft {
+    return {
+      employeeCode: this.employeeCode(), headerEmployeeName: this.headerEmployeeName(),
+      headerDepartment: this.headerDepartment(), designation: this.designation(),
+      claimMonth: this.claimMonth(), formNumber: this.formNumber(), submissionDate: this.submissionDate(),
+      employeeId: this.employeeId(), detailEmployeeName: this.detailEmployeeName(),
+      detailDepartment: this.detailDepartment(), expenseType: this.expenseType(),
+      claimAmount: this.claimAmount(), expenseFromDate: this.expenseFromDate(),
+      expenseToDate: this.expenseToDate(), claimDate: this.claimDate(),
+      approvalStatus: this.approvalStatus(), expenseRemarks: this.expenseRemarks(),
+    };
+  }
+
+  private restoreDraft(draft: ExpenseReimbursementDraft): void {
+    this.employeeCode.set(draft.employeeCode); this.headerEmployeeName.set(draft.headerEmployeeName);
+    this.headerDepartment.set(draft.headerDepartment); this.designation.set(draft.designation);
+    this.claimMonth.set(draft.claimMonth); this.formNumber.set(draft.formNumber);
+    this.submissionDate.set(draft.submissionDate); this.employeeId.set(draft.employeeId);
+    this.detailEmployeeName.set(draft.detailEmployeeName); this.detailDepartment.set(draft.detailDepartment);
+    this.expenseType.set(draft.expenseType); this.claimAmount.set(draft.claimAmount);
+    this.expenseFromDate.set(draft.expenseFromDate); this.expenseToDate.set(draft.expenseToDate);
+    this.claimDate.set(draft.claimDate); this.approvalStatus.set(draft.approvalStatus);
+    this.expenseRemarks.set(draft.expenseRemarks);
   }
 
   protected onEmployeeCodeInput(code: string): void {
@@ -321,6 +422,9 @@ export class AddExpenseReimbursmentComponent implements OnInit {
 
     request$.pipe(finalize(() => this.saving.set(false))).subscribe({
       next: async () => {
+        if (!this.editingId) {
+          this.formDraftService.clearDraft(EXPENSE_DRAFT_KEY);
+        }
         const message = this.editingId
           ? 'Expense reimbursement updated successfully.'
           : 'Expense reimbursement saved successfully.';

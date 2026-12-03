@@ -42,11 +42,21 @@
 .sir-page-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-height: 52px;
   padding: 10px 12px;
   background: #eef1f4;
   border-bottom: 1px solid var(--sir-border);
   flex-shrink: 0;
+}
+
+.sir-draft-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sir-text-muted);
+  font-size: 12px;
 }
 
 .sir-page-titlebar {
@@ -1062,6 +1072,17 @@
   .sir-form-grid,
   .sir-footer-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .sir-page-header {
+    flex-wrap: wrap;
+  }
+
+  .sir-draft-controls {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 

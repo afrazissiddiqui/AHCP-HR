@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, firstValueFrom } from 'rxjs';
@@ -34,6 +34,7 @@ import { GatePassDepartmentService } from '../../gate-pass-department.service';
 import { ApplicationFormService } from '../../../../services/application-form.service';
 import { AuthService } from '../../../../services/auth.service';
 import { WarehouseService } from '../../../../services/warehouse.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 
 function emptyIfDash(value: string): string {
   return value === '—' ? '' : value;
@@ -42,6 +43,76 @@ function emptyIfDash(value: string): string {
 function numericFieldFromDoc(value: string | undefined): string {
   const parsed = parseFloat(String(value ?? '').replace(/[^\d.]/g, ''));
   return Number.isFinite(parsed) ? String(parsed) : '';
+}
+
+interface OgpDraft {
+  type: string;
+  documentDate: string;
+  businessPartnerCode: string;
+  baseDocNo: string;
+  businessPartnerName: string;
+  vehicleNo: string;
+  fromUnit: string;
+  originalDeliveryDestination: string;
+  kantaSlip: string;
+  department: string;
+  biltyNo: string;
+  store: string;
+  driverName: string;
+  driverCnic: string;
+  driverPhone: string;
+  weight: string;
+  location: string;
+  employee: string;
+  lines: OgpLineItem[];
+  remarks: string;
+}
+
+const OGP_DRAFT_STRING_FIELDS: Array<keyof Omit<OgpDraft, 'lines'>> = [
+  'type',
+  'documentDate',
+  'businessPartnerCode',
+  'baseDocNo',
+  'businessPartnerName',
+  'vehicleNo',
+  'fromUnit',
+  'originalDeliveryDestination',
+  'kantaSlip',
+  'department',
+  'biltyNo',
+  'store',
+  'driverName',
+  'driverCnic',
+  'driverPhone',
+  'weight',
+  'location',
+  'employee',
+  'remarks',
+];
+
+function isOgpDraft(value: unknown): value is OgpDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  return (
+    OGP_DRAFT_STRING_FIELDS.every((field) => typeof draft[field] === 'string') &&
+    Array.isArray(draft['lines']) &&
+    draft['lines'].every((line: unknown) => {
+      if (!line || typeof line !== 'object') {
+        return false;
+      }
+
+      const item = line as Record<string, unknown>;
+      return (
+        ['itemCode', 'itemName', 'serialNumbers', 'category', 'packingCondition', 'productQuality', 'uom', 'info', 'remarks']
+          .every((field) => typeof item[field] === 'string') &&
+        typeof item['qty'] === 'number' &&
+        typeof item['deleted'] === 'boolean'
+      );
+    })
+  );
 }
 
 @Component({
@@ -94,6 +165,8 @@ export class CreateOgpComponent implements OnInit {
   employee = '';
   lines: OgpLineItem[] = [];
   remarks = '';
+  draftRestored = false;
+  draftSaved = false;
 
   showBaseDocModal = false;
   loading = false;
@@ -117,6 +190,7 @@ export class CreateOgpComponent implements OnInit {
     private readonly authService: AuthService,
     private readonly warehouseService: WarehouseService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {
     const d = new Date();
     this.documentDate = d.toISOString().slice(0, 10);
@@ -137,6 +211,7 @@ export class CreateOgpComponent implements OnInit {
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.restoreDraft();
       this.assignNextReferenceNo();
       this.loadSignedInUserDetails();
       return;
@@ -183,6 +258,69 @@ export class CreateOgpComponent implements OnInit {
   private assignNextReferenceNo(): void {
     // The number is allocated only when the document is submitted.
     this.referenceNo = 'System Generated';
+  }
+
+  private createDraft(): OgpDraft {
+    return {
+      type: this.type,
+      documentDate: this.documentDate,
+      businessPartnerCode: this.businessPartnerCode,
+      baseDocNo: this.baseDocNo,
+      businessPartnerName: this.businessPartnerName,
+      vehicleNo: this.vehicleNo,
+      fromUnit: this.fromUnit,
+      originalDeliveryDestination: this.originalDeliveryDestination,
+      kantaSlip: this.kantaSlip,
+      department: this.department,
+      biltyNo: this.biltyNo,
+      store: this.store,
+      driverName: this.driverName,
+      driverCnic: this.driverCnic,
+      driverPhone: this.driverPhone,
+      weight: this.weight,
+      location: this.location,
+      employee: this.employee,
+      lines: this.lines.map((line) => ({ ...line })),
+      remarks: this.remarks,
+    };
+  }
+
+  private restoreDraft(): void {
+    const draft = this.formDraftService.loadDraft('gate-pass:ogp:add', isOgpDraft);
+    if (draft) {
+      Object.assign(this, draft);
+      this.draftRestored = true;
+      this.draftSaved = true;
+    }
+  }
+
+  private persistDraft(): void {
+    if (this.editingId) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('gate-pass:ogp:add', () => this.createDraft());
+    this.draftSaved = true;
+  }
+
+  private clearDraft(): void {
+    this.formDraftService.clearDraft('gate-pass:ogp:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.persistDraft();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.persistDraft();
+  }
+
+  clearSavedDraft(): void {
+    this.clearDraft();
   }
 
   private async ensureUniqueReferenceNo(): Promise<string> {
@@ -237,6 +375,7 @@ export class CreateOgpComponent implements OnInit {
       }
 
       this.referenceNo = allocatedReferenceNo;
+      this.clearDraft();
       this.cdr.detectChanges();
       await this.alertService.successAndWait('Success', response?.message || 'OGP record saved successfully.');
       this.ogpService.fetchOutwardGatePasses().subscribe();
@@ -363,17 +502,20 @@ export class CreateOgpComponent implements OnInit {
 
   addLine(): void {
     this.lines = [...this.lines, createEmptyOgpLineItem()];
+    this.persistDraft();
   }
 
   removeLine(index: number): void {
     const line = this.lines[index];
     if (line && !line.deleted) {
       line.deleted = true;
+      this.persistDraft();
     }
   }
 
   applyItemMaster(line: OgpLineItem, item: GatePassItemMaster): void {
     this.itemMasterService.applyToLine(line, item);
+    this.persistDraft();
   }
 
   private hydrateLinesFromItemMaster(): void {
@@ -390,6 +532,7 @@ export class CreateOgpComponent implements OnInit {
   applyBusinessPartner(partner: GatePassBusinessPartner): void {
     this.businessPartnerCode = partner.code;
     this.businessPartnerName = partner.name;
+    this.persistDraft();
   }
 
   onDriverCnicChange(value: string): void {
@@ -402,6 +545,45 @@ export class CreateOgpComponent implements OnInit {
 
   back(): void {
     void this.router.navigateByUrl('/gate-pass/ogp');
+  }
+
+  async clearForm(): Promise<void> {
+    if (this.editingId || this.loading || this.submitting) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear OGP form?',
+      'This will remove all entered details and line items.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.type = 'Standalone';
+    this.documentDate = new Date().toISOString().slice(0, 10);
+    this.businessPartnerCode = '';
+    this.baseDocNo = '';
+    this.referenceNo = 'System Generated';
+    this.businessPartnerName = '';
+    this.vehicleNo = '';
+    this.fromUnit = '';
+    this.originalDeliveryDestination = '';
+    this.kantaSlip = '';
+    this.department = '';
+    this.biltyNo = '';
+    this.store = '';
+    this.driverName = '';
+    this.driverCnic = '';
+    this.driverPhone = '';
+    this.weight = '';
+    this.location = '';
+    this.employee = '';
+    this.lines = [];
+    this.remarks = '';
+    this.showBaseDocModal = false;
+    this.clearDraft();
   }
 
   scrollToSection(sectionId: string): void {
@@ -444,6 +626,7 @@ export class CreateOgpComponent implements OnInit {
     this.location = '';
     this.remarks = '';
     this.lines = [];
+    this.persistDraft();
   }
 
   openBaseDocumentModal(): void {
@@ -498,6 +681,7 @@ export class CreateOgpComponent implements OnInit {
         deleted: false,
       })) ?? [];
     this.hydrateLinesFromItemMaster();
+    this.persistDraft();
   }
 
   submitForm(): void {

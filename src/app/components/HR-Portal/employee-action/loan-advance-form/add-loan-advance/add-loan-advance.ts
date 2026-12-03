@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   computed,
   signal,
@@ -20,6 +21,48 @@ import {
   GL_ACCOUNT_BRANCH_OPTIONS,
   glAccountBranchLabel,
 } from '../../../../setup/gl-account-determination/gl-account-branch.options';
+import { FormDraftService } from '../../../../../services/form-draft.service';
+import { isDraftString, matchesDraftSchema } from '../../form-draft.utils';
+
+const LOAN_ADVANCE_DRAFT_KEY = 'hr:employee-action:loan-advance:add';
+
+interface LoanAdvanceDraft {
+  documentNo: string; headerEmployeeID: string; headerEmployeeName: string; designation: string;
+  branch: string; employeeNature: string; employmentType: string; workGradeLevel: string;
+  jobTitle: string; employeeCategory: string; reportingManager: string; requestType: string;
+  requestDate: string; status: string; joiningDate: string; department: string; payrollMonth: string;
+  existingLoan: string; loanAcquiredDate: string; installmentNumber: string; loanEndingDate: string;
+  previousInstallmentAmount: string; previousLoanPurpose: string; loanAmount: string;
+  loanAmountDeductedTillNow: string; newLoanPurpose: string; loanAmountRequested: string;
+  loanEndMonth: string; loanStartMonth: string; eligibleAmount: string; remarks: string;
+  existingAdvance: string; advanceAcquiredDate: string; previousAdvancePurpose: string;
+  advanceAmount: string; advanceAmountToBeDeductedThisMonth: string; advanceBalance: string;
+  advanceEligibleAmount: string; advanceRemarks: string; newAdvancePurpose: string;
+  newAdvanceAmountEligible: string; newAdvanceAmountRequested: string; repaymentStartDate: string;
+  repaymentFrequency: string; deductionAmount: string; repaymentRemarks: string;
+}
+
+function isLoanAdvanceDraft(value: unknown): value is LoanAdvanceDraft {
+  return matchesDraftSchema(value, {
+    documentNo: isDraftString, headerEmployeeID: isDraftString, headerEmployeeName: isDraftString,
+    designation: isDraftString, branch: isDraftString, employeeNature: isDraftString,
+    employmentType: isDraftString, workGradeLevel: isDraftString, jobTitle: isDraftString,
+    employeeCategory: isDraftString, reportingManager: isDraftString, requestType: isDraftString,
+    requestDate: isDraftString, status: isDraftString, joiningDate: isDraftString,
+    department: isDraftString, payrollMonth: isDraftString, existingLoan: isDraftString,
+    loanAcquiredDate: isDraftString, installmentNumber: isDraftString, loanEndingDate: isDraftString,
+    previousInstallmentAmount: isDraftString, previousLoanPurpose: isDraftString, loanAmount: isDraftString,
+    loanAmountDeductedTillNow: isDraftString, newLoanPurpose: isDraftString,
+    loanAmountRequested: isDraftString, loanEndMonth: isDraftString, loanStartMonth: isDraftString,
+    eligibleAmount: isDraftString, remarks: isDraftString, existingAdvance: isDraftString,
+    advanceAcquiredDate: isDraftString, previousAdvancePurpose: isDraftString, advanceAmount: isDraftString,
+    advanceAmountToBeDeductedThisMonth: isDraftString, advanceBalance: isDraftString,
+    advanceEligibleAmount: isDraftString, advanceRemarks: isDraftString, newAdvancePurpose: isDraftString,
+    newAdvanceAmountEligible: isDraftString, newAdvanceAmountRequested: isDraftString,
+    repaymentStartDate: isDraftString, repaymentFrequency: isDraftString,
+    deductionAmount: isDraftString, repaymentRemarks: isDraftString,
+  });
+}
 
 interface LoanEmployeeOption {
   code: string;
@@ -66,10 +109,11 @@ export class AddLoanAdvanceComponent implements OnInit {
     private readonly applicationFormService: ApplicationFormService,
     private readonly glAccountDeterminationService: GlAccountDeterminationService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {}
 
   private readonly employeeOptions = signal<LoanEmployeeOption[]>([]);
-  private editingId: string | null = null;
+  protected editingId: string | null = null;
 
   protected readonly activeSection = signal('header-info-section');
   protected readonly documentNo = signal(this.generateDocumentNo());
@@ -225,6 +269,14 @@ export class AddLoanAdvanceComponent implements OnInit {
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.initialDraft = this.buildDraftSnapshot();
+      const savedDraft = this.formDraftService.loadDraft(LOAN_ADVANCE_DRAFT_KEY, isLoanAdvanceDraft);
+      if (savedDraft) {
+        this.restoreDraft(savedDraft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+        this.cdr.markForCheck();
+      }
       return;
     }
 
@@ -233,6 +285,106 @@ export class AddLoanAdvanceComponent implements OnInit {
     this.pageTitle = 'Update Loan/Advance';
     this.submitButtonLabel = 'Update Loan/Advance';
     this.loadRecordForEdit(editId);
+  }
+
+  protected draftRestored = false;
+  protected draftSaved = false;
+  private initialDraft: LoanAdvanceDraft | null = null;
+
+  @HostListener('input')
+  @HostListener('change')
+  protected onDraftInput(): void {
+    if (this.editingId) return;
+    this.formDraftService.scheduleSave(LOAN_ADVANCE_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  @HostListener('click', ['$event'])
+  protected onDraftClick(event: Event): void {
+    if (this.editingId || (event.target instanceof Element && event.target.closest('.hr-draft-controls'))) return;
+    this.formDraftService.scheduleSave(LOAN_ADVANCE_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  protected clearSavedDraft(): void {
+    this.formDraftService.clearDraft(LOAN_ADVANCE_DRAFT_KEY);
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  protected async clearForm(): Promise<void> {
+    if (this.editingId || this.saving()) return;
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear loan / advance form?',
+      'This will remove all entered loan and advance details.',
+      'Clear form',
+    );
+    if (!confirmed) return;
+    this.formDraftService.clearDraft(LOAN_ADVANCE_DRAFT_KEY);
+    this.restoreDraft(this.initialDraft ?? this.buildDraftSnapshot());
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.codeSuggestionsOpen.set(false);
+    this.nameSuggestionsOpen.set(false);
+    this.hasExistingLoanDetails.set(false);
+    this.hasExistingAdvanceDetails.set(false);
+    this.cdr.markForCheck();
+  }
+
+  private buildDraftSnapshot(): LoanAdvanceDraft {
+    return {
+      documentNo: this.documentNo(), headerEmployeeID: this.headerEmployeeID(),
+      headerEmployeeName: this.headerEmployeeName(), designation: this.designation(),
+      branch: this.branch(), employeeNature: this.employeeNature(), employmentType: this.employmentType(),
+      workGradeLevel: this.workGradeLevel(), jobTitle: this.jobTitle(), employeeCategory: this.employeeCategory(),
+      reportingManager: this.reportingManager(), requestType: this.requestType(), requestDate: this.requestDate(),
+      status: this.status(), joiningDate: this.joiningDate(), department: this.department(),
+      payrollMonth: this.payrollMonth(), existingLoan: this.existingLoan(),
+      loanAcquiredDate: this.loanAcquiredDate(), installmentNumber: this.installmentNumber(),
+      loanEndingDate: this.loanEndingDate(), previousInstallmentAmount: this.previousInstallmentAmount(),
+      previousLoanPurpose: this.previousLoanPurpose(), loanAmount: this.loanAmount(),
+      loanAmountDeductedTillNow: this.loanAmountDeductedTillNow(), newLoanPurpose: this.newLoanPurpose(),
+      loanAmountRequested: this.loanAmountRequested(), loanEndMonth: this.loanEndMonth(),
+      loanStartMonth: this.loanStartMonth(), eligibleAmount: this.eligibleAmount(), remarks: this.remarks(),
+      existingAdvance: this.existingAdvance(), advanceAcquiredDate: this.advanceAcquiredDate(),
+      previousAdvancePurpose: this.previousAdvancePurpose(), advanceAmount: this.advanceAmount(),
+      advanceAmountToBeDeductedThisMonth: this.advanceAmountToBeDeductedThisMonth(),
+      advanceBalance: this.advanceBalance(), advanceEligibleAmount: this.advanceEligibleAmount(),
+      advanceRemarks: this.advanceRemarks(), newAdvancePurpose: this.newAdvancePurpose(),
+      newAdvanceAmountEligible: this.newAdvanceAmountEligible(),
+      newAdvanceAmountRequested: this.newAdvanceAmountRequested(),
+      repaymentStartDate: this.repaymentStartDate(), repaymentFrequency: this.repaymentFrequency(),
+      deductionAmount: this.deductionAmount(), repaymentRemarks: this.repaymentRemarks(),
+    };
+  }
+
+  private restoreDraft(draft: LoanAdvanceDraft): void {
+    this.documentNo.set(draft.documentNo); this.headerEmployeeID.set(draft.headerEmployeeID);
+    this.headerEmployeeName.set(draft.headerEmployeeName); this.designation.set(draft.designation);
+    this.branch.set(draft.branch); this.employeeNature.set(draft.employeeNature);
+    this.employmentType.set(draft.employmentType); this.workGradeLevel.set(draft.workGradeLevel);
+    this.jobTitle.set(draft.jobTitle); this.employeeCategory.set(draft.employeeCategory);
+    this.reportingManager.set(draft.reportingManager); this.requestType.set(draft.requestType);
+    this.requestDate.set(draft.requestDate); this.status.set(draft.status);
+    this.joiningDate.set(draft.joiningDate); this.department.set(draft.department);
+    this.payrollMonth.set(draft.payrollMonth); this.existingLoan.set(draft.existingLoan as '' | 'Yes' | 'No');
+    this.loanAcquiredDate.set(draft.loanAcquiredDate); this.installmentNumber.set(draft.installmentNumber);
+    this.loanEndingDate.set(draft.loanEndingDate); this.previousInstallmentAmount.set(draft.previousInstallmentAmount);
+    this.previousLoanPurpose.set(draft.previousLoanPurpose); this.loanAmount.set(draft.loanAmount);
+    this.loanAmountDeductedTillNow.set(draft.loanAmountDeductedTillNow);
+    this.newLoanPurpose.set(draft.newLoanPurpose); this.loanAmountRequested.set(draft.loanAmountRequested);
+    this.loanEndMonth.set(draft.loanEndMonth); this.loanStartMonth.set(draft.loanStartMonth);
+    this.eligibleAmount.set(draft.eligibleAmount); this.remarks.set(draft.remarks);
+    this.existingAdvance.set(draft.existingAdvance as '' | 'Yes' | 'No');
+    this.advanceAcquiredDate.set(draft.advanceAcquiredDate); this.previousAdvancePurpose.set(draft.previousAdvancePurpose);
+    this.advanceAmount.set(draft.advanceAmount);
+    this.advanceAmountToBeDeductedThisMonth.set(draft.advanceAmountToBeDeductedThisMonth);
+    this.advanceBalance.set(draft.advanceBalance); this.advanceEligibleAmount.set(draft.advanceEligibleAmount);
+    this.advanceRemarks.set(draft.advanceRemarks); this.newAdvancePurpose.set(draft.newAdvancePurpose);
+    this.newAdvanceAmountEligible.set(draft.newAdvanceAmountEligible);
+    this.newAdvanceAmountRequested.set(draft.newAdvanceAmountRequested);
+    this.repaymentStartDate.set(draft.repaymentStartDate); this.repaymentFrequency.set(draft.repaymentFrequency);
+    this.deductionAmount.set(draft.deductionAmount); this.repaymentRemarks.set(draft.repaymentRemarks);
   }
 
   private loadRecordForEdit(editId: string): void {
@@ -1096,6 +1248,9 @@ export class AddLoanAdvanceComponent implements OnInit {
       .subscribe({
         next: async (response) => {
           if (response.status) {
+            if (!this.editingId) {
+              this.formDraftService.clearDraft(LOAN_ADVANCE_DRAFT_KEY);
+            }
             await this.alertService.successAndWait(
               this.editingId ? 'Updated' : 'Saved',
               response.message ||

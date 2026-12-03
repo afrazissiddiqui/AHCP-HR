@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
@@ -8,6 +8,7 @@ import {
   JobSpecificationService,
 } from '../../../../services/job-specification.service';
 import { AlertService } from '../../../../services/alert.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 
 const DEPARTMENT_OPTIONS = [
   'Production Department',
@@ -48,6 +49,59 @@ const MANDATORY_FIELDS = [
   'qualification-0',
 ] as const;
 
+interface JobSpecificationDraft {
+  jobTitle: string;
+  department: string;
+  vacancyCount: number | null;
+  jobDescription: string;
+  experienceYears: number | null;
+  employmentCategory: string;
+  employmentNature: string;
+  employmentType: string;
+  gradeWorkLevel: string;
+  keyResponsibilities: string;
+  basicSalary: string;
+  medicalAllowance: string;
+  fuelAllowance: string;
+  packagePerks: string;
+  qualifications: string[];
+}
+
+function isJobSpecificationDraft(value: unknown): value is JobSpecificationDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  const stringFields = [
+    'jobTitle',
+    'department',
+    'jobDescription',
+    'employmentCategory',
+    'employmentNature',
+    'employmentType',
+    'gradeWorkLevel',
+    'keyResponsibilities',
+    'basicSalary',
+    'medicalAllowance',
+    'fuelAllowance',
+    'packagePerks',
+  ];
+  const isOptionalNumber = (field: string): boolean =>
+    draft[field] === null ||
+    (typeof draft[field] === 'number' && Number.isFinite(draft[field]));
+
+  return (
+    stringFields.every((field) => typeof draft[field] === 'string') &&
+    isOptionalNumber('vacancyCount') &&
+    isOptionalNumber('experienceYears') &&
+    Array.isArray(draft['qualifications']) &&
+    draft['qualifications'].length > 0 &&
+    draft['qualifications'].length <= 100 &&
+    draft['qualifications'].every((qualification: unknown) => typeof qualification === 'string')
+  );
+}
+
 @Component({
   selector: 'app-create-job-specification',
   standalone: true,
@@ -57,8 +111,11 @@ const MANDATORY_FIELDS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CreateJobSpecificationComponent implements OnInit {
+  private readonly draftKey = 'hr:job-specification:create';
   protected readonly departmentOptions = DEPARTMENT_OPTIONS;
   protected readonly gradeWorkLevelOptions = GRADE_WORK_LEVEL_OPTIONS;
+  draftRestored = false;
+  draftSaved = false;
 
   editingId: string | null = null;
   pageTitle = 'Create New Job Specification';
@@ -93,11 +150,19 @@ export class CreateJobSpecificationComponent implements OnInit {
     private jobSpecService: JobSpecificationService,
     private alertService: AlertService,
     private cdr: ChangeDetectorRef,
+    private formDraftService: FormDraftService,
   ) { }
 
   ngOnInit(): void {
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      const draft = this.formDraftService.loadDraft(this.draftKey, isJobSpecificationDraft);
+      if (draft) {
+        this.restoreDraft(draft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+        this.cdr.markForCheck();
+      }
       return;
     }
 
@@ -131,8 +196,108 @@ export class CreateJobSpecificationComponent implements OnInit {
       },
     });
   }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    if (!this.editingId) {
+      this.scheduleDraftSave();
+    }
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.onDraftInput();
+  }
+
+  private scheduleDraftSave(): void {
+    this.formDraftService.scheduleSave(this.draftKey, () => this.createDraftSnapshot());
+    this.draftSaved = true;
+    this.cdr.markForCheck();
+  }
+
+  private createDraftSnapshot(): JobSpecificationDraft {
+    return {
+      jobTitle: this.jobTitle,
+      department: this.department,
+      vacancyCount: this.vacancyCount,
+      jobDescription: this.jobDescription,
+      experienceYears: this.experienceYears,
+      employmentCategory: this.employmentCategory,
+      employmentNature: this.employmentNature,
+      employmentType: this.employmentType,
+      gradeWorkLevel: this.gradeWorkLevel,
+      keyResponsibilities: this.keyResponsibilities,
+      basicSalary: this.basicSalary,
+      medicalAllowance: this.medicalAllowance,
+      fuelAllowance: this.fuelAllowance,
+      packagePerks: this.packagePerks,
+      qualifications: [...this.qualifications],
+    };
+  }
+
+  private restoreDraft(draft: JobSpecificationDraft): void {
+    this.jobTitle = draft.jobTitle;
+    this.department = draft.department;
+    this.vacancyCount = draft.vacancyCount;
+    this.jobDescription = draft.jobDescription;
+    this.experienceYears = draft.experienceYears;
+    this.employmentCategory = draft.employmentCategory;
+    this.employmentNature = draft.employmentNature;
+    this.employmentType = draft.employmentType;
+    this.gradeWorkLevel = draft.gradeWorkLevel;
+    this.keyResponsibilities = draft.keyResponsibilities;
+    this.basicSalary = draft.basicSalary;
+    this.medicalAllowance = draft.medicalAllowance;
+    this.fuelAllowance = draft.fuelAllowance;
+    this.packagePerks = draft.packagePerks;
+    this.qualifications = [...draft.qualifications];
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft(this.draftKey);
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.cdr.markForCheck();
+  }
+
+  async clearForm(): Promise<void> {
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear job specification form?',
+      'This will remove all entered job specification details and qualifications.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.jobTitle = '';
+    this.department = '';
+    this.vacancyCount = null;
+    this.jobDescription = '';
+    this.experienceYears = null;
+    this.employmentCategory = '';
+    this.employmentNature = '';
+    this.employmentType = '';
+    this.gradeWorkLevel = '';
+    this.keyResponsibilities = '';
+    this.basicSalary = '';
+    this.medicalAllowance = '';
+    this.fuelAllowance = '';
+    this.packagePerks = '';
+    this.qualifications = [''];
+    this.validationSubmitted = false;
+    this.touched = {};
+    this.formDraftService.clearDraft(this.draftKey);
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.cdr.markForCheck();
+  }
+
   addQualification(): void {
     this.qualifications.push('');
+    if (!this.editingId) {
+      this.scheduleDraftSave();
+    }
   }
 
   removeQualification(index: number): void {
@@ -140,6 +305,9 @@ export class CreateJobSpecificationComponent implements OnInit {
       this.qualifications.splice(index, 1);
     } else {
       this.qualifications[0] = '';
+    }
+    if (!this.editingId) {
+      this.scheduleDraftSave();
     }
   }
 
@@ -287,6 +455,11 @@ export class CreateJobSpecificationComponent implements OnInit {
   }
 
   private handleSubmitSuccess(): void {
+    if (!this.editingId) {
+      this.formDraftService.clearDraft(this.draftKey);
+      this.draftRestored = false;
+      this.draftSaved = false;
+    }
     this.alertService.success(
       'Success',
       this.editingId

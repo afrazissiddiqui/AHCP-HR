@@ -14,9 +14,14 @@
           <div>
             <h3 class="form-panel-title">KPI Setup Details</h3>
             <p class="panel-subtitle">Enter the header values and KPI definition rows for the new setup.</p>
+            <div *ngIf="draftRestored || draftSaved" class="form-draft-notice" role="status" aria-live="polite">
+              <span>{{ draftRestored ? 'Recovered an unsaved draft.' : 'Draft saved in this tab.' }}</span>
+              <button type="button" class="btn-secondary" (click)="clearSavedDraft()">Clear saved copy</button>
+            </div>
           </div>
           <div class="button-group">
             <button type="button" class="btn-secondary" (click)="cancel()">Cancel</button>
+            <button type="button" class="btn-secondary" [disabled]="loading()" (click)="clearForm()">Clear form</button>
             <button type="button" class="btn-primary" [disabled]="loading()" (click)="saveKpi()">
               {{ loading() ? 'Saving…' : 'Save KPI' }}
             </button>

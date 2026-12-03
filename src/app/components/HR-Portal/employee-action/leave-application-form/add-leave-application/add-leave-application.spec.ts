@@ -10,6 +10,7 @@ import {
   ApplicationFormService,
 } from '../../../../../services/application-form.service';
 import { AlertService } from '../../../../../services/alert.service';
+import { FormDraftService } from '../../../../../services/form-draft.service';
 import { LeaveApplicationService } from '../../../../../services/leave-application.service';
 import { LeaveTypeRecord, LeaveTypeService } from '../../../../../services/leave-type.service';
 
@@ -57,6 +58,7 @@ describe('AddLeaveApplicationComponent Leave Management rows', () => {
       {} as ApplicationFormService,
       {} as LeaveTypeService,
       { markForCheck: () => undefined } as ChangeDetectorRef,
+      {} as unknown as FormDraftService,
     );
     state = component as unknown as LeaveManagementComponentState;
     state.leaveTypeOptions.set([

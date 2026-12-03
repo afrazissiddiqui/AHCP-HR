@@ -30,6 +30,38 @@
   border-bottom: none;
 }
 
+.cjr-draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 24px 12px;
+  padding: 10px 14px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.875rem;
+}
+
+.cjr-draft-clear {
+  border: 0;
+  background: transparent;
+  color: #0052cc;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .cjr-draft-banner {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-inline: 16px;
+  }
+}
+
 .cjr-header-left {
   display: flex;
   align-items: flex-start;

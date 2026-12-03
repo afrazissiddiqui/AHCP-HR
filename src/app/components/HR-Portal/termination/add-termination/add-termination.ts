@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -12,6 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertService } from '../../../../services/alert.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import {
   ApplicationFormRecord,
   ApplicationFormService,
@@ -40,6 +42,129 @@ interface TerminationEmployeeOption {
   workGradeLevel: string;
   dateOfJoining: string;
   grossMonthlySalary: string;
+}
+
+interface TerminationDraft {
+  employeeId: string;
+  employeeNumericId: number;
+  employeeName: string;
+  department: string;
+  employeeCategory: string;
+  designation: string;
+  branchLocation: string;
+  costCenter: string;
+  workGradeLevel: string;
+  lastWorkingDay: string;
+  yearOfService: string;
+  releasingDate: string;
+  grossMonthlySalary: string;
+  committeeMeetingHeld: 'Yes' | 'No' | '';
+  separationType: string;
+  duesFromDate: string;
+  duesToDate: string;
+  noOfDaysSalaryNotPaid: string;
+  salaryPayable: string;
+  gratuity: string;
+  overtimeAmount: string;
+  noticePay: string;
+  leaveEncashmentAmount: string;
+  otherPayables: string;
+  salaryAdvances: string;
+  outstandingLoanBalance: string;
+  incomeTaxDeductions: string;
+  recoverableNoticePay: string;
+  leaveWithoutPay: string;
+  assetsHandledOver: 'Yes' | 'No' | '';
+  assetRecovered: 'Yes' | 'No' | '';
+  assetRecoveryName: string;
+  otherRecoverableAmounts: string;
+  sss: string;
+}
+
+const EMPTY_TERMINATION_DRAFT: TerminationDraft = {
+  employeeId: '',
+  employeeNumericId: 0,
+  employeeName: '',
+  department: '',
+  employeeCategory: '',
+  designation: '',
+  branchLocation: '',
+  costCenter: '',
+  workGradeLevel: '',
+  lastWorkingDay: '',
+  yearOfService: '',
+  releasingDate: '',
+  grossMonthlySalary: '',
+  committeeMeetingHeld: '',
+  separationType: '',
+  duesFromDate: '',
+  duesToDate: '',
+  noOfDaysSalaryNotPaid: '',
+  salaryPayable: '',
+  gratuity: '',
+  overtimeAmount: '',
+  noticePay: '',
+  leaveEncashmentAmount: '',
+  otherPayables: '',
+  salaryAdvances: '',
+  outstandingLoanBalance: '',
+  incomeTaxDeductions: '',
+  recoverableNoticePay: '',
+  leaveWithoutPay: '',
+  assetsHandledOver: '',
+  assetRecovered: '',
+  assetRecoveryName: '',
+  otherRecoverableAmounts: '',
+  sss: '',
+};
+
+function isTerminationDraft(value: unknown): value is TerminationDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  const stringFields: (keyof Omit<TerminationDraft, 'employeeNumericId' | 'committeeMeetingHeld' | 'assetsHandledOver' | 'assetRecovered'>)[] = [
+    'employeeId',
+    'employeeName',
+    'department',
+    'employeeCategory',
+    'designation',
+    'branchLocation',
+    'costCenter',
+    'workGradeLevel',
+    'lastWorkingDay',
+    'yearOfService',
+    'releasingDate',
+    'grossMonthlySalary',
+    'separationType',
+    'duesFromDate',
+    'duesToDate',
+    'noOfDaysSalaryNotPaid',
+    'salaryPayable',
+    'gratuity',
+    'overtimeAmount',
+    'noticePay',
+    'leaveEncashmentAmount',
+    'otherPayables',
+    'salaryAdvances',
+    'outstandingLoanBalance',
+    'incomeTaxDeductions',
+    'recoverableNoticePay',
+    'leaveWithoutPay',
+    'assetRecoveryName',
+    'otherRecoverableAmounts',
+    'sss',
+  ];
+
+  return (
+    typeof draft['employeeNumericId'] === 'number' &&
+    Number.isFinite(draft['employeeNumericId']) &&
+    stringFields.every((field) => typeof draft[field] === 'string') &&
+    ['committeeMeetingHeld', 'assetsHandledOver', 'assetRecovered'].every(
+      (field) => draft[field] === '' || draft[field] === 'Yes' || draft[field] === 'No',
+    )
+  );
 }
 
 @Component({
@@ -74,6 +199,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     private readonly applicationFormService: ApplicationFormService,
     private readonly alertService: AlertService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {}
 
   private readonly employeeOptions = signal<TerminationEmployeeOption[]>([]);
@@ -145,12 +271,26 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
   );
 
   protected readonly validationTouched = signal(false);
+  protected draftRestored = false;
+  protected draftSaved = false;
 
   ngOnInit(): void {
+    const editId = this.route.snapshot.paramMap.get('id');
+    if (!editId) {
+      const draft = this.formDraftService.loadDraft('hr:termination:add', isTerminationDraft);
+      if (draft) {
+        this.restoreDraft(draft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+      }
+    }
+
     this.applicationFormService.fetchEmployeeProfiles().subscribe({
       next: () => {
         this.employeeOptions.set(this.buildEmployeeOptions());
-        this.recalculateLeaveEncashmentAmount();
+        if (!this.draftRestored) {
+          this.recalculateLeaveEncashmentAmount();
+        }
         this.cdr.markForCheck();
       },
       error: (error: unknown) => {
@@ -161,7 +301,6 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       },
     });
 
-    const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
       return;
     }
@@ -182,6 +321,131 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
         );
       },
     });
+  }
+
+  private createDraftSnapshot(): TerminationDraft {
+    return {
+      employeeId: this.employeeId(),
+      employeeNumericId: this.employeeNumericId(),
+      employeeName: this.employeeName(),
+      department: this.department(),
+      employeeCategory: this.employeeCategory(),
+      designation: this.designation(),
+      branchLocation: this.branchLocation(),
+      costCenter: this.costCenter(),
+      workGradeLevel: this.workGradeLevel(),
+      lastWorkingDay: this.lastWorkingDay(),
+      yearOfService: this.yearOfService(),
+      releasingDate: this.releasingDate(),
+      grossMonthlySalary: this.grossMonthlySalary(),
+      committeeMeetingHeld: this.committeeMeetingHeld(),
+      separationType: this.separationType(),
+      duesFromDate: this.duesFromDate(),
+      duesToDate: this.duesToDate(),
+      noOfDaysSalaryNotPaid: this.noOfDaysSalaryNotPaid(),
+      salaryPayable: this.salaryPayable(),
+      gratuity: this.gratuity(),
+      overtimeAmount: this.overtimeAmount(),
+      noticePay: this.noticePay(),
+      leaveEncashmentAmount: this.leaveEncashmentAmount(),
+      otherPayables: this.otherPayables(),
+      salaryAdvances: this.salaryAdvances(),
+      outstandingLoanBalance: this.outstandingLoanBalance(),
+      incomeTaxDeductions: this.incomeTaxDeductions(),
+      recoverableNoticePay: this.recoverableNoticePay(),
+      leaveWithoutPay: this.leaveWithoutPay(),
+      assetsHandledOver: this.assetsHandledOver(),
+      assetRecovered: this.assetRecovered(),
+      assetRecoveryName: this.assetRecoveryName(),
+      otherRecoverableAmounts: this.otherRecoverableAmounts(),
+      sss: this.sss(),
+    };
+  }
+
+  private restoreDraft(draft: TerminationDraft): void {
+    this.employeeId.set(draft.employeeId);
+    this.employeeNumericId.set(draft.employeeNumericId);
+    this.employeeName.set(draft.employeeName);
+    this.department.set(draft.department);
+    this.employeeCategory.set(draft.employeeCategory);
+    this.designation.set(draft.designation);
+    this.branchLocation.set(draft.branchLocation);
+    this.costCenter.set(draft.costCenter);
+    this.workGradeLevel.set(draft.workGradeLevel);
+    this.lastWorkingDay.set(draft.lastWorkingDay);
+    this.yearOfService.set(draft.yearOfService);
+    this.releasingDate.set(draft.releasingDate);
+    this.grossMonthlySalary.set(draft.grossMonthlySalary);
+    this.committeeMeetingHeld.set(draft.committeeMeetingHeld);
+    this.separationType.set(draft.separationType);
+    this.duesFromDate.set(draft.duesFromDate);
+    this.duesToDate.set(draft.duesToDate);
+    this.noOfDaysSalaryNotPaid.set(draft.noOfDaysSalaryNotPaid);
+    this.salaryPayable.set(draft.salaryPayable);
+    this.gratuity.set(draft.gratuity);
+    this.overtimeAmount.set(draft.overtimeAmount);
+    this.noticePay.set(draft.noticePay);
+    this.leaveEncashmentAmount.set(draft.leaveEncashmentAmount);
+    this.otherPayables.set(draft.otherPayables);
+    this.salaryAdvances.set(draft.salaryAdvances);
+    this.outstandingLoanBalance.set(draft.outstandingLoanBalance);
+    this.incomeTaxDeductions.set(draft.incomeTaxDeductions);
+    this.recoverableNoticePay.set(draft.recoverableNoticePay);
+    this.leaveWithoutPay.set(draft.leaveWithoutPay);
+    this.assetsHandledOver.set(draft.assetsHandledOver);
+    this.assetRecovered.set(draft.assetRecovered);
+    this.assetRecoveryName.set(draft.assetRecoveryName);
+    this.otherRecoverableAmounts.set(draft.otherRecoverableAmounts);
+    this.sss.set(draft.sss);
+  }
+
+  private scheduleDraftSave(): void {
+    if (this.editingId) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('hr:termination:add', () => this.createDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  @HostListener('input')
+  protected onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  protected onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  protected clearSavedDraft(): void {
+    this.formDraftService.clearDraft('hr:termination:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  protected async clearForm(): Promise<void> {
+    if (this.editingId) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear termination form?',
+      'This will remove all entered employee and settlement details.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.restoreDraft(EMPTY_TERMINATION_DRAFT);
+    this.validationTouched.set(false);
+    this.codeSuggestionsOpen.set(false);
+    this.nameSuggestionsOpen.set(false);
+    this.formDraftService.clearDraft('hr:termination:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.cdr.markForCheck();
   }
 
   ngAfterViewInit(): void {
@@ -262,6 +526,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.closeCodeSuggestions();
     this.closeNameSuggestions();
     this.populateFromEmployeeOption(employee);
+    this.scheduleDraftSave();
     this.cdr.markForCheck();
   }
 
@@ -324,6 +589,11 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
           return;
         }
 
+        if (!this.editingId) {
+          this.formDraftService.clearDraft('hr:termination:add');
+          this.draftRestored = false;
+          this.draftSaved = false;
+        }
         const title = this.editingId ? 'Updated' : 'Saved';
         const message = this.editingId
           ? response?.message || 'Termination updated successfully.'

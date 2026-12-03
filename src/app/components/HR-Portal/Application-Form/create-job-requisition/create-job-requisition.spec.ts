@@ -14,6 +14,7 @@ import { WorkstationService } from '../../../../services/workstation.service';
 import { GatePassItemMasterService } from '../../../gate-pass/gate-pass-item-master.service';
 import { GatePassDepartmentService } from '../../../gate-pass/gate-pass-department.service';
 import { AlertService } from '../../../../services/alert.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 
 describe('CreateJobRequisitionComponent validation', () => {
   let component: CreateJobRequisitionComponent;
@@ -44,6 +45,11 @@ describe('CreateJobRequisitionComponent validation', () => {
         error: () => undefined,
         confirmWarning: confirmLeaveRemoval,
       } as unknown as AlertService,
+      {
+        loadDraft: () => null,
+        scheduleSave: () => undefined,
+        clearDraft: () => undefined,
+      } as unknown as FormDraftService,
       { markForCheck: () => undefined } as unknown as ChangeDetectorRef,
     );
   });
@@ -94,6 +100,20 @@ describe('CreateJobRequisitionComponent validation', () => {
 
     expect(confirmLeaveRemoval).not.toHaveBeenCalled();
     expect((component as any).leaveManagementRows()[0]).toEqual(unannouncedRow);
+  });
+
+  it('omits passwords and attachment content from saved drafts', () => {
+    (component as any).password.set('do-not-store-this');
+    (component as any).attachmentRows.set([
+      { type: 'Resume / CV', fileName: 'resume.pdf', fileUrl: 'data:application/pdf;base64,private', file: null },
+    ]);
+
+    const draft = (component as any).createDraftSnapshot();
+
+    expect(Object.prototype.hasOwnProperty.call(draft.fields, 'password')).toBe(false);
+    expect(draft.attachmentRows).toEqual([{ type: 'Resume / CV', fileName: 'resume.pdf' }]);
+    expect(JSON.stringify(draft)).not.toContain('do-not-store-this');
+    expect(JSON.stringify(draft)).not.toContain('private');
   });
 
   it('does not require payment-related fields when submitting the application', () => {

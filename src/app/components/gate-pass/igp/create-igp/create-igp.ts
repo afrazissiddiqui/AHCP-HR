@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, firstValueFrom, tap } from 'rxjs';
@@ -29,6 +29,7 @@ import { GatePassDepartmentService } from '../../gate-pass-department.service';
 import { ApplicationFormService } from '../../../../services/application-form.service';
 import { AuthService } from '../../../../services/auth.service';
 import { WarehouseService } from '../../../../services/warehouse.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 
 function emptyIfDash(value: string): string {
   return value === '—' ? '' : value;
@@ -78,6 +79,79 @@ function currentLocalDateString(): string {
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const day = String(today.getDate()).padStart(2, '0');
   return `${today.getFullYear()}-${month}-${day}`;
+}
+
+interface IgpDraft {
+  type: string;
+  documentDate: string;
+  businessPartnerCode: string;
+  baseDocNo: string;
+  poNumber: string;
+  businessPartnerName: string;
+  vehicleNo: string;
+  fromUnit: string;
+  kantaSlip: string;
+  department: string;
+  biltyNo: string;
+  store: string;
+  driverName: string;
+  driverCnic: string;
+  driverPhone: string;
+  weight: string;
+  location: string;
+  employee: string;
+  lines: IgpLineItem[];
+  remarks: string;
+}
+
+const IGP_DRAFT_STRING_FIELDS: Array<keyof Omit<IgpDraft, 'lines'>> = [
+  'type',
+  'documentDate',
+  'businessPartnerCode',
+  'baseDocNo',
+  'poNumber',
+  'businessPartnerName',
+  'vehicleNo',
+  'fromUnit',
+  'kantaSlip',
+  'department',
+  'biltyNo',
+  'store',
+  'driverName',
+  'driverCnic',
+  'driverPhone',
+  'weight',
+  'location',
+  'employee',
+  'remarks',
+];
+
+function isIgpDraft(value: unknown): value is IgpDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  return (
+    IGP_DRAFT_STRING_FIELDS.every((field) => typeof draft[field] === 'string') &&
+    Array.isArray(draft['lines']) &&
+    draft['lines'].every((line: unknown) => {
+      if (!line || typeof line !== 'object') {
+        return false;
+      }
+
+      const item = line as Record<string, unknown>;
+      return (
+        ['itemCode', 'itemName', 'serialNumbers', 'category', 'packingCondition', 'productQuality', 'uom', 'info', 'remarks']
+          .every((field) => typeof item[field] === 'string') &&
+        ['maximumQuantity', 'remainingQuantity', 'quantity'].every(
+          (field) => item[field] === null || typeof item[field] === 'number',
+        ) &&
+        typeof item['qty'] === 'number' &&
+        typeof item['deleted'] === 'boolean'
+      );
+    })
+  );
 }
 
 @Component({
@@ -130,6 +204,8 @@ export class CreateIgpComponent implements OnInit {
   employee = '';
   lines: IgpLineItem[] = [];
   remarks = '';
+  draftRestored = false;
+  draftSaved = false;
 
   showBaseDocModal = false;
   loading = false;
@@ -154,6 +230,7 @@ export class CreateIgpComponent implements OnInit {
     private readonly authService: AuthService,
     private readonly cdr: ChangeDetectorRef,
     private readonly warehouseService: WarehouseService,
+    private readonly formDraftService: FormDraftService,
   ) {
     this.documentDate = currentLocalDateString();
   }
@@ -173,6 +250,7 @@ export class CreateIgpComponent implements OnInit {
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.restoreDraft();
       this.assignNextReferenceNo();
       this.loadSignedInUserDetails();
       return;
@@ -219,6 +297,69 @@ export class CreateIgpComponent implements OnInit {
   private assignNextReferenceNo(): void {
     // The number is allocated only when the document is submitted.
     this.referenceNo = 'System Generated';
+  }
+
+  private createDraft(): IgpDraft {
+    return {
+      type: this.type,
+      documentDate: this.documentDate,
+      businessPartnerCode: this.businessPartnerCode,
+      baseDocNo: this.baseDocNo,
+      poNumber: this.poNumber,
+      businessPartnerName: this.businessPartnerName,
+      vehicleNo: this.vehicleNo,
+      fromUnit: this.fromUnit,
+      kantaSlip: this.kantaSlip,
+      department: this.department,
+      biltyNo: this.biltyNo,
+      store: this.store,
+      driverName: this.driverName,
+      driverCnic: this.driverCnic,
+      driverPhone: this.driverPhone,
+      weight: this.weight,
+      location: this.location,
+      employee: this.employee,
+      lines: this.lines.map((line) => ({ ...line })),
+      remarks: this.remarks,
+    };
+  }
+
+  private restoreDraft(): void {
+    const draft = this.formDraftService.loadDraft('gate-pass:igp:add', isIgpDraft);
+    if (draft) {
+      Object.assign(this, draft);
+      this.draftRestored = true;
+      this.draftSaved = true;
+    }
+  }
+
+  private persistDraft(): void {
+    if (this.editingId) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('gate-pass:igp:add', () => this.createDraft());
+    this.draftSaved = true;
+  }
+
+  private clearDraft(): void {
+    this.formDraftService.clearDraft('gate-pass:igp:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.persistDraft();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.persistDraft();
+  }
+
+  clearSavedDraft(): void {
+    this.clearDraft();
   }
 
   private async ensureUniqueReferenceNo(): Promise<string> {
@@ -276,6 +417,7 @@ export class CreateIgpComponent implements OnInit {
       const title = 'Success';
       const message = response?.message || 'IGP record saved successfully.';
       this.referenceNo = allocatedReferenceNo;
+      this.clearDraft();
       this.cdr.detectChanges();
       await this.alertService.successAndWait(title, message);
       this.igpService.fetchInwardGatePasses().subscribe();
@@ -427,6 +569,7 @@ export class CreateIgpComponent implements OnInit {
     const line = createEmptyIgpLineItem();
     line.maximumQuantity = calculateIgpMaximumQuantity(line.qty);
     this.lines = [...this.lines, line];
+    this.persistDraft();
   }
 
   onDocumentQuantityChange(line: IgpLineItem, value: number | null): void {
@@ -435,6 +578,7 @@ export class CreateIgpComponent implements OnInit {
     if (line.quantity !== null) {
       line.quantity = clampIgpQuantity(line.quantity, line.remainingQuantity, line.qty);
     }
+    this.persistDraft();
   }
 
   onQuantityInput(line: IgpLineItem, event: Event): void {
@@ -464,11 +608,13 @@ export class CreateIgpComponent implements OnInit {
     const line = this.lines[index];
     if (line && !line.deleted) {
       line.deleted = true;
+      this.persistDraft();
     }
   }
 
   applyItemMaster(line: IgpLineItem, item: GatePassItemMaster): void {
     this.itemMasterService.applyToLine(line, item);
+    this.persistDraft();
   }
 
   private hydrateLinesFromItemMaster(): void {
@@ -485,6 +631,7 @@ export class CreateIgpComponent implements OnInit {
   applyBusinessPartner(partner: GatePassBusinessPartner): void {
     this.businessPartnerCode = partner.code;
     this.businessPartnerName = partner.name;
+    this.persistDraft();
   }
 
   onDriverCnicChange(value: string): void {
@@ -497,6 +644,46 @@ export class CreateIgpComponent implements OnInit {
 
   back(): void {
     void this.router.navigateByUrl('/gate-pass/igp');
+  }
+
+  async clearForm(): Promise<void> {
+    if (this.editingId || this.loading || this.submitting) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear IGP form?',
+      'This will remove all entered details and line items.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.type = 'Purchase Order';
+    this.documentDate = currentLocalDateString();
+    this.businessPartnerCode = '';
+    this.baseDocNo = '';
+    this.poNumber = '';
+    this.referenceNo = 'System Generated';
+    this.businessPartnerName = '';
+    this.vehicleNo = '';
+    this.fromUnit = '';
+    this.kantaSlip = '';
+    this.department = '';
+    this.biltyNo = '';
+    this.store = '';
+    this.driverName = '';
+    this.driverCnic = '';
+    this.driverPhone = '';
+    this.weight = '';
+    this.location = '';
+    this.employee = '';
+    this.lines = [];
+    this.remarks = '';
+    this.submitted = false;
+    this.showBaseDocModal = false;
+    this.clearDraft();
   }
 
   scrollToSection(sectionId: string): void {
@@ -539,6 +726,7 @@ export class CreateIgpComponent implements OnInit {
     this.location = '';
     this.remarks = '';
     this.lines = [];
+    this.persistDraft();
   }
 
   openBaseDocumentModal(): void {
@@ -597,6 +785,7 @@ export class CreateIgpComponent implements OnInit {
         deleted: false,
       })) ?? [];
     this.hydrateLinesFromItemMaster();
+    this.persistDraft();
   }
 
   submitForm(): void {

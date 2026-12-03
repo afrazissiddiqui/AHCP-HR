@@ -18,6 +18,45 @@ import {
   sumSubmittedTotalDownTimeHours,
   sumSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
+import { isPayrollDraftSnapshot } from './payroll-draft';
+
+describe('isPayrollDraftSnapshot', () => {
+  const validDraft = {
+    remarks: 'October payroll',
+    fuelPriceAdjust: 0,
+    minimumWageAdjust: 37000,
+    selectedMonth: 10,
+    selectedYear: 2026,
+    selectedBranch: '',
+    searchText: '',
+    allApprovalsSelected: false,
+    approvalOverrides: [{ employeeId: 'employee-1', approved: true }],
+    rowEdits: [{ employeeId: 'employee-1', values: { bonus: 1200, arrears: 300 } }],
+  };
+
+  it('accepts a whitelisted payroll input snapshot', () => {
+    expect(isPayrollDraftSnapshot(validDraft)).toBe(true);
+  });
+
+  it('rejects employee records, catalog data, and unsupported row fields', () => {
+    expect(isPayrollDraftSnapshot({ ...validDraft, employeeSummaries: [{ EmployeeName: 'Sensitive' }] }))
+      .toBe(false);
+    expect(
+      isPayrollDraftSnapshot({
+        ...validDraft,
+        rowEdits: [
+          { employeeId: 'employee-1', values: { bonus: 1200 }, employeeName: 'Sensitive' },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      isPayrollDraftSnapshot({
+        ...validDraft,
+        rowEdits: [{ employeeId: 'employee-1', values: { unknownField: 1 } }],
+      }),
+    ).toBe(false);
+  });
+});
 
 describe('computeOvertimeRate', () => {
   it('calculates the hourly rate by dividing gross salary by 26 days and 8 hours', () => {

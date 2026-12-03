@@ -166,3 +166,26 @@
   color: #6a6d70;
   flex-shrink: 0;
 }
+.termination-draft-controls {
+  align-items: center;
+  color: #52606d;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+
+.termination-draft-button {
+  background: #fff;
+  border: 1px solid #c7cfd8;
+  border-radius: 4px;
+  color: #1f2933;
+  cursor: pointer;
+  font: inherit;
+  padding: 8px 14px;
+}
+
+.termination-draft-button:hover {
+  background: #f7f9fb;
+}

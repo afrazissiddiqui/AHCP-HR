@@ -65,7 +65,18 @@
 
 .comp-topbar__actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
+}
+
+.comp-draft-notice {
+  flex-shrink: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid #d6e8fa;
+  background: #eef6ff;
+  color: #24527a;
+  font-size: 13px;
 }
 
 .comp-subnav {

@@ -17,6 +17,19 @@
     </div>
   </div>
 
+  @if (draftSaved() && !editingApiId()) {
+    <div class="cjr-draft-banner" role="status">
+      <span>
+        @if (draftRestored()) {
+          A saved draft was restored. Changes are saved in this tab; passwords and selected files must be re-entered.
+        } @else {
+          Draft autosaving in this tab. Passwords and selected files are not included.
+        }
+      </span>
+      <button type="button" class="cjr-draft-clear" (click)="clearSavedDraft()">Clear saved copy</button>
+    </div>
+  }
+
   <div class="cjr-card cjr-form-card">
     <div class="scd-form-hero" aria-hidden="true">
       <div class="scd-form-hero__glow"></div>
@@ -1251,6 +1264,11 @@
     </div>
 
     <div class="cjr-actions-footer">
+      @if (!editingApiId()) {
+        <button type="button" class="btn-secondary cjr-cancel-btn" (click)="clearForm()" [disabled]="submitting()">
+          Clear form
+        </button>
+      }
       <button type="button" class="btn-secondary cjr-cancel-btn" (click)="back()" [disabled]="submitting()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M18 6L6 18M6 6l12 12" />

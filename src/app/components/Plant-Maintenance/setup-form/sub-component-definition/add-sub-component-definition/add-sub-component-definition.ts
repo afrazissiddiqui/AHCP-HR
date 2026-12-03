@@ -1,10 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AlertService } from '../../../../../services/alert.service';
+import { FormDraftService } from '../../../../../services/form-draft.service';
 import { formatApiErrorMessage } from '../../../../../utils/api-error.util';
+import { hasDraftStringFields, isDraftRecord, isDraftStringArray } from '../../../form-draft-validation';
 import { MachineSearchOption } from '../../plant-maintenance-machine.model';
 import { PlantMaintenanceMachineItemService } from '../../plant-maintenance-machine-item.service';
 import { SubComponentDefinitionService, SubComponentMachineRecord, MachineInput } from '../sub-component-definition.service';
@@ -25,6 +27,7 @@ export class AddSubComponentDefinitionComponent implements OnInit {
   private readonly subComponentService = inject(SubComponentDefinitionService);
   private readonly machineItemService = inject(PlantMaintenanceMachineItemService);
   private readonly alertService = inject(AlertService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -40,6 +43,8 @@ export class AddSubComponentDefinitionComponent implements OnInit {
   readonly location = signal('');
   readonly subComponents = signal<string[]>(['']);
   readonly isSaving = signal(false);
+  draftRestored = false;
+  draftSaved = false;
   readonly machineTypeOptions = MACHINE_TYPE_OPTIONS;
   readonly locationOptions = LOCATION_OPTIONS;
 
@@ -78,6 +83,7 @@ export class AddSubComponentDefinitionComponent implements OnInit {
   selectMachineFromSuggestion(machine: MachineSearchOption): void {
     this.closeIdSuggestions();
     this.populateFromMachine(machine);
+    this.scheduleDraftSave();
   }
 
   // --- Name suggestions and keyboard navigation ---
@@ -165,6 +171,16 @@ export class AddSubComponentDefinitionComponent implements OnInit {
 
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
+      const draft = this.formDraftService.loadDraft('plant-maintenance:sub-component:add', isSubComponentDraft);
+      if (draft) {
+        this.machineId.set(draft.machineId);
+        this.machineName.set(draft.machineName);
+        this.machineType.set(draft.machineType);
+        this.location.set(draft.location);
+        this.subComponents.set([...draft.subComponents]);
+        this.draftRestored = true;
+        this.draftSaved = true;
+      }
       return;
     }
 
@@ -186,6 +202,55 @@ export class AddSubComponentDefinitionComponent implements OnInit {
         void this.router.navigate(['/plant-maintenance/setup-form/sub-component-definition']);
       },
     });
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  private scheduleDraftSave(): void {
+    if (!this.isCreateMode()) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('plant-maintenance:sub-component:add', () => ({
+      machineId: this.machineId(),
+      machineName: this.machineName(),
+      machineType: this.machineType(),
+      location: this.location(),
+      subComponents: [...this.subComponents()],
+    }));
+    this.draftSaved = true;
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft('plant-maintenance:sub-component:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  async clearForm(): Promise<void> {
+    if (!this.isCreateMode() || this.isSaving()) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear machine form?',
+      'This will remove all entered machine and sub-component details.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.resetForm();
+    this.clearSavedDraft();
   }
 
   back(): void {
@@ -218,12 +283,14 @@ export class AddSubComponentDefinitionComponent implements OnInit {
 
   addSubComponent(): void {
     this.subComponents.update((list) => [...list, '']);
+    this.scheduleDraftSave();
   }
 
   removeSubComponent(index: number): void {
     this.subComponents.update((list) =>
       list.length > 1 ? list.filter((_, i) => i !== index) : [''],
     );
+    this.scheduleDraftSave();
   }
 
   trackByIndex(index: number): number {
@@ -330,6 +397,7 @@ export class AddSubComponentDefinitionComponent implements OnInit {
           'Success',
           'Sub Component Defination saved successfully.',
         );
+        this.formDraftService.clearDraft('plant-maintenance:sub-component:add');
       } catch (error) {
         void this.alertService.error(
           'Save Failed',
@@ -377,4 +445,20 @@ export class AddSubComponentDefinitionComponent implements OnInit {
     }
     return (LOCATION_OPTIONS as readonly string[]).includes(trimmed) ? trimmed : '';
   }
+}
+
+interface SubComponentDraft {
+  machineId: string;
+  machineName: string;
+  machineType: string;
+  location: string;
+  subComponents: string[];
+}
+
+function isSubComponentDraft(value: unknown): value is SubComponentDraft {
+  return (
+    isDraftRecord(value) &&
+    hasDraftStringFields(value, ['machineId', 'machineName', 'machineType', 'location']) &&
+    isDraftStringArray(value['subComponents'])
+  );
 }

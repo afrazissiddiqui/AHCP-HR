@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, computed, HostListener, inject, OnInit, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AlertService } from '../../../../services/alert.service';
@@ -9,6 +9,7 @@ import { DepartmentsPrService, DepartmentPr } from '../../../../services/departm
 import { WarehouseOption, WarehouseService } from '../../../../services/warehouse.service';
 import { formatApiErrorMessage, formatSapApiFailureMessage } from '../../../../utils/api-error.util';
 import { MiscellaneousLayoutService } from '../../miscellaneous-layout.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import { OitmItem } from '../../../../constants/oitm-items';
 import { OitmItemPickerDialogComponent } from '../../oitm-item-picker-dialog';
 import {
@@ -25,6 +26,56 @@ const RECEIPT_REASON_ACCOUNT_CODES: Record<string, string> = {
   'Msc CGS Receipts Issues': 'C01001000100920',
 };
 
+interface GoodReceiptDraft {
+  header: GoodReceiptHeader;
+  lines: GoodReceiptLine[];
+}
+
+function isGoodReceiptDraft(value: unknown): value is GoodReceiptDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  const header = draft['header'];
+  return (
+    !!header &&
+    typeof header === 'object' &&
+    ['branchId', 'branchName', 'remarks', 'postingDate', 'documentDate', 'dueDate', 'issueReceiptReason']
+      .every((field) => typeof (header as Record<string, unknown>)[field] === 'string') &&
+    Array.isArray(draft['lines']) &&
+    draft['lines'].every((line: unknown) => {
+      if (!line || typeof line !== 'object') {
+        return false;
+      }
+
+      const item = line as Record<string, unknown>;
+      return (
+        [
+          'itemCode',
+          'itemDescription',
+          'warehouse',
+          'batchNumber',
+          'manufacturingDate',
+          'expiryDate',
+          'binLocationAllocation',
+          'accountCode',
+          'uomCode',
+          'uomName',
+          'departmentsLocations',
+          'branch',
+        ].every((field) => typeof item[field] === 'string') &&
+        ['quantity', 'unitPrice', 'itemCost'].every((field) =>
+          typeof item[field] === 'number' || item[field] === null,
+        ) &&
+        ['baseEntry', 'baseLine'].every((field) =>
+          item[field] === undefined || typeof item[field] === 'string',
+        )
+      );
+    })
+  );
+}
+
 @Component({
   selector: 'app-add-good-receipt',
   standalone: true,
@@ -40,6 +91,7 @@ export class AddGoodReceipt implements OnInit {
   private readonly goodReceiptService = inject(GoodReceiptService);
   private readonly departmentsPrService = inject(DepartmentsPrService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly formDraftService = inject(FormDraftService);
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly saving = signal(false);
@@ -74,14 +126,70 @@ export class AddGoodReceipt implements OnInit {
       .map((line) => (line.quantity ?? 0) * (line.itemCost ?? 0))
       .reduce((sum, amount) => sum + amount, 0),
   );
+  draftRestored = false;
+  draftSaved = false;
 
   ngOnInit(): void {
+    const draft = this.formDraftService.loadDraft('miscellaneous:good-receipt:add', isGoodReceiptDraft);
+    if (draft) {
+      this.headerForm.set(draft.header);
+      this.contentLines.set(draft.lines);
+      this.draftRestored = true;
+      this.draftSaved = true;
+    }
+
     this.warehouseService.ensureLoaded().subscribe({
       next: (warehouses) => this.warehouseOptions.set(warehouses),
       error: () => this.warehouseOptions.set([]),
     });
     this.loadAccountCodeOptions();
     this.loadDepartmentOptions();
+  }
+
+  private scheduleDraftSave(): void {
+    this.formDraftService.scheduleSave('miscellaneous:good-receipt:add', () => ({
+      header: this.headerForm(),
+      lines: this.contentLines().map((line) => ({ ...line })),
+    }));
+    this.draftSaved = true;
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft('miscellaneous:good-receipt:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  async clearForm(): Promise<void> {
+    if (this.saving()) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear good receipt form?',
+      'This will remove all entered details and line items.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.headerForm.set(createEmptyGoodReceiptHeader());
+    this.contentLines.set([createEmptyGoodReceiptLine()]);
+    this.formDraftService.clearDraft('miscellaneous:good-receipt:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.loadAccountCodeOptions();
   }
 
   private loadAccountCodeOptions(): void {
@@ -123,6 +231,7 @@ export class AddGoodReceipt implements OnInit {
       branchName: selected.name,
     }));
     this.loadAccountCodeOptions();
+    this.scheduleDraftSave();
   }
 
   updateHeaderField(field: keyof GoodReceiptHeader, value: string): void {
@@ -137,18 +246,22 @@ export class AddGoodReceipt implements OnInit {
     if (field === 'documentDate' || field === 'postingDate' || field === 'dueDate') {
       this.loadAccountCodeOptions();
     }
+    this.scheduleDraftSave();
   }
 
   addContentLine(): void {
     this.contentLines.update((lines) => [...lines, this.createGoodReceiptLine()]);
+    this.scheduleDraftSave();
   }
 
   deleteContentLine(index: number): void {
     this.contentLines.update((lines) => lines.filter((_, i) => i !== index));
+    this.scheduleDraftSave();
   }
 
   updateContentLine(index: number, field: keyof GoodReceiptLine, value: string): void {
     this.contentLines.update((rows) => updateGoodReceiptLine(rows, index, field, value));
+    this.scheduleDraftSave();
   }
 
   formatAmount(value: number): string {
@@ -341,6 +454,7 @@ export class AddGoodReceipt implements OnInit {
     });
 
     this.itemPickerRowIndex.set(null);
+    this.scheduleDraftSave();
   }
 
   save(): void {
@@ -395,6 +509,9 @@ export class AddGoodReceipt implements OnInit {
           return;
         }
 
+        this.formDraftService.clearDraft('miscellaneous:good-receipt:add');
+        this.draftRestored = false;
+        this.draftSaved = false;
         const docEntry = response?.docEntry ?? response?.data?.['docEntry'];
         const message =
           response?.message?.trim() ||

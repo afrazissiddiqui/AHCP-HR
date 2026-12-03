@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -9,11 +9,17 @@ import {
 } from '../../../../gate-pass/gate-pass-item-master.service';
 import { GatePassItemSearchInputComponent } from '../../../../gate-pass/item-search-input/item-search-input';
 import { AlertService } from '../../../../../services/alert.service';
+import { FormDraftService } from '../../../../../services/form-draft.service';
 import {
   ApplicationFormRecord,
   ApplicationFormService,
 } from '../../../../../services/application-form.service';
 import { formatApiErrorMessage } from '../../../../../utils/api-error.util';
+import {
+  hasDraftStringFields,
+  hasNoDraftFileContents,
+  isDraftRecord,
+} from '../../../form-draft-validation';
 import { MachineSearchOption } from '../../plant-maintenance-machine.model';
 import { PlantMaintenanceMachineItemService } from '../../plant-maintenance-machine-item.service';
 import {
@@ -108,6 +114,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
   private readonly machineItemService = inject(PlantMaintenanceMachineItemService);
   private readonly itemMasterService = inject(GatePassItemMasterService);
   private readonly alertService = inject(AlertService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly applicationFormService = inject(ApplicationFormService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -130,6 +137,8 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
   readonly durationDays = signal<number | null>(null);
   readonly spareParts = signal<PlantMaintenanceMasterSparePartLine[]>([]);
   readonly isSaving = signal(false);
+  draftRestored = false;
+  draftSaved = false;
   readonly components = signal<PlantMaintenanceMasterComponent[]>([]);
   readonly availableActivityRecords = signal<MaintenanceActivityMachineRecord[]>([]);
   readonly hasLoadedActivityData = signal(false);
@@ -200,6 +209,13 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
 
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
+      const draft = this.formDraftService.loadDraft(
+        'plant-maintenance:master:add',
+        isPlantMaintenanceMasterDraft,
+      );
+      if (draft) {
+        this.restoreDraft(draft);
+      }
       return;
     }
 
@@ -222,6 +238,98 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
         }
       },
     });
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  private scheduleDraftSave(): void {
+    if (!this.isCreateMode()) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('plant-maintenance:master:add', () => ({
+      machineId: this.machineId(),
+      machineName: this.machineName(),
+      machineType: this.machineType(),
+      location: this.location(),
+      maintenanceNature: this.maintenanceNature(),
+      plantMaintenanceFrequency: this.plantMaintenanceFrequency(),
+      plantMaintenanceType: this.plantMaintenanceType(),
+      startDate: this.startDate(),
+      endDate: this.endDate(),
+      durationDays: this.durationDays(),
+      spareParts: this.spareParts().map((part) => ({ ...part })),
+      components: this.components().map((component) => ({
+        name: component.name,
+        inspectionLines: component.inspectionLines.map((line) => ({
+          itemsToBeInspected: line.itemsToBeInspected,
+          whatToCheck: line.whatToCheck,
+          replacement: line.replacement,
+          replacementItems: line.replacementItems.map((item) => ({ ...item })),
+          instructions: line.instructions,
+          status: line.status,
+          employee: line.employee,
+          recommendation: line.recommendation,
+        })),
+      })),
+    }));
+    this.draftSaved = true;
+  }
+
+  private restoreDraft(draft: PlantMaintenanceMasterDraft): void {
+    this.machineId.set(draft.machineId);
+    this.machineName.set(draft.machineName);
+    this.machineType.set(draft.machineType);
+    this.location.set(draft.location);
+    this.maintenanceNature.set(draft.maintenanceNature);
+    this.plantMaintenanceFrequency.set(draft.plantMaintenanceFrequency);
+    this.plantMaintenanceType.set(draft.plantMaintenanceType);
+    this.startDate.set(draft.startDate);
+    this.endDate.set(draft.endDate);
+    this.durationDays.set(draft.durationDays);
+    this.spareParts.set(draft.spareParts.map((part) => ({ ...part })));
+    this.components.set(draft.components.map((component) => ({
+      name: component.name,
+      inspectionLines: component.inspectionLines.map((line) => ({
+        ...line,
+        replacementItems: line.replacementItems.map((item) => ({ ...item })),
+        attachments: [],
+      })),
+    })));
+    this.draftRestored = true;
+    this.draftSaved = true;
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft('plant-maintenance:master:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  async clearForm(): Promise<void> {
+    if (!this.isCreateMode() || this.isSaving()) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear maintenance form?',
+      'This will remove all entered maintenance details and inspection results.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.resetForm();
+    this.clearSavedDraft();
   }
 
   hasLoadedComponents(): boolean {
@@ -389,6 +497,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
     const displayValue = employee.EmployeeName.trim() || employee.EmployeeCode.trim();
     this.updateInspectionLine(componentIndex, lineIndex, 'employee', displayValue);
     this.employeeSuggestionsOpen.set(null);
+    this.scheduleDraftSave();
   }
 
   onReplacementChange(componentIndex: number, lineIndex: number, value: string): void {
@@ -419,6 +528,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
         return { ...component, inspectionLines };
       }),
     );
+    this.scheduleDraftSave();
   }
 
   addReplacementRow(componentIndex: number, lineIndex: number): void {
@@ -438,6 +548,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
         return { ...component, inspectionLines };
       }),
     );
+    this.scheduleDraftSave();
   }
 
   removeReplacementRow(
@@ -463,6 +574,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
         return { ...component, inspectionLines };
       }),
     );
+    this.scheduleDraftSave();
   }
 
   updateReplacementRow(
@@ -530,6 +642,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
         return { ...component, inspectionLines };
       }),
     );
+    this.scheduleDraftSave();
   }
 
   addInspectionLine(componentIndex: number): void {
@@ -546,6 +659,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
           : component,
       ),
     );
+    this.scheduleDraftSave();
   }
 
   removeInspectionLine(componentIndex: number, lineIndex: number): void {
@@ -564,6 +678,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
         return { ...component, inspectionLines };
       }),
     );
+    this.scheduleDraftSave();
   }
 
   addComponent(): void {
@@ -571,6 +686,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
       return;
     }
     this.components.update((list) => [...list, createEmptyComponent()]);
+    this.scheduleDraftSave();
   }
 
   removeComponent(componentIndex: number): void {
@@ -580,6 +696,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
     this.components.update((list) =>
       list.length > 1 ? list.filter((_, i) => i !== componentIndex) : [createEmptyComponent()],
     );
+    this.scheduleDraftSave();
   }
 
   trackByIndex(index: number): number {
@@ -687,6 +804,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
     this.closeIdSuggestions();
     this.closeNameSuggestions();
     this.populateFromMachine(machine);
+    this.scheduleDraftSave();
   }
 
   resetForm(): void {
@@ -892,6 +1010,7 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
           'Success',
           'Plant Maintenance Master Form saved successfully.',
         );
+        this.formDraftService.clearDraft('plant-maintenance:master:add');
       }
 
       void this.router.navigate(['/plant-maintenance/main-form/plant-maintenance-master-form']);
@@ -1219,4 +1338,99 @@ export class AddPlantMaintenanceMasterFormComponent implements OnInit {
       inspectionLines: [createEmptyInspectionLine()],
     };
   }
+
+}
+
+type PlantMaintenanceMasterDraftLine = Omit<PlantMaintenanceMasterInspectionLine, 'attachments'>;
+
+interface PlantMaintenanceMasterDraft {
+  machineId: string;
+  machineName: string;
+  machineType: string;
+  location: string;
+  maintenanceNature: string;
+  plantMaintenanceFrequency: string;
+  plantMaintenanceType: string;
+  startDate: string;
+  endDate: string;
+  durationDays: number | null;
+  spareParts: PlantMaintenanceMasterSparePartLine[];
+  components: Array<{
+    name: string;
+    inspectionLines: PlantMaintenanceMasterDraftLine[];
+  }>;
+}
+
+function isPlantMaintenanceMasterDraft(value: unknown): value is PlantMaintenanceMasterDraft {
+  if (
+    !isDraftRecord(value) ||
+    !hasNoDraftFileContents(value) ||
+    !hasDraftStringFields(value, [
+      'machineId',
+      'machineName',
+      'machineType',
+      'location',
+      'maintenanceNature',
+      'plantMaintenanceFrequency',
+      'plantMaintenanceType',
+      'startDate',
+      'endDate',
+    ]) ||
+    !(value['durationDays'] === null ||
+      (typeof value['durationDays'] === 'number' && Number.isFinite(value['durationDays']))) ||
+    !Array.isArray(value['spareParts']) ||
+    !Array.isArray(value['components'])
+  ) {
+    return false;
+  }
+
+  const validSpareParts = value['spareParts'].every(
+    (part) =>
+      isDraftRecord(part) &&
+      hasDraftStringFields(part, [
+        'sparePartId',
+        'sparePartDescription',
+        'warehouseCode',
+        'uomCode',
+      ]) &&
+      (part['quantity'] === null ||
+        (typeof part['quantity'] === 'number' && Number.isFinite(part['quantity']))),
+  );
+  const validComponents = value['components'].every((component) => {
+    if (
+      !isDraftRecord(component) ||
+      typeof component['name'] !== 'string' ||
+      !Array.isArray(component['inspectionLines'])
+    ) {
+      return false;
+    }
+
+    return component['inspectionLines'].every((line) => {
+      if (
+        !isDraftRecord(line) ||
+        !hasDraftStringFields(line, [
+          'itemsToBeInspected',
+          'whatToCheck',
+          'replacement',
+          'instructions',
+          'status',
+          'employee',
+          'recommendation',
+        ]) ||
+        !Array.isArray(line['replacementItems'])
+      ) {
+        return false;
+      }
+
+      return line['replacementItems'].every(
+        (item) =>
+          isDraftRecord(item) &&
+          hasDraftStringFields(item, ['itemCode', 'itemName']) &&
+          (item['quantity'] === null ||
+            (typeof item['quantity'] === 'number' && Number.isFinite(item['quantity']))),
+      );
+    });
+  });
+
+  return validSpareParts && validComponents;
 }

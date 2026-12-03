@@ -9,6 +9,13 @@
         <p class="mad-page-subtitle">{{ pageSubtitle }}</p>
       </div>
     </div>
+    <div class="hr-draft-controls" *ngIf="!editingId">
+      <div *ngIf="draftRestored || draftSaved" class="form-draft-notice" role="status" aria-live="polite">
+        <span>{{ draftRestored ? 'Recovered an unsaved draft.' : 'Draft saved in this tab.' }}</span>
+        <button type="button" class="btn-secondary" (click)="clearSavedDraft()">Clear saved copy</button>
+      </div>
+      <button type="button" class="btn-secondary" (click)="clearForm()">Clear form</button>
+    </div>
   </div>
 
   <div class="cjr-card cjr-form-card">

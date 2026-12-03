@@ -13,6 +13,52 @@
   position: relative;
 }
 
+.igp-draft-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: #166534;
+  font-size: 12px;
+}
+
+.igp-draft-notice button {
+  padding: 5px 10px;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  background: #f0fdf4;
+  color: #1d4ed8;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.igp-draft-notice button:hover {
+  border-color: #86efac;
+  background: #dcfce7;
+}
+
+.igp-draft-notice button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.igp-add-page .igp-clear-form-btn,
+.ogp-add-page .igp-clear-form-btn,
+.agp-add-page .igp-clear-form-btn {
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.igp-add-page .igp-clear-form-btn:hover:not(:disabled),
+.ogp-add-page .igp-clear-form-btn:hover:not(:disabled),
+.agp-add-page .igp-clear-form-btn:hover:not(:disabled) {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
 .igp-add-page .cjr-personal-grid,
 .ogp-add-page .cjr-personal-grid,
 .agp-add-page .cjr-personal-grid {

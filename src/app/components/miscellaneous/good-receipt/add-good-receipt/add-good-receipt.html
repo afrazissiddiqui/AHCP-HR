@@ -6,6 +6,12 @@
       </button>
       <h1 class="sir-page-title">{{ pageTitle() }}</h1>
     </div>
+    @if (draftSaved) {
+      <div class="sir-draft-controls" role="status">
+        <span>{{ draftRestored ? 'Recovered saved draft' : 'Draft saved in this tab' }}</span>
+        <button type="button" class="sir-secondary-button" (click)="clearSavedDraft()">Clear saved copy</button>
+      </div>
+    }
   </header>
 
   <div class="sir-page-content">
@@ -239,6 +245,9 @@
           </div>
         </div>
         <div class="sir-form-actions">
+          <button type="button" class="sir-secondary-button" [disabled]="saving()" (click)="clearForm()">
+            Clear form
+          </button>
           <button type="button" class="sir-primary-button" [disabled]="saving()" (click)="save()">
             {{ saving() ? 'Saving…' : 'Save' }}
           </button>

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, firstValueFrom } from 'rxjs';
@@ -31,6 +31,7 @@ import { OpenBaseDocument } from '../../open-base-documents.service';
 import { ApplicationFormService } from '../../../../services/application-form.service';
 import { AuthService } from '../../../../services/auth.service';
 import { WarehouseService } from '../../../../services/warehouse.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 
 const AGP_TYPE = 'Article Gate Pass';
 const MAX_REFERENCE_RETRY = 3;
@@ -53,6 +54,101 @@ function normalizeReturnStatus(status: unknown, returnDate: string): 'Yes' | 'No
     return 'No';
   }
   return returnDate.trim() ? 'Yes' : 'No';
+}
+
+interface AgpDraft {
+  type: string;
+  documentDate: string;
+  businessPartnerCode: string;
+  baseDocNo: string;
+  businessPartnerName: string;
+  vehicleNo: string;
+  reasonForMovement: string;
+  natureOfItem: string;
+  natureOfRepair: string;
+  requestingEmployee: string;
+  requestingDepartment: string;
+  requestedBy: string;
+  issuedTo: string;
+  articleOutDate: string;
+  articleReturnedDate: string;
+  issueResolved: 'Yes' | 'No';
+  returnStatus: 'Yes' | 'No';
+  warrantyClaimable: 'Yes' | 'No';
+  warrantyStartDate: string;
+  warrantyDuration: string;
+  warrantyExpiryDate: string;
+  location: string;
+  store: string;
+  kantaSlip: string;
+  driverName: string;
+  driverCnic: string;
+  driverPhone: string;
+  biltyNo: string;
+  weight: string;
+  headOfSupplyChainApproval: boolean;
+  lines: AgpLineItem[];
+  remarks: string;
+}
+
+const AGP_DRAFT_STRING_FIELDS: Array<keyof Omit<AgpDraft, 'lines' | 'issueResolved' | 'returnStatus' | 'warrantyClaimable' | 'headOfSupplyChainApproval'>> = [
+  'type',
+  'documentDate',
+  'businessPartnerCode',
+  'baseDocNo',
+  'businessPartnerName',
+  'vehicleNo',
+  'reasonForMovement',
+  'natureOfItem',
+  'natureOfRepair',
+  'requestingEmployee',
+  'requestingDepartment',
+  'requestedBy',
+  'issuedTo',
+  'articleOutDate',
+  'articleReturnedDate',
+  'warrantyStartDate',
+  'warrantyDuration',
+  'warrantyExpiryDate',
+  'location',
+  'store',
+  'kantaSlip',
+  'driverName',
+  'driverCnic',
+  'driverPhone',
+  'biltyNo',
+  'weight',
+  'remarks',
+];
+
+function isAgpDraft(value: unknown): value is AgpDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  return (
+    AGP_DRAFT_STRING_FIELDS.every((field) => typeof draft[field] === 'string') &&
+    ['issueResolved', 'returnStatus', 'warrantyClaimable'].every(
+      (field) => draft[field] === 'Yes' || draft[field] === 'No',
+    ) &&
+    typeof draft['headOfSupplyChainApproval'] === 'boolean' &&
+    Array.isArray(draft['lines']) &&
+    draft['lines'].every((line: unknown) => {
+      if (!line || typeof line !== 'object') {
+        return false;
+      }
+
+      const item = line as Record<string, unknown>;
+      return (
+        ['itemCode', 'itemName', 'vendor', 'taxCode', 'requiredDate', 'oitmCode', 'serialNumbers', 'category', 'packingCondition', 'productQuality', 'uom', 'info', 'remarks']
+          .every((field) => typeof item[field] === 'string') &&
+        typeof item['qtySent'] === 'number' &&
+        typeof item['qtyReceived'] === 'number' &&
+        typeof item['deleted'] === 'boolean'
+      );
+    })
+  );
 }
 
 @Component({
@@ -124,6 +220,8 @@ export class CreateAgpComponent implements OnInit {
 
   lines: AgpLineItem[] = [];
   remarks = '';
+  draftRestored = false;
+  draftSaved = false;
   loading = false;
   submitting = false;
   showBaseDocModal = false;
@@ -145,6 +243,7 @@ export class CreateAgpComponent implements OnInit {
     private readonly authService: AuthService,
     private readonly warehouseService: WarehouseService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {
     const d = new Date();
     this.documentDate = d.toISOString().slice(0, 10);
@@ -165,6 +264,7 @@ export class CreateAgpComponent implements OnInit {
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.restoreDraft();
       this.assignNextReferenceNo();
       this.loadSignedInUserDetails();
       return;
@@ -212,6 +312,82 @@ export class CreateAgpComponent implements OnInit {
   private assignNextReferenceNo(): void {
     // The number is allocated only when the document is submitted.
     this.referenceNo = 'System Generated';
+  }
+
+  private createDraft(): AgpDraft {
+    return {
+      type: this.type,
+      documentDate: this.documentDate,
+      businessPartnerCode: this.businessPartnerCode,
+      baseDocNo: this.baseDocNo,
+      businessPartnerName: this.businessPartnerName,
+      vehicleNo: this.vehicleNo,
+      reasonForMovement: this.reasonForMovement,
+      natureOfItem: this.natureOfItem,
+      natureOfRepair: this.natureOfRepair,
+      requestingEmployee: this.requestingEmployee,
+      requestingDepartment: this.requestingDepartment,
+      requestedBy: this.requestedBy,
+      issuedTo: this.issuedTo,
+      articleOutDate: this.articleOutDate,
+      articleReturnedDate: this.articleReturnedDate,
+      issueResolved: this.issueResolved,
+      returnStatus: this.returnStatus,
+      warrantyClaimable: this.warrantyClaimable,
+      warrantyStartDate: this.warrantyStartDate,
+      warrantyDuration: this.warrantyDuration,
+      warrantyExpiryDate: this.warrantyExpiryDate,
+      location: this.location,
+      store: this.store,
+      kantaSlip: this.kantaSlip,
+      driverName: this.driverName,
+      driverCnic: this.driverCnic,
+      driverPhone: this.driverPhone,
+      biltyNo: this.biltyNo,
+      weight: this.weight,
+      headOfSupplyChainApproval: this.headOfSupplyChainApproval,
+      lines: this.lines.map((line) => ({ ...line })),
+      remarks: this.remarks,
+    };
+  }
+
+  private restoreDraft(): void {
+    const draft = this.formDraftService.loadDraft('gate-pass:agp:add', isAgpDraft);
+    if (draft) {
+      Object.assign(this, draft);
+      this.attachmentFileName = '';
+      this.draftRestored = true;
+      this.draftSaved = true;
+    }
+  }
+
+  private persistDraft(): void {
+    if (this.editingId) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('gate-pass:agp:add', () => this.createDraft());
+    this.draftSaved = true;
+  }
+
+  private clearDraft(): void {
+    this.formDraftService.clearDraft('gate-pass:agp:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.persistDraft();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.persistDraft();
+  }
+
+  clearSavedDraft(): void {
+    this.clearDraft();
   }
 
   private async ensureUniqueReferenceNo(): Promise<string> {
@@ -266,6 +442,7 @@ export class CreateAgpComponent implements OnInit {
       }
 
       this.referenceNo = allocatedReferenceNo;
+      this.clearDraft();
       this.cdr.detectChanges();
       await this.alertService.successAndWait('Success', response?.message || 'AGP record saved successfully.');
       this.agpService.fetchArticleGatePasses().subscribe();
@@ -386,15 +563,18 @@ export class CreateAgpComponent implements OnInit {
 
   addLine(): void {
     this.lines = [...this.lines, createEmptyAgpLineItem()];
+    this.persistDraft();
   }
 
   removeLine(index: number): void {
     this.lines = this.lines.filter((_, lineIndex) => lineIndex !== index);
+    this.persistDraft();
   }
 
   applyItemMaster(line: AgpLineItem, item: GatePassItemMaster): void {
     this.itemMasterService.applyToLine(line, item);
     line.oitmCode = item.itemCode;
+    this.persistDraft();
   }
 
   private hydrateLinesFromItemMaster(): void {
@@ -411,6 +591,7 @@ export class CreateAgpComponent implements OnInit {
   applyBusinessPartner(partner: GatePassBusinessPartner): void {
     this.businessPartnerCode = partner.code;
     this.businessPartnerName = partner.name;
+    this.persistDraft();
   }
 
   onDriverCnicChange(value: string): void {
@@ -493,6 +674,7 @@ export class CreateAgpComponent implements OnInit {
     this.headOfSupplyChainApproval = false;
     this.remarks = '';
     this.lines = [];
+    this.persistDraft();
   }
 
   openBaseDocumentModal(): void {
@@ -564,6 +746,7 @@ export class CreateAgpComponent implements OnInit {
         deleted: false,
       })) ?? [];
     this.hydrateLinesFromItemMaster();
+    this.persistDraft();
   }
 
   onWarrantyClaimableChange(): void {
@@ -595,6 +778,62 @@ export class CreateAgpComponent implements OnInit {
 
   back(): void {
     void this.router.navigateByUrl('/gate-pass/agp');
+  }
+
+  async clearForm(): Promise<void> {
+    if (this.editingId || this.loading || this.submitting) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear AGP form?',
+      'This will remove all entered details and line items. The attachment must be selected again after clearing.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.type = 'Purchase Order';
+    this.documentDate = new Date().toISOString().slice(0, 10);
+    this.businessPartnerCode = '';
+    this.baseDocNo = '';
+    this.referenceNo = 'System Generated';
+    this.businessPartnerName = '';
+    this.vehicleNo = '';
+    this.reasonForMovement = '';
+    this.natureOfItem = '';
+    this.natureOfRepair = '';
+    this.requestingEmployee = '';
+    this.requestingDepartment = '';
+    this.requestedBy = '';
+    this.issuedTo = '';
+    this.articleOutDate = '';
+    this.articleReturnedDate = '';
+    this.issueResolved = 'No';
+    this.returnStatus = 'No';
+    this.warrantyClaimable = 'No';
+    this.warrantyStartDate = '';
+    this.warrantyDuration = '';
+    this.warrantyExpiryDate = '';
+    this.location = '';
+    this.store = '';
+    this.kantaSlip = '';
+    this.driverName = '';
+    this.driverCnic = '';
+    this.driverPhone = '';
+    this.biltyNo = '';
+    this.weight = '';
+    this.attachmentFileName = '';
+    this.headOfSupplyChainApproval = false;
+    this.lines = [];
+    this.remarks = '';
+    this.showBaseDocModal = false;
+    const attachmentInput = document.getElementById('agp-attachment') as HTMLInputElement | null;
+    if (attachmentInput) {
+      attachmentInput.value = '';
+    }
+    this.clearDraft();
   }
 
   scrollToSection(sectionId: string): void {

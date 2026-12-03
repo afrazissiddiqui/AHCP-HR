@@ -6,6 +6,12 @@
       </button>
       <h1>{{ pageTitle }}</h1>
     </div>
+    @if (!editingId && draftSaved) {
+      <div class="termination-draft-controls" role="status">
+        <span>{{ draftRestored ? 'Recovered saved draft' : 'Draft saved in this tab' }}</span>
+        <button type="button" class="termination-draft-button" (click)="clearSavedDraft()">Clear saved copy</button>
+      </div>
+    }
   </div>
 
   <div class="cjr-card cjr-form-card">
@@ -351,6 +357,9 @@
     </div>
 
     <div class="cjr-actions-footer">
+      @if (!editingId) {
+        <button type="button" class="termination-draft-button" (click)="clearForm()">Clear form</button>
+      }
       <button type="button" class="cjr-submit-btn" (click)="save()">
         <span class="cjr-submit-icon">✓</span> {{ submitButtonLabel }}
       </button>

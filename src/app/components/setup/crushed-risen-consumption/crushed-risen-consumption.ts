@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AlertService } from '../../../services/alert.service';
 import { AuthService } from '../../../services/auth.service';
+import { FormDraftService } from '../../../services/form-draft.service';
 import {
   CrushedRisenConsumptionAddPayload,
   CrushedRisenConsumptionDetail,
@@ -43,6 +44,42 @@ interface CrushedRisenConsumptionLine {
   crushedRisenConsumption: number | string | null;
 }
 
+interface CrushedRisenConsumptionDraft {
+  header: CrushedRisenConsumptionHeader;
+  lines: CrushedRisenConsumptionLine[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCrushedRisenConsumptionDraft(value: unknown): value is CrushedRisenConsumptionDraft {
+  if (!isRecord(value) || !isRecord(value['header']) || !Array.isArray(value['lines'])) {
+    return false;
+  }
+
+  const header = value['header'];
+  const stringFields = [
+    'series', 'signedUser', 'remark', 'itemNameFromProduction', 'documentNumberFromProduction',
+    'status', 'itemCodeFromProduction', 'productDocEntry', 'crcNumber', 'createDate', 'createTime',
+  ];
+  if (!stringFields.every((field) => typeof header[field] === 'string') ||
+      !['', 'Yes', 'No'].includes(String(header['cancel']))) {
+    return false;
+  }
+
+  return value['lines'].length <= 1000 && value['lines'].every((line: unknown) => {
+    if (!isRecord(line)) {
+      return false;
+    }
+    return ['machineId', 'machineName', 'moldNumberFromProductionOrder', 'cavityNumberFromProductionOrder', 'employeeShift']
+      .every((field) => typeof line[field] === 'string') &&
+      (line['crushedRisenConsumption'] === null ||
+        typeof line['crushedRisenConsumption'] === 'string' ||
+        (typeof line['crushedRisenConsumption'] === 'number' && Number.isFinite(line['crushedRisenConsumption'])));
+  });
+}
+
 @Component({
   selector: 'app-crushed-risen-consumption',
   imports: [CommonModule, FormsModule, PageToolbarComponent],
@@ -56,13 +93,14 @@ export class CrushedRisenConsumptionComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
   private readonly consumptionService = inject(CrushedRisenConsumptionService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly oitmItemsService = inject(OitmItemsService);
   private readonly receiptFromProductionService = inject(ReceiptFromProductionService);
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly saving = signal(false);
   readonly loadingRecord = signal(false);
-  readonly editingId = signal<number | null>(null);
+  readonly editingId = signal<number | null>(this.readEditingId());
   readonly isEditing = computed(() => this.editingId() !== null);
   readonly productionOrders = signal<ProductionOrderRecord[]>([]);
   readonly productionOrdersLoading = signal(false);
@@ -114,12 +152,34 @@ export class CrushedRisenConsumptionComponent implements OnInit {
     createTime: this.getTimeValue(),
   });
   readonly contentLines = signal<CrushedRisenConsumptionLine[]>([this.createEmptyLine()]);
+  readonly draftRecovered = signal(false);
+  private skipNextDraftSave = false;
+
+  constructor() {
+    effect(() => {
+      const editing = this.editingId();
+      const header = this.headerForm();
+      const lines = this.contentLines();
+      if (editing !== null || this.skipNextDraftSave) {
+        this.skipNextDraftSave = false;
+        return;
+      }
+      this.formDraftService.scheduleSave('misc-crushed-risen-consumption', () => ({ header, lines }));
+    });
+  }
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (Number.isInteger(id) && id > 0) {
       this.editingId.set(id);
       this.loadRecordForEditing(id);
+    } else {
+      const draft = this.formDraftService.loadDraft('misc-crushed-risen-consumption', isCrushedRisenConsumptionDraft);
+      if (draft) {
+        this.headerForm.set(draft.header);
+        this.contentLines.set(draft.lines);
+        this.draftRecovered.set(true);
+      }
     }
 
     this.oitmItemsService.ensureLoaded().subscribe({
@@ -275,6 +335,7 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
+          this.formDraftService.clearDraft('misc-crushed-risen-consumption');
           void this.alertService.success('Saved', 'Crushed Risen Consumption saved successfully.');
           this.backToPurchaseRequest();
         },
@@ -405,6 +466,42 @@ export class CrushedRisenConsumptionComponent implements OnInit {
       employeeShift: '',
       crushedRisenConsumption: null,
     };
+  }
+
+  private readEditingId(): number | null {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }
+
+  async clearForm(): Promise<void> {
+    const result = await this.alertService.confirm('Clear form?', 'This will remove all entered Crushed Risen Consumption data.');
+    if (!result?.isConfirmed) {
+      return;
+    }
+
+    this.skipNextDraftSave = true;
+    this.formDraftService.clearDraft('misc-crushed-risen-consumption');
+    this.draftRecovered.set(false);
+    this.headerForm.set({
+      series: '',
+      signedUser: this.authService.getSessionUser()?.name ?? '',
+      remark: '',
+      itemNameFromProduction: '',
+      documentNumberFromProduction: '',
+      cancel: '',
+      status: 'Open',
+      itemCodeFromProduction: '',
+      productDocEntry: '',
+      crcNumber: '',
+      createDate: this.getDateValue(),
+      createTime: this.getTimeValue(),
+    });
+    this.contentLines.set([this.createEmptyLine()]);
+  }
+
+  clearSavedCopy(): void {
+    this.formDraftService.clearDraft('misc-crushed-risen-consumption');
+    this.draftRecovered.set(false);
   }
 
   private normalizeEmployeeShift(value: string): string {

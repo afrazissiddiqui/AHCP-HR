@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AlertService } from '../../../../services/alert.service';
 import { AuthService } from '../../../../services/auth.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import { WarehouseOption, WarehouseService } from '../../../../services/warehouse.service';
 import { OitmItemsService } from '../../../../services/oitm-items.service';
 import { OitmItem } from '../../../../constants/oitm-items';
@@ -13,6 +14,56 @@ import { PageToolbarComponent } from '../../../page-toolbar/page-toolbar';
 import { ReceiptFromProductionHeader, ReceiptFromProductionLine, createEmptyReceiptFromProductionHeader, createEmptyReceiptFromProductionLine } from '../receipt-from-production.model';
 import { buildCreateReceiptFromProductionPayload, ProductionOrderRecord, ReceiptFromProductionService } from '../receipt-from-production.service';
 import { formatApiErrorMessage, formatSapApiFailureMessage } from '../../../../utils/api-error.util';
+
+interface ReceiptFromProductionDraft {
+  header: ReceiptFromProductionHeader;
+  lines: ReceiptFromProductionLine[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNullableNumber(value: unknown): boolean {
+  return value === null || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function isReceiptFromProductionDraft(value: unknown): value is ReceiptFromProductionDraft {
+  if (!isRecord(value) || !isRecord(value['header']) || !Array.isArray(value['lines'])) {
+    return false;
+  }
+
+  const header = value['header'];
+  const headerStrings = [
+    'branchId', 'branchName', 'remarks', 'documentDate', 'dueDate', 'productionTime',
+  ];
+  const optionalHeaderStrings = [
+    'warehouse', 'machineId', 'machineName', 'shift', 'moldNumber', 'cavityNumber',
+    'customerCode', 'customerName', 'documentTaxStatus', 'baseProductionOrderDocEntry',
+    'baseProductionOrderDocNum',
+  ];
+  if (!headerStrings.every((field) => typeof header[field] === 'string') ||
+      !optionalHeaderStrings.every((field) => header[field] === undefined || typeof header[field] === 'string') ||
+      (header['noBinReceived'] !== undefined && header['noBinReceived'] !== null && typeof header['noBinReceived'] !== 'string') ||
+      value['lines'].length > 1000) {
+    return false;
+  }
+
+  const stringFields = [
+    'orderNo', 'seriesNo', 'itemCode', 'itemDescription', 'warehouse', 'binLocation',
+    'allocation', 'uomCode', 'uomName', 'departmentLocation', 'branch', 'byProduct',
+    'batchNumber', 'legacyBatch', 'existingBatch', 'manufacturingDate', 'expiryDate',
+  ];
+  const optionalStringFields = ['baseEntry', 'baseLine'];
+  return value['lines'].every((line: unknown) =>
+    isRecord(line) &&
+    stringFields.every((field) => typeof line[field] === 'string') &&
+    optionalStringFields.every((field) => line[field] === undefined || typeof line[field] === 'string') &&
+    (line['transactionType'] === 'Complete' || line['transactionType'] === 'Reject') &&
+    ['quantity', 'unitPrice', 'itemCost', 'plannedQty', 'completedQty', 'quantityPerJumboCtn', 'jumboCartons']
+      .every((field) => isNullableNumber(line[field])) &&
+    typeof line['refilling'] === 'boolean');
+}
 
 @Component({
   selector: 'app-add-receipt-from-production',
@@ -25,6 +76,7 @@ export class AddReceiptFromProduction implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly alertService = inject(AlertService);
   private readonly receiptService = inject(ReceiptFromProductionService);
   private readonly warehouseService = inject(WarehouseService);
@@ -131,12 +183,36 @@ export class AddReceiptFromProduction implements OnInit {
 
   readonly headerForm = signal<ReceiptFromProductionHeader>(createEmptyReceiptFromProductionHeader());
   readonly contentLines = signal<ReceiptFromProductionLine[]>([createEmptyReceiptFromProductionLine()]);
+  readonly draftRecovered = signal(false);
+  private skipNextDraftSave = false;
 
   readonly branchOptions = signal([
     { code: '1', name: 'AHCP_Peshawar' },
     { code: '2', name: 'AHCP_HO' },
     { code: '3', name: 'AHCP_Faisalabad' },
   ]);
+
+  constructor() {
+    if (this.editingId() === null) {
+      const draft = this.formDraftService.loadDraft('misc-receipt-from-production', isReceiptFromProductionDraft);
+      if (draft) {
+        this.headerForm.set(draft.header);
+        this.contentLines.set(draft.lines);
+        this.draftRecovered.set(true);
+      }
+    }
+
+    effect(() => {
+      const editing = this.editingId();
+      const header = this.headerForm();
+      const lines = this.contentLines();
+      if (editing !== null || this.skipNextDraftSave) {
+        this.skipNextDraftSave = false;
+        return;
+      }
+      this.formDraftService.scheduleSave('misc-receipt-from-production', () => ({ header, lines }));
+    });
+  }
 
   ngOnInit(): void {
     this.warehouseService.ensureLoaded().subscribe({
@@ -337,6 +413,25 @@ export class AddReceiptFromProduction implements OnInit {
     );
   }
 
+  async clearForm(): Promise<void> {
+    const result = await this.alertService.confirm('Clear form?', 'This will remove all entered Receipt from Production data.');
+    if (!result?.isConfirmed) {
+      return;
+    }
+
+    this.skipNextDraftSave = true;
+    this.formDraftService.clearDraft('misc-receipt-from-production');
+    this.draftRecovered.set(false);
+    this.headerForm.set(createEmptyReceiptFromProductionHeader());
+    this.contentLines.set([createEmptyReceiptFromProductionLine()]);
+    this.selectedProductionOrder.set(null);
+  }
+
+  clearSavedCopy(): void {
+    this.formDraftService.clearDraft('misc-receipt-from-production');
+    this.draftRecovered.set(false);
+  }
+
   openProductionOrderDialog(): void {
     this.productionOrderDialogOpen.set(true);
     this.productionOrderSearchText.set('');
@@ -482,6 +577,7 @@ export class AddReceiptFromProduction implements OnInit {
           return;
         }
 
+        this.formDraftService.clearDraft('misc-receipt-from-production');
         const successText = response?.message?.trim() || (response?.docEntry != null ? `Receipt from production created (Doc #${response.docEntry}).` : 'Receipt from production was created successfully.');
         void this.alertService.success('Success', successText);
         void this.router.navigate(['/miscellaneous/receipt-from-production']);

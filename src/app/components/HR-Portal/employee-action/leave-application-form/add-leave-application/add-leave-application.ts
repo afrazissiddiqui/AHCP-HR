@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -42,6 +43,36 @@ import {
   parseSlashOrIsoDate,
 } from '../../../../../utils/date-format.util';
 import { glAccountBranchLabel } from '../../../../setup/gl-account-determination/gl-account-branch.options';
+import { FormDraftService } from '../../../../../services/form-draft.service';
+import {
+  isDraftNullableNumber,
+  isDraftString,
+  matchesDraftSchema,
+} from '../../form-draft.utils';
+
+const LEAVE_APPLICATION_DRAFT_KEY = 'hr:employee-action:leave-application:add';
+
+interface LeaveApplicationDraft {
+  formNumber: string; employeeId: string; employeeName: string; employeeCategory: string;
+  employmentNature: string; employmentType: string; workGradeLevel: string; department: string;
+  jobTitle: string; location: string; requestDate: string; leaveType: string; causeOfLeave: string;
+  fromDate: string; toDate: string; totalLeaveDaysRequested: number | null; totalLeaves: number | null;
+  leavesAvailed: number | null; remainingLeaves: number | null; requestStatus: string; remarks: string;
+}
+
+function isLeaveApplicationDraft(value: unknown): value is LeaveApplicationDraft {
+  return matchesDraftSchema(value, {
+    formNumber: isDraftString, employeeId: isDraftString, employeeName: isDraftString,
+    employeeCategory: isDraftString, employmentNature: isDraftString, employmentType: isDraftString,
+    workGradeLevel: isDraftString, department: isDraftString, jobTitle: isDraftString,
+    location: isDraftString, requestDate: isDraftString, leaveType: isDraftString,
+    causeOfLeave: isDraftString, fromDate: isDraftString, toDate: isDraftString,
+    totalLeaveDaysRequested: isDraftNullableNumber, totalLeaves: isDraftNullableNumber,
+    leavesAvailed: isDraftNullableNumber, remainingLeaves: isDraftNullableNumber,
+    requestStatus: (item) => item === '' || item === 'Submitted' || item === 'Approved' || item === 'Rejected',
+    remarks: isDraftString,
+  });
+}
 
 interface LeaveEmployeeOption {
   employeeId: string;
@@ -97,6 +128,7 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
     private readonly applicationFormService: ApplicationFormService,
     private readonly leaveTypeService: LeaveTypeService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {}
 
   private readonly employeeOptions = signal<LeaveEmployeeOption[]>([]);
@@ -205,6 +237,14 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.initialDraft = this.buildDraftSnapshot();
+      const savedDraft = this.formDraftService.loadDraft(LEAVE_APPLICATION_DRAFT_KEY, isLeaveApplicationDraft);
+      if (savedDraft) {
+        this.restoreDraft(savedDraft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+        this.cdr.markForCheck();
+      }
       return;
     }
 
@@ -225,6 +265,81 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
         );
       },
     });
+  }
+
+  protected draftRestored = false;
+  protected draftSaved = false;
+  private initialDraft: LeaveApplicationDraft | null = null;
+
+  @HostListener('input')
+  @HostListener('change')
+  protected onDraftInput(): void {
+    if (this.editingId) return;
+    this.formDraftService.scheduleSave(LEAVE_APPLICATION_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  @HostListener('click', ['$event'])
+  protected onDraftClick(event: Event): void {
+    if (this.editingId || (event.target instanceof Element && event.target.closest('.hr-draft-controls'))) return;
+    this.formDraftService.scheduleSave(LEAVE_APPLICATION_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  protected clearSavedDraft(): void {
+    this.formDraftService.clearDraft(LEAVE_APPLICATION_DRAFT_KEY);
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  protected async clearForm(): Promise<void> {
+    if (this.editingId || this.saving()) return;
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear leave form?',
+      'This will remove all entered leave request details.',
+      'Clear form',
+    );
+    if (!confirmed) return;
+    this.formDraftService.clearDraft(LEAVE_APPLICATION_DRAFT_KEY);
+    this.restoreDraft(this.initialDraft ?? this.buildDraftSnapshot());
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.codeSuggestionsOpen.set(false);
+    this.nameSuggestionsOpen.set(false);
+    this.selectedEmployeeRecord.set(null);
+    this.selectedLeaveTypeTotalLeaves.set(null);
+    this.selectedLeaveTypeLeavesAvailed.set(null);
+    this.selectedLeaveTypeRemainingLeaves.set(null);
+    this.cdr.markForCheck();
+  }
+
+  private buildDraftSnapshot(): LeaveApplicationDraft {
+    return {
+      formNumber: this.formNumber(), employeeId: this.employeeId(), employeeName: this.employeeName(),
+      employeeCategory: this.employeeCategory(), employmentNature: this.employmentNature(),
+      employmentType: this.employmentType(), workGradeLevel: this.workGradeLevel(),
+      department: this.department(), jobTitle: this.jobTitle(), location: this.location(),
+      requestDate: this.requestDate(), leaveType: this.leaveType(), causeOfLeave: this.causeOfLeave(),
+      fromDate: this.fromDate(), toDate: this.toDate(),
+      totalLeaveDaysRequested: this.totalLeaveDaysRequested(), totalLeaves: this.totalLeaves(),
+      leavesAvailed: this.leavesAvailed(), remainingLeaves: this.remainingLeaves(),
+      requestStatus: this.requestStatus(), remarks: this.remarks(),
+    };
+  }
+
+  private restoreDraft(draft: LeaveApplicationDraft): void {
+    this.formNumber.set(draft.formNumber); this.employeeId.set(draft.employeeId);
+    this.employeeName.set(draft.employeeName); this.employeeCategory.set(draft.employeeCategory);
+    this.employmentNature.set(draft.employmentNature); this.employmentType.set(draft.employmentType);
+    this.workGradeLevel.set(draft.workGradeLevel); this.department.set(draft.department);
+    this.jobTitle.set(draft.jobTitle); this.location.set(draft.location);
+    this.requestDate.set(draft.requestDate); this.leaveType.set(draft.leaveType);
+    this.causeOfLeave.set(draft.causeOfLeave); this.fromDate.set(draft.fromDate);
+    this.toDate.set(draft.toDate); this.totalLeaveDaysRequested.set(draft.totalLeaveDaysRequested);
+    this.totalLeaves.set(draft.totalLeaves); this.leavesAvailed.set(draft.leavesAvailed);
+    this.remainingLeaves.set(draft.remainingLeaves);
+    this.requestStatus.set(draft.requestStatus as '' | 'Submitted' | 'Approved' | 'Rejected');
+    this.remarks.set(draft.remarks);
   }
 
   ngAfterViewInit(): void {
@@ -490,6 +605,9 @@ export class AddLeaveApplicationComponent implements OnInit, AfterViewInit, OnDe
       )
       .subscribe({
       next: async () => {
+        if (!this.editingId) {
+          this.formDraftService.clearDraft(LEAVE_APPLICATION_DRAFT_KEY);
+        }
         const message = this.editingId
           ? 'Leave request updated successfully.'
           : 'Leave request submitted successfully.';

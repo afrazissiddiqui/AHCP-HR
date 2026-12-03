@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   ElementRef,
+  HostListener,
   inject,
   OnDestroy,
   OnInit,
@@ -14,9 +15,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AlertService } from '../../../../../services/alert.service';
+import { FormDraftService } from '../../../../../services/form-draft.service';
 import { formatApiErrorMessage } from '../../../../../utils/api-error.util';
 import { ApplicationFormService } from '../../../../../services/application-form.service';
 import { AuthService } from '../../../../../services/auth.service';
+import { hasDraftStringFields, isDraftJsonValue, isDraftRecord } from '../../../form-draft-validation';
 import { toMachineSearchOptions } from '../../../setup-form/plant-maintenance-machine.model';
 import { SubComponentDefinitionService } from '../../../setup-form/sub-component-definition/sub-component-definition.service';
 import {
@@ -79,6 +82,7 @@ export class AddHuskyFormComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly huskyService = inject(HuskyFormService);
   private readonly subComponentService = inject(SubComponentDefinitionService);
   private readonly alertService = inject(AlertService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly authService = inject(AuthService);
   private readonly applicationFormService = inject(ApplicationFormService);
   private readonly router = inject(Router);
@@ -123,6 +127,8 @@ export class AddHuskyFormComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly performedBy = signal('');
   readonly performedByEmployeeId = signal('');
   readonly isSaving = signal(false);
+  draftRestored = false;
+  draftSaved = false;
   readonly isContentLoading = signal(false);
   readonly submitAttempted = signal(false);
 
@@ -191,6 +197,10 @@ export class AddHuskyFormComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!id) {
       this.setPerformedByFromLogin();
       this.syncCheckpointKpisFromEvaluations();
+      const draft = this.formDraftService.loadDraft('plant-maintenance:husky:add', isHuskyDraft);
+      if (draft) {
+        this.restoreDraft(draft);
+      }
       return;
     }
 
@@ -214,6 +224,134 @@ export class AddHuskyFormComponent implements OnInit, AfterViewInit, OnDestroy {
         void this.router.navigate(['/plant-maintenance/main-form/husky-form']);
       },
     });
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  private scheduleDraftSave(): void {
+    if (!this.isCreateMode()) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('plant-maintenance:husky:add', () => ({
+      machineId: this.machineId(),
+      machineName: this.machineName(),
+      maintenanceType: this.maintenanceType(),
+      maintenanceFrequency: this.maintenanceFrequency(),
+      location: this.location(),
+      serialNo: this.serialNo(),
+      moldNo: this.moldNo(),
+      hotRunnerJobNo: this.hotRunnerJobNo(),
+      hourMeterReading: this.hourMeterReading(),
+      robotSerialNo: this.robotSerialNo(),
+      inspector: this.inspector(),
+      inspectionDate: this.inspectionDate(),
+      submitDate: this.submitDate(),
+      documentNo: this.documentNo(),
+      status: this.status(),
+      kpiRows: this.cloneKpiRows(this.kpiRows()),
+      safetyCheckpoints: this.cloneSafetyCheckpoints(this.safetyCheckpoints()),
+      hydraulicCheckpoints: this.cloneHydraulicCheckpoints(this.hydraulicCheckpoints()),
+      mechanicalCheckpoints: this.cloneMechanicalCheckpoints(this.mechanicalCheckpoints()),
+      robotCheckpoints: this.cloneRobotCheckpoints(this.robotCheckpoints()),
+      measurements: mergeHuskyMeasurements(this.measurements()),
+      levelParallelism: mergeHuskyLevelParallelism(this.levelParallelism()),
+      cycleTimeComparison: mergeHuskyCycleTimeComparison(this.cycleTimeComparison()),
+      recommendations: this.recommendations(),
+      performedBy: this.performedBy(),
+      performedByEmployeeId: this.performedByEmployeeId(),
+    }));
+    this.draftSaved = true;
+  }
+
+  private restoreDraft(draft: HuskyDraft): void {
+    this.machineId.set(draft.machineId);
+    this.machineName.set(draft.machineName);
+    this.maintenanceType.set(draft.maintenanceType);
+    this.maintenanceFrequency.set(draft.maintenanceFrequency);
+    this.location.set(draft.location);
+    this.serialNo.set(draft.serialNo);
+    this.moldNo.set(draft.moldNo);
+    this.hotRunnerJobNo.set(draft.hotRunnerJobNo);
+    this.hourMeterReading.set(draft.hourMeterReading);
+    this.robotSerialNo.set(draft.robotSerialNo);
+    this.inspector.set(draft.inspector);
+    this.inspectionDate.set(draft.inspectionDate);
+    this.submitDate.set(draft.submitDate);
+    this.documentNo.set(draft.documentNo);
+    this.status.set(draft.status);
+    this.kpiRows.set(this.cloneKpiRows(draft.kpiRows));
+    this.safetyCheckpoints.set(this.cloneSafetyCheckpoints(draft.safetyCheckpoints));
+    this.hydraulicCheckpoints.set(this.cloneHydraulicCheckpoints(draft.hydraulicCheckpoints));
+    this.mechanicalCheckpoints.set(this.cloneMechanicalCheckpoints(draft.mechanicalCheckpoints));
+    this.robotCheckpoints.set(this.cloneRobotCheckpoints(draft.robotCheckpoints));
+    this.measurements.set(mergeHuskyMeasurements(draft.measurements));
+    this.levelParallelism.set(mergeHuskyLevelParallelism(draft.levelParallelism));
+    this.cycleTimeComparison.set(mergeHuskyCycleTimeComparison(draft.cycleTimeComparison));
+    this.recommendations.set(draft.recommendations);
+    this.performedBy.set(draft.performedBy);
+    this.performedByEmployeeId.set(draft.performedByEmployeeId);
+    this.syncCheckpointKpisFromEvaluations();
+    this.draftRestored = true;
+    this.draftSaved = true;
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft('plant-maintenance:husky:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  async clearForm(): Promise<void> {
+    if (!this.isCreateMode() || this.isSaving()) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear Husky form?',
+      'This will remove all entered inspection, KPI, checkpoint, and measurement details.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.machineId.set('');
+    this.machineName.set('');
+    this.maintenanceType.set('');
+    this.maintenanceFrequency.set('');
+    this.location.set('');
+    this.serialNo.set('');
+    this.moldNo.set('');
+    this.hotRunnerJobNo.set('');
+    this.hourMeterReading.set('');
+    this.robotSerialNo.set('');
+    this.inspector.set('');
+    this.inspectionDate.set('');
+    this.submitDate.set('');
+    this.documentNo.set('');
+    this.status.set('');
+    this.kpiRows.set(createEmptyHuskyKpiRows());
+    this.safetyCheckpoints.set(createEmptyHuskySafetyCheckpoints());
+    this.hydraulicCheckpoints.set(createEmptyHuskyHydraulicCheckpoints());
+    this.mechanicalCheckpoints.set(createEmptyHuskyMechanicalCheckpoints());
+    this.robotCheckpoints.set(createEmptyHuskyRobotCheckpoints());
+    this.measurements.set(createEmptyHuskyMeasurements());
+    this.levelParallelism.set(createEmptyHuskyLevelParallelism());
+    this.cycleTimeComparison.set(createEmptyHuskyCycleTimeComparison());
+    this.recommendations.set('');
+    this.setPerformedByFromLogin();
+    this.submitAttempted.set(false);
+    this.syncCheckpointKpisFromEvaluations();
+    this.clearSavedDraft();
   }
 
   ngAfterViewInit(): void {
@@ -598,6 +736,7 @@ export class AddHuskyFormComponent implements OnInit, AfterViewInit, OnDestroy {
       } else {
         await firstValueFrom(this.huskyService.addHuskyForm(payload));
         await this.alertService.successAndWait('Success', 'Husky Form submitted successfully.');
+        this.formDraftService.clearDraft('plant-maintenance:husky:add');
       }
 
       void this.router.navigate(['/plant-maintenance/main-form/husky-form']);
@@ -947,4 +1086,108 @@ export class AddHuskyFormComponent implements OnInit, AfterViewInit, OnDestroy {
     const sessionUser = this.authService.getSessionUser();
     return sessionUser?.id ? String(sessionUser.id) : '';
   }
+
+}
+
+interface HuskyDraft {
+  machineId: string;
+  machineName: string;
+  maintenanceType: string;
+  maintenanceFrequency: string;
+  location: string;
+  serialNo: string;
+  moldNo: string;
+  hotRunnerJobNo: string;
+  hourMeterReading: string;
+  robotSerialNo: string;
+  inspector: string;
+  inspectionDate: string;
+  submitDate: string;
+  documentNo: string;
+  status: string;
+  kpiRows: HuskyKpiRow[];
+  safetyCheckpoints: HuskySafetyCheckpoint[];
+  hydraulicCheckpoints: HuskyHydraulicCheckpoint[];
+  mechanicalCheckpoints: HuskyMechanicalCheckpoint[];
+  robotCheckpoints: HuskyRobotCheckpoint[];
+  measurements: ReturnType<typeof createEmptyHuskyMeasurements>;
+  levelParallelism: ReturnType<typeof createEmptyHuskyLevelParallelism>;
+  cycleTimeComparison: ReturnType<typeof createEmptyHuskyCycleTimeComparison>;
+  recommendations: string;
+  performedBy: string;
+  performedByEmployeeId: string;
+}
+
+function isHuskyDraft(value: unknown): value is HuskyDraft {
+  if (
+    !isDraftRecord(value) ||
+    !isDraftJsonValue(value) ||
+    !hasDraftStringFields(value, [
+      'machineId',
+      'machineName',
+      'maintenanceType',
+      'maintenanceFrequency',
+      'location',
+      'serialNo',
+      'moldNo',
+      'hotRunnerJobNo',
+      'hourMeterReading',
+      'robotSerialNo',
+      'inspector',
+      'inspectionDate',
+      'submitDate',
+      'documentNo',
+      'status',
+      'recommendations',
+      'performedBy',
+      'performedByEmployeeId',
+    ]) ||
+    !Array.isArray(value['kpiRows']) ||
+    !Array.isArray(value['safetyCheckpoints']) ||
+    !Array.isArray(value['hydraulicCheckpoints']) ||
+    !Array.isArray(value['mechanicalCheckpoints']) ||
+    !Array.isArray(value['robotCheckpoints']) ||
+    !isDraftRecord(value['measurements']) ||
+    !isDraftRecord(value['levelParallelism']) ||
+    !isDraftRecord(value['cycleTimeComparison'])
+  ) {
+    return false;
+  }
+
+  return (
+    isHuskyKpiRows(value['kpiRows']) &&
+    isHuskyCheckpointRows(value['safetyCheckpoints']) &&
+    isHuskyCheckpointRows(value['hydraulicCheckpoints']) &&
+    isHuskyCheckpointRows(value['mechanicalCheckpoints']) &&
+    isHuskyCheckpointRows(value['robotCheckpoints'])
+  );
+}
+
+function isHuskyKpiRows(value: unknown): value is HuskyKpiRow[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (row) =>
+        isDraftRecord(row) &&
+        hasDraftStringFields(row, ['key', 'label', 'formulaLabel', 'notes']) &&
+        isNullableFiniteNumber(row['issuesScore']) &&
+        isNullableFiniteNumber(row['maxPossibleScore']) &&
+        isNullableFiniteNumber(row['passingPercentage']),
+    )
+  );
+}
+
+function isHuskyCheckpointRows(value: unknown): value is HuskySafetyCheckpoint[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (row) =>
+        isDraftRecord(row) &&
+        hasDraftStringFields(row, ['key', 'checkpoint', 'evaluation', 'recommendation']),
+    )
+  );
+}
+
+function isNullableFiniteNumber(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isFinite(value));
 }

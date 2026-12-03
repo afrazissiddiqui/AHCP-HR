@@ -5,6 +5,24 @@
       <h1 class="comp-topbar__title">Payroll Processing</h1>
     </div>
     <div class="comp-topbar__actions">
+      @if (hasSavedDraft()) {
+        <button
+          type="button"
+          class="comp-btn comp-btn--secondary"
+          (click)="clearSavedDraft()"
+          [disabled]="saving()"
+        >
+          Clear saved copy
+        </button>
+      }
+      <button
+        type="button"
+        class="comp-btn comp-btn--secondary"
+        (click)="clearForm()"
+        [disabled]="saving()"
+      >
+        Clear form
+      </button>
       <button
         type="button"
         class="comp-btn comp-btn--primary"
@@ -15,6 +33,12 @@
       </button>
     </div>
   </div>
+
+  @if (draftRestored()) {
+    <div class="comp-draft-notice" role="status">
+      Recovered saved payroll inputs from this browser tab.
+    </div>
+  }
 
   <div class="comp-plan-header">
     <h2 class="comp-plan-header__title">
@@ -65,7 +89,7 @@
           class="comp-plan-field__input"
           placeholder="Enter remarks"
           [ngModel]="remarks()"
-          (ngModelChange)="remarks.set($event)"
+          (ngModelChange)="onRemarksChange($event)"
         />
       </div>
 

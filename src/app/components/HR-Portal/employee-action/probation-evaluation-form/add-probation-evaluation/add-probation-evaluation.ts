@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   computed,
   signal,
@@ -25,6 +26,85 @@ import { formatDateForInput } from '../../../../../utils/date-format.util';
 import { sanitizeApiText } from '../../../../../utils/api-text.util';
 import { normalizeEmploymentStatus } from '../../../../../utils/employment-status.util';
 import { glAccountBranchLabel } from '../../../../setup/gl-account-determination/gl-account-branch.options';
+import { FormDraftService } from '../../../../../services/form-draft.service';
+import {
+  isDraftArrayOfRecords,
+  isDraftRecord,
+  isDraftString,
+  matchesDraftSchema,
+} from '../../form-draft.utils';
+
+const PROBATION_DRAFT_KEY = 'hr:employee-action:probation-evaluation:add';
+const PROBATION_RATING_KEYS: RatingKey[] = [
+  'communication_skills',
+  'technical_skills',
+  'attendance',
+  'discipline',
+  'teamwork',
+  'productivity',
+];
+
+interface ProbationEvaluationDraft {
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  location: string;
+  designation: string;
+  reportingManager: string;
+  employeeNature: string;
+  employeeType: string;
+  gradeWorkLevel: string;
+  employmentCategory: string;
+  probationStartDate: string;
+  probationEndDate: string;
+  baseProbationEndDate: string;
+  extensionEntries: ProbationExtensionEntry[];
+  probationCompletion: string;
+  termination: string;
+  terminationEffectiveDate: string;
+  probationStatus: string;
+  currentSalary: string;
+  adjustmentInSalary: string;
+  adjustmentAmountInSalary: string;
+  effectiveDateOfRevision: string;
+  allowances: Array<{ allowance: string; amount: string; notes: string }>;
+  ratings: Record<RatingKey, { rating: string; remarks: string }>;
+  remarks: string;
+  supervisionRemark: string;
+}
+
+function isProbationEvaluationDraft(value: unknown): value is ProbationEvaluationDraft {
+  return matchesDraftSchema(value, {
+    employeeCode: isDraftString,
+    employeeName: isDraftString,
+    department: isDraftString,
+    location: isDraftString,
+    designation: isDraftString,
+    reportingManager: isDraftString,
+    employeeNature: isDraftString,
+    employeeType: isDraftString,
+    gradeWorkLevel: isDraftString,
+    employmentCategory: isDraftString,
+    probationStartDate: isDraftString,
+    probationEndDate: isDraftString,
+    baseProbationEndDate: isDraftString,
+    extensionEntries: isDraftArrayOfRecords({ period: isDraftString, newProbationEndDate: isDraftString }),
+    probationCompletion: (item) => item === '' || item === 'Yes' || item === 'No',
+    termination: (item) => item === '' || item === 'Yes' || item === 'No',
+    terminationEffectiveDate: isDraftString,
+    probationStatus: isDraftString,
+    currentSalary: isDraftString,
+    adjustmentInSalary: isDraftString,
+    adjustmentAmountInSalary: isDraftString,
+    effectiveDateOfRevision: isDraftString,
+    allowances: isDraftArrayOfRecords({ allowance: isDraftString, amount: isDraftString, notes: isDraftString }),
+    ratings: isDraftRecord(Object.fromEntries(
+      PROBATION_RATING_KEYS.map((key) => [key, isDraftRecord({ rating: isDraftString, remarks: isDraftString })]),
+    )),
+    remarks: isDraftString,
+    supervisionRemark: isDraftString,
+  });
+}
 
 type RatingKey =
   | 'communication_skills'
@@ -94,6 +174,7 @@ export class AddProbationEvaluationComponent implements OnInit {
     private readonly applicationFormService: ApplicationFormService,
     private readonly alertService: AlertService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {}
 
   protected readonly ratingParameters: Array<{ key: RatingKey; label: string }> = [
@@ -176,6 +257,14 @@ export class AddProbationEvaluationComponent implements OnInit {
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.initialDraft = this.buildDraftSnapshot();
+      const savedDraft = this.formDraftService.loadDraft(PROBATION_DRAFT_KEY, isProbationEvaluationDraft);
+      if (savedDraft) {
+        this.restoreDraft(savedDraft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+        this.cdr.markForCheck();
+      }
       this.probationService.fetchProbationEvaluations().subscribe();
       return;
     }
@@ -836,6 +925,116 @@ export class AddProbationEvaluationComponent implements OnInit {
   protected readonly supervisionRemark = signal('');
   protected readonly validationTouched = signal(false);
   protected readonly ratingValidationTouched = signal(false);
+  protected draftRestored = false;
+  protected draftSaved = false;
+  private initialDraft: ProbationEvaluationDraft | null = null;
+
+  @HostListener('input')
+  @HostListener('change')
+  protected onDraftInput(): void {
+    if (this.editingId) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave(PROBATION_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  @HostListener('click', ['$event'])
+  protected onDraftClick(event: Event): void {
+    if (this.editingId || (event.target instanceof Element && event.target.closest('.hr-draft-controls'))) return;
+    this.formDraftService.scheduleSave(PROBATION_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  protected clearSavedDraft(): void {
+    this.formDraftService.clearDraft(PROBATION_DRAFT_KEY);
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  protected async clearForm(): Promise<void> {
+    if (this.editingId) {
+      return;
+    }
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear probation evaluation form?',
+      'This will remove all entered probation evaluation details.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+    this.formDraftService.clearDraft(PROBATION_DRAFT_KEY);
+    this.restoreDraft(this.initialDraft ?? this.buildDraftSnapshot());
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.validationTouched.set(false);
+    this.ratingValidationTouched.set(false);
+    this.codeSuggestionsOpen.set(false);
+    this.nameSuggestionsOpen.set(false);
+    this.cdr.markForCheck();
+  }
+
+  private buildDraftSnapshot(): ProbationEvaluationDraft {
+    return {
+      employeeCode: this.employeeCode(),
+      employeeName: this.employeeName(),
+      department: this.department(),
+      location: this.location(),
+      designation: this.designation(),
+      reportingManager: this.reportingManager(),
+      employeeNature: this.employeeNature(),
+      employeeType: this.employeeType(),
+      gradeWorkLevel: this.gradeWorkLevel(),
+      employmentCategory: this.employmentCategory(),
+      probationStartDate: this.probationStartDate(),
+      probationEndDate: this.probationEndDate(),
+      baseProbationEndDate: this.baseProbationEndDate(),
+      extensionEntries: this.extensionEntries().map((entry) => ({ ...entry })),
+      probationCompletion: this.probationCompletion(),
+      termination: this.termination(),
+      terminationEffectiveDate: this.terminationEffectiveDate(),
+      probationStatus: this.probationStatus(),
+      currentSalary: this.currentSalary(),
+      adjustmentInSalary: this.adjustmentInSalary(),
+      adjustmentAmountInSalary: this.adjustmentAmountInSalary(),
+      effectiveDateOfRevision: this.effectiveDateOfRevision(),
+      allowances: this.allowances().map((allowance) => ({ ...allowance })),
+      ratings: Object.fromEntries(PROBATION_RATING_KEYS.map((key) => [key, { ...this.ratings()[key] }])) as ProbationEvaluationDraft['ratings'],
+      remarks: this.remarks(),
+      supervisionRemark: this.supervisionRemark(),
+    };
+  }
+
+  private restoreDraft(draft: ProbationEvaluationDraft): void {
+    this.employeeCode.set(draft.employeeCode);
+    this.employeeName.set(draft.employeeName);
+    this.department.set(draft.department);
+    this.location.set(draft.location);
+    this.designation.set(draft.designation);
+    this.reportingManager.set(draft.reportingManager);
+    this.employeeNature.set(draft.employeeNature);
+    this.employeeType.set(draft.employeeType);
+    this.gradeWorkLevel.set(draft.gradeWorkLevel);
+    this.employmentCategory.set(draft.employmentCategory);
+    this.probationStartDate.set(draft.probationStartDate);
+    this.probationEndDate.set(draft.probationEndDate);
+    this.baseProbationEndDate.set(draft.baseProbationEndDate);
+    this.extensionEntries.set(draft.extensionEntries.map((entry) => ({ ...entry })));
+    this.probationCompletion.set(draft.probationCompletion as '' | 'Yes' | 'No');
+    this.termination.set(draft.termination as '' | 'Yes' | 'No');
+    this.terminationEffectiveDate.set(draft.terminationEffectiveDate);
+    this.probationStatus.set(draft.probationStatus);
+    this.currentSalary.set(draft.currentSalary);
+    this.adjustmentInSalary.set(draft.adjustmentInSalary);
+    this.adjustmentAmountInSalary.set(draft.adjustmentAmountInSalary);
+    this.effectiveDateOfRevision.set(draft.effectiveDateOfRevision);
+    this.allowances.set(draft.allowances.map((allowance) => ({ ...allowance })));
+    this.ratings.set(Object.fromEntries(PROBATION_RATING_KEYS.map((key) => [key, { ...draft.ratings[key] }])) as ProbationEvaluationDraft['ratings']);
+    this.remarks.set(draft.remarks);
+    this.supervisionRemark.set(draft.supervisionRemark);
+  }
 
   protected onPercentageChange(key: RatingKey, value: string | number | null): void {
     const normalized = this.clampRatingValue(value);
@@ -1164,6 +1363,9 @@ export class AddProbationEvaluationComponent implements OnInit {
 
     request$.subscribe({
       next: () => {
+        if (!this.editingId) {
+          this.formDraftService.clearDraft(PROBATION_DRAFT_KEY);
+        }
         this.alertService.success(
           'Success',
           saveId ? 'Probation evaluation updated successfully!' : 'Probation evaluation saved successfully!',

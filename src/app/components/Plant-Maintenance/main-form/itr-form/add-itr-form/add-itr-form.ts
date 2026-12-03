@@ -1,13 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, HostListener, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AlertService } from '../../../../../services/alert.service';
+import { FormDraftService } from '../../../../../services/form-draft.service';
 import { WarehouseOption, WarehouseService } from '../../../../../services/warehouse.service';
 import { formatApiErrorMessage } from '../../../../../utils/api-error.util';
 import { ApplicationFormService } from '../../../../../services/application-form.service';
 import { AuthService } from '../../../../../services/auth.service';
+import { hasDraftStringFields, isDraftJsonValue, isDraftRecord } from '../../../form-draft-validation';
 import { MachineSearchOption } from '../../../setup-form/plant-maintenance-machine.model';
 import {
   extractItrEligibleMachines,
@@ -62,6 +64,7 @@ export class AddItrFormComponent implements OnInit {
   private readonly plantMaintenanceMasterFormService = inject(PlantMaintenanceMasterFormService);
   private readonly warehouseService = inject(WarehouseService);
   private readonly alertService = inject(AlertService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly authService = inject(AuthService);
   private readonly applicationFormService = inject(ApplicationFormService);
   private readonly router = inject(Router);
@@ -95,6 +98,8 @@ export class AddItrFormComponent implements OnInit {
   readonly documentNo = signal('');
   readonly status = signal('');
   readonly isSaving = signal(false);
+  draftRestored = false;
+  draftSaved = false;
   readonly submitAttempted = signal(false);
   readonly eligibleMachines = signal<MachineSearchOption[]>([]);
   readonly replacementLineGroups = signal<ItrReplacementLineGroup[]>([]);
@@ -175,6 +180,10 @@ export class AddItrFormComponent implements OnInit {
       this.setPerformedByFromLogin();
       this.setInspectorFromLogin();
       this.setDefaultDates();
+      const draft = this.formDraftService.loadDraft('plant-maintenance:itr:add', isItrDraft);
+      if (draft) {
+        this.restoreDraft(draft);
+      }
       return;
     }
 
@@ -196,6 +205,165 @@ export class AddItrFormComponent implements OnInit {
         void this.router.navigate(['/plant-maintenance/main-form/itr-form']);
       },
     });
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  private scheduleDraftSave(): void {
+    if (!this.isCreateMode()) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('plant-maintenance:itr:add', () => ({
+      machineId: this.machineId(),
+      machineName: this.machineName(),
+      maintenanceType: this.maintenanceType(),
+      maintenanceFrequency: this.maintenanceFrequency(),
+      location: this.location(),
+      serialNo: this.serialNo(),
+      moldNo: this.moldNo(),
+      hotRunnerJobNo: this.hotRunnerJobNo(),
+      hourMeterReading: this.hourMeterReading(),
+      robotSerialNo: this.robotSerialNo(),
+      inspector: this.inspector(),
+      inspectionDate: this.inspectionDate(),
+      postingDate: this.postingDate(),
+      dueDate: this.dueDate(),
+      docDate: this.docDate(),
+      fromWarehouseCode: this.fromWarehouseCode(),
+      toWarehouseCode: this.toWarehouseCode(),
+      fromWarehouseInput: this.fromWarehouseInput(),
+      toWarehouseInput: this.toWarehouseInput(),
+      remarks: this.remarks(),
+      submitDate: this.submitDate(),
+      documentNo: this.documentNo(),
+      status: this.status(),
+      replacementWarehouseInputs: { ...this.replacementWarehouseInputs() },
+      replacementLineGroups: this.cloneReplacementLineGroups(this.replacementLineGroups()),
+      kpiRows: this.cloneKpiRows(this.kpiRows),
+      safetyCheckpoints: this.cloneSafetyCheckpoints(this.safetyCheckpoints),
+      hydraulicCheckpoints: this.cloneHydraulicCheckpoints(this.hydraulicCheckpoints),
+      mechanicalCheckpoints: this.cloneMechanicalCheckpoints(this.mechanicalCheckpoints),
+      robotCheckpoints: this.cloneRobotCheckpoints(this.robotCheckpoints),
+      measurements: mergeItrMeasurements(this.measurements),
+      levelParallelism: mergeItrLevelParallelism(this.levelParallelism),
+      cycleTimeComparison: mergeItrCycleTimeComparison(this.cycleTimeComparison),
+      recommendations: this.recommendations,
+      performedBy: this.performedBy,
+      performedByEmployeeId: this.performedByEmployeeId,
+    }));
+    this.draftSaved = true;
+  }
+
+  private restoreDraft(draft: ItrDraft): void {
+    this.machineId.set(draft.machineId);
+    this.machineName.set(draft.machineName);
+    this.maintenanceType.set(draft.maintenanceType);
+    this.maintenanceFrequency.set(draft.maintenanceFrequency);
+    this.location.set(draft.location);
+    this.serialNo.set(draft.serialNo);
+    this.moldNo.set(draft.moldNo);
+    this.hotRunnerJobNo.set(draft.hotRunnerJobNo);
+    this.hourMeterReading.set(draft.hourMeterReading);
+    this.robotSerialNo.set(draft.robotSerialNo);
+    this.inspector.set(draft.inspector);
+    this.inspectionDate.set(draft.inspectionDate);
+    this.postingDate.set(draft.postingDate);
+    this.dueDate.set(draft.dueDate);
+    this.docDate.set(draft.docDate);
+    this.fromWarehouseCode.set(draft.fromWarehouseCode);
+    this.toWarehouseCode.set(draft.toWarehouseCode);
+    this.fromWarehouseInput.set(draft.fromWarehouseInput);
+    this.toWarehouseInput.set(draft.toWarehouseInput);
+    this.remarks.set(draft.remarks);
+    this.submitDate.set(draft.submitDate);
+    this.documentNo.set(draft.documentNo);
+    this.status.set(draft.status);
+    this.replacementWarehouseInputs.set({ ...draft.replacementWarehouseInputs });
+    this.replacementLineGroups.set(this.cloneReplacementLineGroups(draft.replacementLineGroups));
+    this.pendingReplacementLineGroups = this.cloneReplacementLineGroups(draft.replacementLineGroups);
+    this.kpiRows = this.cloneKpiRows(draft.kpiRows);
+    this.safetyCheckpoints = this.cloneSafetyCheckpoints(draft.safetyCheckpoints);
+    this.hydraulicCheckpoints = this.cloneHydraulicCheckpoints(draft.hydraulicCheckpoints);
+    this.mechanicalCheckpoints = this.cloneMechanicalCheckpoints(draft.mechanicalCheckpoints);
+    this.robotCheckpoints = this.cloneRobotCheckpoints(draft.robotCheckpoints);
+    this.measurements = mergeItrMeasurements(draft.measurements);
+    this.levelParallelism = mergeItrLevelParallelism(draft.levelParallelism);
+    this.cycleTimeComparison = mergeItrCycleTimeComparison(draft.cycleTimeComparison);
+    this.recommendations = draft.recommendations;
+    this.performedBy = draft.performedBy;
+    this.performedByEmployeeId = draft.performedByEmployeeId;
+    this.draftRestored = true;
+    this.draftSaved = true;
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft('plant-maintenance:itr:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  async clearForm(): Promise<void> {
+    if (!this.isCreateMode() || this.isSaving()) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear ITR form?',
+      'This will remove all entered inspection, transfer, and replacement details.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.machineId.set('');
+    this.machineName.set('');
+    this.maintenanceType.set('');
+    this.maintenanceFrequency.set('');
+    this.location.set('');
+    this.serialNo.set('');
+    this.moldNo.set('');
+    this.hotRunnerJobNo.set('');
+    this.hourMeterReading.set('');
+    this.robotSerialNo.set('');
+    this.inspector.set('');
+    this.inspectionDate.set('');
+    this.postingDate.set('');
+    this.dueDate.set('');
+    this.docDate.set('');
+    this.fromWarehouseCode.set('');
+    this.toWarehouseCode.set('');
+    this.fromWarehouseInput.set('');
+    this.toWarehouseInput.set('');
+    this.remarks.set('');
+    this.submitDate.set('');
+    this.documentNo.set('');
+    this.status.set('');
+    this.replacementWarehouseInputs.set({});
+    this.replacementLineGroups.set([]);
+    this.pendingReplacementLineGroups = null;
+    this.kpiRows = createEmptyItrKpiRows();
+    this.safetyCheckpoints = createEmptyItrSafetyCheckpoints();
+    this.hydraulicCheckpoints = createEmptyItrHydraulicCheckpoints();
+    this.mechanicalCheckpoints = createEmptyItrMechanicalCheckpoints();
+    this.robotCheckpoints = createEmptyItrRobotCheckpoints();
+    this.measurements = createEmptyItrMeasurements();
+    this.levelParallelism = createEmptyItrLevelParallelism();
+    this.cycleTimeComparison = createEmptyItrCycleTimeComparison();
+    this.recommendations = '';
+    this.setPerformedByFromLogin();
+    this.submitAttempted.set(false);
+    this.setDefaultDates();
+    this.clearSavedDraft();
   }
 
   back(): void {
@@ -460,6 +628,7 @@ export class AddItrFormComponent implements OnInit {
       } else {
         await firstValueFrom(this.itrService.addItrForm(payload));
         await this.alertService.successAndWait('Success', 'ITR Form submitted successfully.');
+        this.formDraftService.clearDraft('plant-maintenance:itr:add');
       }
 
       void this.router.navigate(['/plant-maintenance/main-form/itr-form']);
@@ -826,4 +995,147 @@ export class AddItrFormComponent implements OnInit {
     const sessionUser = this.authService.getSessionUser();
     return sessionUser?.id ? String(sessionUser.id) : '';
   }
+
+}
+
+interface ItrDraft {
+  machineId: string;
+  machineName: string;
+  maintenanceType: string;
+  maintenanceFrequency: string;
+  location: string;
+  serialNo: string;
+  moldNo: string;
+  hotRunnerJobNo: string;
+  hourMeterReading: string;
+  robotSerialNo: string;
+  inspector: string;
+  inspectionDate: string;
+  postingDate: string;
+  dueDate: string;
+  docDate: string;
+  fromWarehouseCode: string;
+  toWarehouseCode: string;
+  fromWarehouseInput: string;
+  toWarehouseInput: string;
+  remarks: string;
+  submitDate: string;
+  documentNo: string;
+  status: string;
+  replacementWarehouseInputs: Record<string, string>;
+  replacementLineGroups: ItrReplacementLineGroup[];
+  kpiRows: ItrKpiRow[];
+  safetyCheckpoints: ItrSafetyCheckpoint[];
+  hydraulicCheckpoints: ItrHydraulicCheckpoint[];
+  mechanicalCheckpoints: ItrMechanicalCheckpoint[];
+  robotCheckpoints: ItrRobotCheckpoint[];
+  measurements: ReturnType<typeof createEmptyItrMeasurements>;
+  levelParallelism: ReturnType<typeof createEmptyItrLevelParallelism>;
+  cycleTimeComparison: ReturnType<typeof createEmptyItrCycleTimeComparison>;
+  recommendations: string;
+  performedBy: string;
+  performedByEmployeeId: string;
+}
+
+function isItrDraft(value: unknown): value is ItrDraft {
+  if (
+    !isDraftRecord(value) ||
+    !isDraftJsonValue(value) ||
+    !hasDraftStringFields(value, [
+      'machineId',
+      'machineName',
+      'maintenanceType',
+      'maintenanceFrequency',
+      'location',
+      'serialNo',
+      'moldNo',
+      'hotRunnerJobNo',
+      'hourMeterReading',
+      'robotSerialNo',
+      'inspector',
+      'inspectionDate',
+      'postingDate',
+      'dueDate',
+      'docDate',
+      'fromWarehouseCode',
+      'toWarehouseCode',
+      'fromWarehouseInput',
+      'toWarehouseInput',
+      'remarks',
+      'submitDate',
+      'documentNo',
+      'status',
+      'recommendations',
+      'performedBy',
+      'performedByEmployeeId',
+    ]) ||
+    !Array.isArray(value['replacementLineGroups']) ||
+    !Array.isArray(value['kpiRows']) ||
+    !Array.isArray(value['safetyCheckpoints']) ||
+    !Array.isArray(value['hydraulicCheckpoints']) ||
+    !Array.isArray(value['mechanicalCheckpoints']) ||
+    !Array.isArray(value['robotCheckpoints']) ||
+    !isDraftRecord(value['replacementWarehouseInputs']) ||
+    !isDraftRecord(value['measurements']) ||
+    !isDraftRecord(value['levelParallelism']) ||
+    !isDraftRecord(value['cycleTimeComparison'])
+  ) {
+    return false;
+  }
+
+  return (
+    isItrReplacementGroups(value['replacementLineGroups']) &&
+    isItrKpiRows(value['kpiRows']) &&
+    isItrCheckpointRows(value['safetyCheckpoints']) &&
+    isItrCheckpointRows(value['hydraulicCheckpoints']) &&
+    isItrCheckpointRows(value['mechanicalCheckpoints']) &&
+    isItrCheckpointRows(value['robotCheckpoints']) &&
+    Object.values(value['replacementWarehouseInputs']).every((item) => typeof item === 'string')
+  );
+}
+
+function isItrReplacementGroups(value: unknown): value is ItrReplacementLineGroup[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (group) =>
+        isDraftRecord(group) &&
+        hasDraftStringFields(group, ['lineKey', 'componentName', 'itemsToBeInspected', 'whatToCheck']) &&
+        Array.isArray(group['items']) &&
+        group['items'].every(
+          (item) =>
+            isDraftRecord(item) &&
+            hasDraftStringFields(item, ['itemCode', 'itemName', 'fromWarehouseCode', 'toWarehouseCode']) &&
+            isNullableFiniteNumber(item['quantity']),
+        ),
+    )
+  );
+}
+
+function isItrKpiRows(value: unknown): value is ItrKpiRow[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (row) =>
+        isDraftRecord(row) &&
+        hasDraftStringFields(row, ['key', 'label', 'formulaLabel', 'notes']) &&
+        isNullableFiniteNumber(row['issuesScore']) &&
+        isNullableFiniteNumber(row['maxPossibleScore']),
+    )
+  );
+}
+
+function isItrCheckpointRows(value: unknown): value is ItrSafetyCheckpoint[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (row) =>
+        isDraftRecord(row) &&
+        hasDraftStringFields(row, ['key', 'checkpoint', 'evaluation', 'recommendation']),
+    )
+  );
+}
+
+function isNullableFiniteNumber(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isFinite(value));
 }

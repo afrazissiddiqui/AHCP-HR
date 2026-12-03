@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   computed,
   signal,
@@ -27,6 +28,49 @@ import { sanitizeApiText } from '../../../../../utils/api-text.util';
 import { formatDateForInput } from '../../../../../utils/date-format.util';
 import { normalizeEmploymentStatus } from '../../../../../utils/employment-status.util';
 import { glAccountBranchLabel } from '../../../../setup/gl-account-determination/gl-account-branch.options';
+import { FormDraftService } from '../../../../../services/form-draft.service';
+import { isDraftArrayOfRecords, isDraftString, matchesDraftSchema } from '../../form-draft.utils';
+
+const TRAINING_DRAFT_KEY = 'hr:employee-action:training-development:add';
+
+interface TrainingDevelopmentDraft {
+  employeeCode: string; employeeName: string; department: string; location: string;
+  designation: string; jobTitle: string; dateOfJoining: string; reportingManager: string;
+  employeeNature: string; employeeType: string; gradeWorkLevel: string; employmentCategory: string;
+  remarks: string; trainingTitle: string; trainingCategory: string; trainingType: string;
+  trainingStage: string; departmentApplicability: string; trainingStartDate: string; trainingEndDate: string;
+  trainer: string; trainingObjectives: string; skillsCovered: string; trainingDetailRemarks: string;
+  evaluationCycleNumber: string; evaluationDate: string; evaluationPeriod: string; evaluatorName: string;
+  evaluationRows: TrainingEvaluationRowFormInput[]; performanceRemarks: string; currentSalary: string;
+  incrementAmount: string; incrementPercentage: string; effectiveDateOfRevision: string;
+  reasonForIncrement: string; approvalAuthority: string; promotionRecommended: string;
+  newDesignation: string; promotionEffectiveDate: string; performanceEligibilityCheck: string;
+  trainingCompletionVerification: string; promotionRemarks: string;
+}
+
+function isTrainingDevelopmentDraft(value: unknown): value is TrainingDevelopmentDraft {
+  return matchesDraftSchema(value, {
+    employeeCode: isDraftString, employeeName: isDraftString, department: isDraftString,
+    location: isDraftString, designation: isDraftString, jobTitle: isDraftString,
+    dateOfJoining: isDraftString, reportingManager: isDraftString, employeeNature: isDraftString,
+    employeeType: isDraftString, gradeWorkLevel: isDraftString, employmentCategory: isDraftString,
+    remarks: isDraftString, trainingTitle: isDraftString, trainingCategory: isDraftString,
+    trainingType: isDraftString, trainingStage: isDraftString, departmentApplicability: isDraftString,
+    trainingStartDate: isDraftString, trainingEndDate: isDraftString, trainer: isDraftString,
+    trainingObjectives: isDraftString, skillsCovered: isDraftString, trainingDetailRemarks: isDraftString,
+    evaluationCycleNumber: isDraftString, evaluationDate: isDraftString, evaluationPeriod: isDraftString,
+    evaluatorName: isDraftString,
+    evaluationRows: isDraftArrayOfRecords({
+      evaluationParameter: isDraftString, scoring: isDraftString, actualScore: isDraftString, overallScore: isDraftString,
+    }),
+    performanceRemarks: isDraftString, currentSalary: isDraftString, incrementAmount: isDraftString,
+    incrementPercentage: isDraftString, effectiveDateOfRevision: isDraftString,
+    reasonForIncrement: isDraftString, approvalAuthority: isDraftString, promotionRecommended: isDraftString,
+    newDesignation: isDraftString, promotionEffectiveDate: isDraftString,
+    performanceEligibilityCheck: isDraftString, trainingCompletionVerification: isDraftString,
+    promotionRemarks: isDraftString,
+  });
+}
 
 type TrainingValidationField = 'employeeCode' | 'employeeName' | 'trainingTitle';
 
@@ -198,6 +242,7 @@ export class AddTrainingDevelopmentComponent implements OnInit {
     private readonly trainingService: TrainingDevelopmentService,
     private readonly applicationFormService: ApplicationFormService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {}
 
   ngOnInit(): void {
@@ -219,6 +264,14 @@ export class AddTrainingDevelopmentComponent implements OnInit {
 
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.initialDraft = this.buildDraftSnapshot();
+      const savedDraft = this.formDraftService.loadDraft(TRAINING_DRAFT_KEY, isTrainingDevelopmentDraft);
+      if (savedDraft) {
+        this.restoreDraft(savedDraft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+        this.cdr.markForCheck();
+      }
       this.trainingService.fetchTrainingDevelopments().subscribe();
       return;
     }
@@ -508,6 +561,103 @@ export class AddTrainingDevelopmentComponent implements OnInit {
     }
   }
 
+  protected draftRestored = false;
+  protected draftSaved = false;
+  private initialDraft: TrainingDevelopmentDraft | null = null;
+
+  @HostListener('input')
+  @HostListener('change')
+  protected onDraftInput(): void {
+    if (this.editingId) return;
+    this.formDraftService.scheduleSave(TRAINING_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  @HostListener('click', ['$event'])
+  protected onDraftClick(event: Event): void {
+    if (this.editingId || (event.target instanceof Element && event.target.closest('.hr-draft-controls'))) return;
+    this.formDraftService.scheduleSave(TRAINING_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  protected clearSavedDraft(): void {
+    this.formDraftService.clearDraft(TRAINING_DRAFT_KEY);
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  protected async clearForm(): Promise<void> {
+    if (this.editingId || this.saving()) return;
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear training form?',
+      'This will remove all entered training and development details.',
+      'Clear form',
+    );
+    if (!confirmed) return;
+    this.formDraftService.clearDraft(TRAINING_DRAFT_KEY);
+    this.restoreDraft(this.initialDraft ?? this.buildDraftSnapshot());
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.validationTouched.set(false);
+    this.employeeProfileLoaded.set(false);
+    this.codeSuggestionsOpen.set(false);
+    this.nameSuggestionsOpen.set(false);
+    this.cdr.markForCheck();
+  }
+
+  private buildDraftSnapshot(): TrainingDevelopmentDraft {
+    return {
+      employeeCode: this.employeeCode(), employeeName: this.employeeName(), department: this.department(),
+      location: this.location(), designation: this.designation(), jobTitle: this.jobTitle(),
+      dateOfJoining: this.dateOfJoining(), reportingManager: this.reportingManager(),
+      employeeNature: this.employeeNature(), employeeType: this.employeeType(),
+      gradeWorkLevel: this.gradeWorkLevel(), employmentCategory: this.employmentCategory(),
+      remarks: this.remarks(), trainingTitle: this.trainingTitle(), trainingCategory: this.trainingCategory(),
+      trainingType: this.trainingType(), trainingStage: this.trainingStage(),
+      departmentApplicability: this.departmentApplicability(), trainingStartDate: this.trainingStartDate(),
+      trainingEndDate: this.trainingEndDate(), trainer: this.trainer(),
+      trainingObjectives: this.trainingObjectives(), skillsCovered: this.skillsCovered(),
+      trainingDetailRemarks: this.trainingDetailRemarks(), evaluationCycleNumber: this.evaluationCycleNumber(),
+      evaluationDate: this.evaluationDate(), evaluationPeriod: this.evaluationPeriod(),
+      evaluatorName: this.evaluatorName(), evaluationRows: this.evaluationRows().map((row) => ({ ...row })),
+      performanceRemarks: this.performanceRemarks(), currentSalary: this.currentSalary(),
+      incrementAmount: this.incrementAmount(), incrementPercentage: this.incrementPercentage(),
+      effectiveDateOfRevision: this.effectiveDateOfRevision(), reasonForIncrement: this.reasonForIncrement(),
+      approvalAuthority: this.approvalAuthority(), promotionRecommended: this.promotionRecommended(),
+      newDesignation: this.newDesignation(), promotionEffectiveDate: this.promotionEffectiveDate(),
+      performanceEligibilityCheck: this.performanceEligibilityCheck(),
+      trainingCompletionVerification: this.trainingCompletionVerification(),
+      promotionRemarks: this.promotionRemarks(),
+    };
+  }
+
+  private restoreDraft(draft: TrainingDevelopmentDraft): void {
+    this.employeeCode.set(draft.employeeCode); this.employeeName.set(draft.employeeName);
+    this.department.set(draft.department); this.location.set(draft.location);
+    this.designation.set(draft.designation); this.jobTitle.set(draft.jobTitle);
+    this.dateOfJoining.set(draft.dateOfJoining); this.reportingManager.set(draft.reportingManager);
+    this.employeeNature.set(draft.employeeNature); this.employeeType.set(draft.employeeType);
+    this.gradeWorkLevel.set(draft.gradeWorkLevel); this.employmentCategory.set(draft.employmentCategory);
+    this.remarks.set(draft.remarks); this.trainingTitle.set(draft.trainingTitle);
+    this.trainingCategory.set(draft.trainingCategory); this.trainingType.set(draft.trainingType);
+    this.trainingStage.set(draft.trainingStage); this.departmentApplicability.set(draft.departmentApplicability);
+    this.trainingStartDate.set(draft.trainingStartDate); this.trainingEndDate.set(draft.trainingEndDate);
+    this.trainer.set(draft.trainer); this.trainingObjectives.set(draft.trainingObjectives);
+    this.skillsCovered.set(draft.skillsCovered); this.trainingDetailRemarks.set(draft.trainingDetailRemarks);
+    this.evaluationCycleNumber.set(draft.evaluationCycleNumber); this.evaluationDate.set(draft.evaluationDate);
+    this.evaluationPeriod.set(draft.evaluationPeriod); this.evaluatorName.set(draft.evaluatorName);
+    this.evaluationRows.set(draft.evaluationRows.map((row) => ({ ...row })));
+    this.performanceRemarks.set(draft.performanceRemarks); this.currentSalary.set(draft.currentSalary);
+    this.incrementAmount.set(draft.incrementAmount); this.incrementPercentage.set(draft.incrementPercentage);
+    this.effectiveDateOfRevision.set(draft.effectiveDateOfRevision);
+    this.reasonForIncrement.set(draft.reasonForIncrement); this.approvalAuthority.set(draft.approvalAuthority);
+    this.promotionRecommended.set(draft.promotionRecommended as '' | 'Yes' | 'No');
+    this.newDesignation.set(draft.newDesignation); this.promotionEffectiveDate.set(draft.promotionEffectiveDate);
+    this.performanceEligibilityCheck.set(draft.performanceEligibilityCheck);
+    this.trainingCompletionVerification.set(draft.trainingCompletionVerification as '' | 'Yes' | 'No');
+    this.promotionRemarks.set(draft.promotionRemarks);
+  }
+
   protected back(): void {
     void this.router.navigateByUrl('/employee-action/training-development-form');
   }
@@ -602,6 +752,9 @@ export class AddTrainingDevelopmentComponent implements OnInit {
       )
       .subscribe({
       next: async () => {
+        if (!this.editingId) {
+          this.formDraftService.clearDraft(TRAINING_DRAFT_KEY);
+        }
         const message = this.editingId
           ? 'Training & development record updated successfully.'
           : 'Training & development record saved successfully.';

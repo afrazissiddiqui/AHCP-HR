@@ -35,6 +35,7 @@ import {
 } from '../../../../../services/application-form.service';
 import { AlertService } from '../../../../../services/alert.service';
 import { AuthService } from '../../../../../services/auth.service';
+import { FormDraftService } from '../../../../../services/form-draft.service';
 import {
   LoanAdvanceRecord,
   LoanAdvanceService,
@@ -61,6 +62,7 @@ import {
   payrollLeaveSearchEmployeeCode,
 } from '../payroll-leave.util';
 import {
+  DEFAULT_MINIMUM_WAGE,
   PayrollSetupService,
   computeBasicSalary,
   computeEobiEmployeeContribution,
@@ -74,6 +76,12 @@ import {
   computeProvidentFund,
   computeYearsOfService,
 } from '../../payroll-setup/payroll-setup.service';
+import {
+  isPayrollDraftSnapshot,
+  PAYROLL_EDITABLE_FIELDS,
+  PayrollDraftSnapshot,
+  PayrollEditableField,
+} from './payroll-draft';
 import {
   computeMonthlyWithholdingTax,
   WithholdingTaxRecord,
@@ -207,6 +215,9 @@ interface PayrollMonthOption {
   label: string;
 }
 
+const PAYROLL_DRAFT_KEY = 'payroll:processing:create';
+const PAYROLL_DRAFT_VERSION = 1;
+
 @Component({
   selector: 'app-add-payroll-process',
   standalone: true,
@@ -219,6 +230,7 @@ export class AddPayrollProcessComponent implements OnInit {
   private readonly applicationFormService = inject(ApplicationFormService);
   private readonly alertService = inject(AlertService);
   private readonly authService = inject(AuthService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly loanAdvanceService = inject(LoanAdvanceService);
   private readonly leaveApplicationService = inject(LeaveApplicationService);
   private readonly overtimeListService = inject(OvertimeListService);
@@ -244,6 +256,8 @@ export class AddPayrollProcessComponent implements OnInit {
   readonly remarks = signal('');
   readonly fuelPriceAdjust = signal(0);
   readonly minimumWageAdjust = this.payrollSetupService.minimumWage;
+  readonly hasSavedDraft = signal(false);
+  readonly draftRestored = signal(false);
   readonly searchText = signal('');
   readonly selectedBranch = signal('');
   readonly branchOptions = GL_ACCOUNT_BRANCH_OPTIONS;
@@ -283,6 +297,11 @@ export class AddPayrollProcessComponent implements OnInit {
   private leaveDaysMonth = '';
   private readonly lastMonthGrossSalaryCache = new Map<string, number>();
   private readonly approvalOverrides = signal<Map<string, boolean>>(new Map());
+  private readonly rowDraftOverrides = new Map<
+    string,
+    Partial<Record<PayrollEditableField, number>>
+  >();
+  private readonly initialMinimumWageAdjust = DEFAULT_MINIMUM_WAGE;
 
   readonly currencyCode = 'PKR';
 
@@ -484,12 +503,93 @@ export class AddPayrollProcessComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.restoreDraft();
     this.destroyRef.onDestroy(() => this.pageDetailsSub?.unsubscribe());
     this.destroyRef.onDestroy(() => this.leaveDaysSub?.unsubscribe());
     this.loadWithholdingTaxes();
     this.loadLoanAdvances();
     this.loadOvertimeRecords();
     this.loadEmployees();
+  }
+
+  private restoreDraft(): void {
+    const draft = this.formDraftService.loadDraft<PayrollDraftSnapshot>(
+      PAYROLL_DRAFT_KEY,
+      isPayrollDraftSnapshot,
+      PAYROLL_DRAFT_VERSION,
+    );
+    if (!draft) {
+      return;
+    }
+
+    this.remarks.set(draft.remarks);
+    this.fuelPriceAdjust.set(draft.fuelPriceAdjust);
+    this.payrollSetupService.setMinimumWage(draft.minimumWageAdjust);
+    this.selectedMonth.set(draft.selectedMonth);
+    this.selectedYear.set(draft.selectedYear);
+    this.selectedBranch.set(draft.selectedBranch);
+    this.searchText.set(draft.searchText);
+    this.allApprovalsSelected.set(draft.allApprovalsSelected);
+    this.approvalOverrides.set(
+      new Map(draft.approvalOverrides.map(({ employeeId, approved }) => [employeeId, approved])),
+    );
+    this.rowDraftOverrides.clear();
+    for (const edit of draft.rowEdits) {
+      this.rowDraftOverrides.set(edit.employeeId, { ...edit.values });
+    }
+    this.hasSavedDraft.set(true);
+    this.draftRestored.set(true);
+  }
+
+  private scheduleDraftSave(): void {
+    this.formDraftService.scheduleSave(
+      PAYROLL_DRAFT_KEY,
+      () => ({
+        remarks: this.remarks(),
+        fuelPriceAdjust: this.fuelPriceAdjust(),
+        minimumWageAdjust: this.minimumWageAdjust(),
+        selectedMonth: this.selectedMonth(),
+        selectedYear: this.selectedYear(),
+        selectedBranch: this.selectedBranch(),
+        searchText: this.searchText(),
+        allApprovalsSelected: this.allApprovalsSelected(),
+        approvalOverrides: Array.from(this.approvalOverrides(), ([employeeId, approved]) => ({
+          employeeId,
+          approved,
+        })),
+        rowEdits: Array.from(this.rowDraftOverrides, ([employeeId, values]) => ({
+          employeeId,
+          values: { ...values },
+        })),
+      }),
+      PAYROLL_DRAFT_VERSION,
+    );
+    this.hasSavedDraft.set(true);
+  }
+
+  private pruneDraftEmployeeReferences(records: ApplicationFormRecord[]): void {
+    const validEmployeeIds = new Set(records.map((record) => this.resolveEmployeeKey(record)));
+    let changed = false;
+
+    for (const employeeId of this.rowDraftOverrides.keys()) {
+      if (!validEmployeeIds.has(employeeId)) {
+        this.rowDraftOverrides.delete(employeeId);
+        changed = true;
+      }
+    }
+
+    const approvals = this.approvalOverrides();
+    const validApprovals = new Map(
+      Array.from(approvals).filter(([employeeId]) => validEmployeeIds.has(employeeId)),
+    );
+    if (validApprovals.size !== approvals.size) {
+      this.approvalOverrides.set(validApprovals);
+      changed = true;
+    }
+
+    if (changed) {
+      this.scheduleDraftSave();
+    }
   }
 
   isRowLoaded(apiId: string): boolean {
@@ -516,14 +616,18 @@ export class AddPayrollProcessComponent implements OnInit {
 
   onSelectedMonthChange(value: string | number): void {
     this.selectedMonth.set(Number(value));
+    this.rowDraftOverrides.clear();
     this.refreshPayrollRows();
     this.loadPayrollMonthLeaveDays();
+    this.scheduleDraftSave();
   }
 
   onSelectedYearChange(value: string | number): void {
     this.selectedYear.set(Number(value));
+    this.rowDraftOverrides.clear();
     this.refreshPayrollRows();
     this.loadPayrollMonthLeaveDays();
+    this.scheduleDraftSave();
   }
 
   onBranchChange(value: string): void {
@@ -532,6 +636,7 @@ export class AddPayrollProcessComponent implements OnInit {
     this.scrollTablesToTop();
     this.loadCurrentPageDetails();
     this.loadPayrollMonthLeaveDays();
+    this.scheduleDraftSave();
   }
 
   onSearchChange(value: string): void {
@@ -540,6 +645,7 @@ export class AddPayrollProcessComponent implements OnInit {
     this.scrollTablesToTop();
     this.loadCurrentPageDetails();
     this.loadPayrollMonthLeaveDays();
+    this.scheduleDraftSave();
   }
 
   onFuelPriceAdjustChange(value: string | number): void {
@@ -551,6 +657,12 @@ export class AddPayrollProcessComponent implements OnInit {
       }
       return next;
     });
+    this.scheduleDraftSave();
+  }
+
+  onRemarksChange(value: string): void {
+    this.remarks.set(value);
+    this.scheduleDraftSave();
   }
 
   onMinimumWageAdjustChange(value: string | number): void {
@@ -882,6 +994,7 @@ export class AddPayrollProcessComponent implements OnInit {
       }
       return next;
     });
+    this.scheduleDraftSave();
   }
 
   setApproval(apiId: string, approved: boolean): void {
@@ -899,6 +1012,7 @@ export class AddPayrollProcessComponent implements OnInit {
       next.set(apiId, { ...row, approved });
       return next;
     });
+    this.scheduleDraftSave();
   }
 
   toggleAllApprovals(): void {
@@ -914,6 +1028,7 @@ export class AddPayrollProcessComponent implements OnInit {
       }
       return next;
     });
+    this.scheduleDraftSave();
   }
 
   printPaySlip(row: PayrollProcessRow): void {
@@ -1093,6 +1208,14 @@ export class AddPayrollProcessComponent implements OnInit {
       next.set(apiId, this.recalculateRow({ ...current, [field]: parsed }));
       return next;
     });
+    if (PAYROLL_EDITABLE_FIELDS.includes(field as PayrollEditableField)) {
+      const edits = this.rowDraftOverrides.get(apiId) ?? {};
+      this.rowDraftOverrides.set(apiId, {
+        ...edits,
+        [field]: this.parseAmount(value),
+      });
+      this.scheduleDraftSave();
+    }
   }
 
   openEmployeeProfile(apiId: string): void {
@@ -1128,6 +1251,41 @@ export class AddPayrollProcessComponent implements OnInit {
     this.detailOpen.set(false);
     this.detailLoading.set(false);
     this.detailRecord.set(null);
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft(PAYROLL_DRAFT_KEY);
+    this.hasSavedDraft.set(false);
+    this.draftRestored.set(false);
+  }
+
+  async clearForm(): Promise<void> {
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear payroll form?',
+      'This will remove the current payroll inputs and saved copy.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.formDraftService.clearDraft(PAYROLL_DRAFT_KEY);
+    this.hasSavedDraft.set(false);
+    this.draftRestored.set(false);
+    this.remarks.set('');
+    this.fuelPriceAdjust.set(0);
+    this.payrollSetupService.setMinimumWage(this.initialMinimumWageAdjust);
+    this.selectedMonth.set(new Date().getMonth() + 1);
+    this.selectedYear.set(new Date().getFullYear());
+    this.selectedBranch.set('');
+    this.searchText.set('');
+    this.allApprovalsSelected.set(false);
+    this.approvalOverrides.set(new Map());
+    this.rowDraftOverrides.clear();
+    this.currentPage.set(1);
+    this.pageSize.set(10);
+    this.refreshPayrollRows();
+    this.loadPayrollMonthLeaveDays();
   }
 
   save(): void {
@@ -1166,6 +1324,7 @@ export class AddPayrollProcessComponent implements OnInit {
     }
 
     this.saving.set(true);
+    this.formDraftService.flushDraft(PAYROLL_DRAFT_KEY);
     if (summariesToLoad.length === 0) {
       this.submitAvailableApprovedRows(approvedSummaries, rowsByEmployee);
       return;
@@ -1239,6 +1398,9 @@ export class AddPayrollProcessComponent implements OnInit {
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
+          this.formDraftService.clearDraft(PAYROLL_DRAFT_KEY);
+          this.hasSavedDraft.set(false);
+          this.draftRestored.set(false);
           if (missedEmployees.length > 0) {
             const missedNames = missedEmployees.slice(0, 3).join(', ');
             const additionalCount = missedEmployees.length - 3;
@@ -1373,6 +1535,7 @@ export class AddPayrollProcessComponent implements OnInit {
           );
 
         this.employeeSummaries.set(withApiId);
+        this.pruneDraftEmployeeReferences(withApiId);
         this.currentPage.set(1);
         this.loading.set(false);
         this.loadPayrollMonthLeaveDays();
@@ -1420,7 +1583,7 @@ export class AddPayrollProcessComponent implements OnInit {
         this.rowCache.update((cache) => {
           const next = new Map(cache);
           for (const [apiId, row] of next) {
-            next.set(apiId, this.recalculateRow({
+            next.set(apiId, this.applyDraftToRow({
               ...row,
               overtimeHours: sumSubmittedCumulativeOvertimeHours(
                 records,
@@ -1618,7 +1781,7 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   private buildPlaceholderRowFromSummary(record: ApplicationFormRecord): PayrollProcessRow {
-    return this.recalculateRow({
+    return this.applyDraftToRow({
       apiId: this.resolveEmployeeKey(record),
       employeeCode: record.EmployeeCode,
       personName: record.EmployeeName,
@@ -1703,7 +1866,7 @@ export class AddPayrollProcessComponent implements OnInit {
       grossSalary,
     );
 
-    return this.recalculateRow({
+    return this.applyDraftToRow({
       apiId: record.apiId ?? record.EmployeeCode,
       employeeCode,
       personName: employeeName,
@@ -1767,6 +1930,14 @@ export class AddPayrollProcessComponent implements OnInit {
       costToCompany: 0,
       taxDeduction: 0,
       approved: this.approvalForEmployee(record.apiId ?? record.EmployeeCode),
+    });
+  }
+
+  private applyDraftToRow(row: PayrollProcessRow): PayrollProcessRow {
+    return this.recalculateRow({
+      ...row,
+      ...this.rowDraftOverrides.get(row.apiId),
+      approved: this.approvalForEmployee(row.apiId),
     });
   }
 

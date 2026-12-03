@@ -28,6 +28,11 @@
           <li class="sir-section-nav-item sir-section-nav-item--active">Crushed Risen Consumption</li>
         </ul>
       </nav>
+      @if (!isEditing()) {
+        @if (draftRecovered()) {
+          <p class="sir-modal-status-text" role="status">Saved draft recovered.</p>
+        }
+      }
 
       <section class="sir-form-section" id="header" aria-labelledby="header-title">
         <h2 class="sir-section-title" id="header-title">Header Info</h2>
@@ -313,6 +318,10 @@
       </section>
 
       <div class="sir-form-actions">
+        @if (!isEditing()) {
+          <button type="button" class="sir-secondary-button" (click)="clearSavedCopy()">Clear saved copy</button>
+          <button type="button" class="sir-secondary-button" (click)="clearForm()">Clear form</button>
+        }
         <button type="button" class="sir-secondary-button" [disabled]="saving()" (click)="backToPurchaseRequest()">
           Cancel
         </button>

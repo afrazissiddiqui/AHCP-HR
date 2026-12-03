@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, computed, effect, inject, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AlertService } from '../../../../services/alert.service';
 import { AuthService } from '../../../../services/auth.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import { OitmItemsService } from '../../../../services/oitm-items.service';
 import { TaxCode, TaxCodesService } from '../../../../services/tax-codes.service';
 import { SalesOrderAddress, SalesOrderRecord, SalesOrderService } from '../../../../services/sales-order.service';
@@ -37,6 +38,69 @@ interface DeliveryBatchSelection {
   legacyBatch?: string;
 }
 
+interface DeliveryDraft {
+  header: DeliveryHeader;
+  lines: DeliveryLine[];
+  selectedShipToAddressIndex: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNullableNumber(value: unknown): boolean {
+  return value === null || (typeof value === 'number' && Number.isFinite(value));
+}
+
+function isDeliveryDraft(value: unknown): value is DeliveryDraft {
+  if (!isRecord(value) || !isRecord(value['header']) || !Array.isArray(value['lines'])) {
+    return false;
+  }
+
+  const header = value['header'];
+  const headerStrings = [
+    'branchId', 'branchName', 'customer', 'customerName', 'contactPerson', 'customerRefNo',
+    'status', 'postingDate', 'documentDate', 'localCurrency', 'remarks', 'baseSalesOrderNumber',
+    'baseSalesOrderDocEntry', 'shipToAddress', 'deliveryMethod', 'driver', 'vehicleNumber',
+    'trackingNumber', 'builtyNo', 'driverNo', 'driverName', 'vehicleNo', 'transporterName', 'igpDateCus',
+  ];
+  if (!headerStrings.every((field) => typeof header[field] === 'string') ||
+      !Array.isArray(header['shipToAddresses']) || header['shipToAddresses'].length > 1000 ||
+      !header['shipToAddresses'].every((address: unknown) =>
+        isRecord(address) &&
+        typeof address['address'] === 'string' &&
+        ['street', 'streetNo', 'block', 'building', 'city', 'zipCode', 'state', 'country']
+          .every((field) => address[field] === null || typeof address[field] === 'string'))) {
+    return false;
+  }
+
+  if (!Number.isInteger(value['selectedShipToAddressIndex']) ||
+      Number(value['selectedShipToAddressIndex']) < 0 ||
+      Number(value['selectedShipToAddressIndex']) >= header['shipToAddresses'].length ||
+      value['lines'].length > 1000) {
+    return false;
+  }
+
+  const lineStrings = [
+    'itemCode', 'itemDescription', 'baseDocEntry', 'baseLine', 'warehouse', 'unitOfMeasure',
+    'batchSerialNumber', 'taxCode', 'bpCatalogNo', 'binLocation', 'cogsDepartment', 'country',
+    'branch', 'blanketAgreementNo', 'standardItemIdentification', 'commodityClassification',
+  ];
+  return value['lines'].every((line: unknown) =>
+    isRecord(line) &&
+    lineStrings.every((field) => typeof line[field] === 'string') &&
+    ['quantity', 'unitPrice', 'discountPercent', 'qtyPerJumboCarton', 'jumboCartonsCount']
+      .every((field) => isNullableNumber(line[field])) &&
+    typeof line['refilling'] === 'boolean' &&
+    (line['availableBatches'] === undefined ||
+      (Array.isArray(line['availableBatches']) && line['availableBatches'].length <= 1000 &&
+        line['availableBatches'].every((batch: unknown) =>
+          isRecord(batch) && typeof batch['batchNo'] === 'string' &&
+          typeof batch['quantity'] === 'number' && Number.isFinite(batch['quantity']) &&
+          (batch['issueQuantity'] === undefined || isNullableNumber(batch['issueQuantity'])) &&
+          (batch['legacyBatch'] === undefined || typeof batch['legacyBatch'] === 'string')))));
+}
+
 @Component({
   selector: 'app-add-delivery',
   standalone: true,
@@ -47,8 +111,10 @@ interface DeliveryBatchSelection {
 })
 export class AddDelivery {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly alertService = inject(AlertService);
   private readonly authService = inject(AuthService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly deliveryService = inject(DeliveryService);
   private readonly oitmItemsService = inject(OitmItemsService);
   private readonly taxCodesService = inject(TaxCodesService);
@@ -96,7 +162,9 @@ export class AddDelivery {
 
   readonly tabs: DeliveryTab[] = [{ key: 'contents', label: 'Contents' }];
 
-  readonly editingId = signal<string | null>(null);
+  readonly editingId = signal<string | null>(this.route.snapshot.paramMap.get('id'));
+  readonly draftRecovered = signal(false);
+  private skipNextDraftSave = false;
   readonly pageTitle = computed(() =>
     this.editingId() ? 'Edit Delivery' : 'Add Delivery',
   );
@@ -131,6 +199,32 @@ export class AddDelivery {
   });
 
   constructor() {
+    if (this.editingId() === null) {
+      const draft = this.formDraftService.loadDraft('misc-delivery', isDeliveryDraft);
+      if (draft) {
+        this.headerForm.set(draft.header);
+        this.contentLines.set(draft.lines.map((line) => ({ ...line, availableBatches: line.availableBatches ?? [] })));
+        this.selectedShipToAddressIndex.set(draft.selectedShipToAddressIndex);
+        this.draftRecovered.set(true);
+      }
+    }
+
+    effect(() => {
+      const editing = this.editingId();
+      const header = this.headerForm();
+      const lines = this.contentLines();
+      const selectedShipToAddressIndex = this.selectedShipToAddressIndex();
+      if (editing !== null || this.skipNextDraftSave) {
+        this.skipNextDraftSave = false;
+        return;
+      }
+      this.formDraftService.scheduleSave('misc-delivery', () => ({
+        header,
+        lines: lines.map((line) => ({ ...line, availableBatches: (line.availableBatches ?? []).map((batch) => ({ ...batch })) })),
+        selectedShipToAddressIndex,
+      }));
+    });
+
     this.oitmItemsService.ensureLoaded().subscribe({ error: () => undefined });
     this.taxCodesService.ensureLoaded().subscribe((taxCodes) => {
       this.taxCodeOptions.set(
@@ -841,6 +935,27 @@ export class AddDelivery {
     ].join('|').toLowerCase();
   }
 
+  async clearForm(): Promise<void> {
+    const result = await this.alertService.confirm('Clear form?', 'This will remove all entered Delivery data.');
+    if (!result?.isConfirmed) {
+      return;
+    }
+
+    this.skipNextDraftSave = true;
+    this.formDraftService.clearDraft('misc-delivery');
+    this.draftRecovered.set(false);
+    this.headerForm.set(createEmptyDeliveryHeader());
+    this.contentLines.set([createEmptyDeliveryLine()]);
+    this.selectedShipToAddressIndex.set(0);
+    this.itemPickerOpen.set(false);
+    this.batchSelectionDialogOpen.set(false);
+  }
+
+  clearSavedCopy(): void {
+    this.formDraftService.clearDraft('misc-delivery');
+    this.draftRecovered.set(false);
+  }
+
   cancel(): void {
     void this.router.navigate(['/miscellaneous']);
   }
@@ -904,6 +1019,7 @@ export class AddDelivery {
           return;
         }
 
+        this.formDraftService.clearDraft('misc-delivery');
         const message =
           response?.message?.trim() ||
           (response?.docEntry != null

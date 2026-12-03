@@ -19,6 +19,13 @@
         <div>
           <h1>{{ pageTitle }}</h1>
           <p class="mad-page-subtitle">{{ pageSubtitle }}</p>
+          <div *ngIf="draftRestored || draftSaved" class="igp-draft-notice" role="status" aria-live="polite">
+            <span>
+              {{ draftRestored ? 'Recovered an unsaved draft. Your changes are saved in this tab.' : 'Draft saved in this tab.' }}
+            </span>
+            <button type="button" (click)="clearSavedDraft()">Clear saved copy</button>
+            <span *ngIf="draftRestored">Attachments must be selected again after a reload.</span>
+          </div>
         </div>
       </div>
     </div>
@@ -734,6 +741,15 @@
       </div>
 
       <div class="cjr-actions-footer">
+        <button
+          *ngIf="!editingId"
+          type="button"
+          class="btn-secondary igp-clear-form-btn"
+          (click)="clearForm()"
+          [disabled]="loading || submitting"
+        >
+          Clear form
+        </button>
         <button type="button" class="btn-secondary cjr-cancel-btn" (click)="back()" [disabled]="loading || submitting">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M18 6L6 18M6 6l12 12" />

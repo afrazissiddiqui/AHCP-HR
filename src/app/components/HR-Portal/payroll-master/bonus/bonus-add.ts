@@ -1,10 +1,34 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AlertService } from '../../../../services/alert.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import { PageToolbarComponent } from '../../../page-toolbar/page-toolbar';
 import { PayrollMasterLayoutService } from '../payroll-master-layout.service';
+
+interface BonusDraft {
+  employeeId: string;
+  employeeName: string;
+  grossSalaryCash: number;
+  grossSalaryBank: number;
+  bonusCash: number;
+  bonusBank: number;
+}
+
+function isBonusDraft(value: unknown): value is BonusDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  return (
+    typeof draft['employeeId'] === 'string' &&
+    typeof draft['employeeName'] === 'string' &&
+    ['grossSalaryCash', 'grossSalaryBank', 'bonusCash', 'bonusBank']
+      .every((field) => typeof draft[field] === 'number' && Number.isFinite(draft[field]))
+  );
+}
 
 @Component({
   selector: 'app-bonus-add',
@@ -35,6 +59,11 @@ import { PayrollMasterLayoutService } from '../payroll-master-layout.service';
       color: #1d2d3e;
       font-size: 1.35rem;
       font-weight: 600;
+    }
+    .bonus-draft-status {
+      align-self: center;
+      color: #52606d;
+      font-size: 0.8rem;
     }
     .bonus-form-section {
       border-top: 1px solid #e2e8f0;
@@ -101,7 +130,10 @@ export class BonusAddComponent {
   private readonly formBuilder = inject(FormBuilder).nonNullable;
   private readonly router = inject(Router);
   private readonly alertService = inject(AlertService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly layout = inject(PayrollMasterLayoutService);
+  draftRestored = false;
+  draftSaved = false;
 
   readonly bonusForm = this.formBuilder.group({
     employeeId: ['', Validators.required],
@@ -111,6 +143,52 @@ export class BonusAddComponent {
     bonusCash: [0, [Validators.required, Validators.min(0)]],
     bonusBank: [0, [Validators.required, Validators.min(0)]],
   });
+
+  constructor() {
+    const draft = this.formDraftService.loadDraft('payroll:bonus:add', isBonusDraft);
+    if (draft) {
+      this.bonusForm.patchValue(draft);
+      this.draftRestored = true;
+      this.draftSaved = true;
+    }
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  private scheduleDraftSave(): void {
+    this.formDraftService.scheduleSave('payroll:bonus:add', () => this.bonusForm.getRawValue());
+    this.draftSaved = true;
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft('payroll:bonus:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  async clearForm(): Promise<void> {
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear bonus form?',
+      'This will remove all entered bonus details.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.bonusForm.reset();
+    this.formDraftService.clearDraft('payroll:bonus:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
 
   get totalBonus(): number {
     return this.bonusForm.controls.bonusCash.value + this.bonusForm.controls.bonusBank.value;

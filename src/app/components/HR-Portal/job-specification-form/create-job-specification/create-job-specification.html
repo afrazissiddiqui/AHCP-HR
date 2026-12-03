@@ -17,6 +17,19 @@
     </div>
   </div>
 
+  @if (draftSaved && !editingId) {
+    <div class="cjs-draft-banner" role="status">
+      <span>
+        @if (draftRestored) {
+          A saved draft was restored. Your changes are saved in this tab.
+        } @else {
+          Draft autosaving in this tab.
+        }
+      </span>
+      <button type="button" class="cjs-draft-clear" (click)="clearSavedDraft()">Clear saved copy</button>
+    </div>
+  }
+
   <div class="cjs-card">
     <div class="scd-form-hero" aria-hidden="true">
       <div class="scd-form-hero__glow"></div>
@@ -359,6 +372,11 @@
     </div>
 
     <div class="cjs-actions-footer">
+      @if (!editingId) {
+        <button type="button" class="btn-secondary cjs-reset-btn" (click)="clearForm()">
+          Clear form
+        </button>
+      }
       <button type="button" class="btn-secondary cjs-reset-btn" (click)="back()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M18 6L6 18M6 6l12 12" />

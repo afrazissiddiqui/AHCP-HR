@@ -17,6 +17,16 @@
     </div>
   </div>
 
+  <div
+    *ngIf="isCreateMode() && (draftRestored || draftSaved)"
+    role="status"
+    aria-live="polite"
+    style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;margin:0 0 16px;border:1px solid #b8c7d9;border-radius:8px;background:#f5f8fc"
+  >
+    <span>{{ draftRestored ? 'Recovered an unsaved draft.' : 'Draft saved in this tab.' }}</span>
+    <button type="button" class="btn-secondary" (click)="clearSavedDraft()">Clear saved copy</button>
+  </div>
+
   <div class="cjr-card scd-form-card">
     <div class="scd-form-hero" aria-hidden="true">
       <div class="scd-form-hero__glow"></div>
@@ -289,12 +299,15 @@
     </div>
 
     <div class="cjr-actions-footer">
-      <button type="button" class="btn-secondary scd-reset-btn" (click)="resetForm()">
+      <button *ngIf="!isCreateMode()" type="button" class="btn-secondary scd-reset-btn" (click)="resetForm()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
           <path d="M3 3v5h5" />
         </svg>
         Reset
+      </button>
+      <button *ngIf="isCreateMode()" type="button" class="btn-secondary" [disabled]="isSaving()" (click)="clearForm()">
+        Clear form
       </button>
       <button type="button" class="cjr-submit-btn" (click)="saveForm()" [disabled]="isSaving()">
         <span class="cjr-submit-icon">✓</span>

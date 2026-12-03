@@ -16,6 +16,9 @@
           <li class="sir-section-nav-item" [class.sir-section-nav-item--active]="activeSection() === 'items'" (click)="scrollTo('items')">Row Level Info</li>
         </ul>
       </nav>
+      @if (editingId() === null && draftRecovered()) {
+        <p class="sir-modal-status-text" role="status">Saved draft recovered.</p>
+      }
 
       <section class="sir-form-section" id="header">
         <div class="sir-form-grid">
@@ -134,6 +137,10 @@
           </div>
         </div>
         <div class="sir-form-actions">
+          @if (editingId() === null) {
+            <button type="button" class="sir-secondary-button" (click)="clearSavedCopy()">Clear saved copy</button>
+            <button type="button" class="sir-secondary-button" (click)="clearForm()">Clear form</button>
+          }
           <button type="button" class="sir-primary-button" [disabled]="saving()" (click)="save()">
             {{ saving() ? 'Saving…' : 'Save' }}
           </button>

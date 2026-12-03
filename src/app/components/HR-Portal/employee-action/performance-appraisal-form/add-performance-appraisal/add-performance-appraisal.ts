@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  HostListener,
   OnInit,
   computed,
   signal,
@@ -28,6 +29,44 @@ import { formatApiErrorMessage } from '../../../../../utils/api-error.util';
 import { sanitizeApiText } from '../../../../../utils/api-text.util';
 import { formatDateForInput } from '../../../../../utils/date-format.util';
 import { normalizeEmploymentStatus } from '../../../../../utils/employment-status.util';
+import { FormDraftService } from '../../../../../services/form-draft.service';
+import { isDraftArrayOfRecords, isDraftString, matchesDraftSchema } from '../../form-draft.utils';
+
+const APPRAISAL_DRAFT_KEY = 'hr:employee-action:performance-appraisal:add';
+
+interface PerformanceAppraisalDraft {
+  formNumber: string; employeeId: string; employeeName: string; employeeCategory: string;
+  workGradeLevel: string; employmentNature: string; department: string; designation: string;
+  dateOfJoining: string; employmentType: string; jobTitle: string; reportingManager: string;
+  appraisalAuthority: string; appraisalPeriod: string; currentSalary: string; evaluationDate: string;
+  incrementPercentage: string; incrementEffectiveDate: string; reasonForIncrement: string;
+  incrementAmount: string; promotionRecommended: string; newDesignation: string;
+  promotionEffectiveDate: string; promotionRemarks: string; allowanceRows: AllowanceRowState[];
+  kpiAssessmentRows: KpiAssessmentRowState[];
+}
+
+function isPerformanceAppraisalDraft(value: unknown): value is PerformanceAppraisalDraft {
+  return matchesDraftSchema(value, {
+    formNumber: isDraftString, employeeId: isDraftString, employeeName: isDraftString,
+    employeeCategory: isDraftString, workGradeLevel: isDraftString, employmentNature: isDraftString,
+    department: isDraftString, designation: isDraftString, dateOfJoining: isDraftString,
+    employmentType: isDraftString, jobTitle: isDraftString, reportingManager: isDraftString,
+    appraisalAuthority: isDraftString, appraisalPeriod: isDraftString, currentSalary: isDraftString,
+    evaluationDate: isDraftString, incrementPercentage: isDraftString,
+    incrementEffectiveDate: isDraftString, reasonForIncrement: isDraftString, incrementAmount: isDraftString,
+    promotionRecommended: isDraftString, newDesignation: isDraftString,
+    promotionEffectiveDate: isDraftString, promotionRemarks: isDraftString,
+    allowanceRows: isDraftArrayOfRecords({
+      key: (item) => item === 'fuelLimit' || item === 'mobileAllowances' || item === 'carAllowances' || item === 'otherAllowances',
+      label: isDraftString, existing: isDraftString, incrementPercentage: isDraftString,
+    }),
+    kpiAssessmentRows: isDraftArrayOfRecords({
+      sr: (item) => typeof item === 'number' && Number.isFinite(item),
+      kpi: isDraftString, weight: isDraftString, weightPercentage: isDraftString,
+      definitionMeasure: isDraftString, obtained: isDraftString,
+    }),
+  });
+}
 
 interface AppraisalEmployeeOption {
   code: string;
@@ -248,11 +287,20 @@ export class AddPerformanceAppraisalComponent implements OnInit {
     private readonly applicationFormService: ApplicationFormService,
     private readonly kpiSetupService: KpiSetupService,
     private readonly cdr: ChangeDetectorRef,
+    private readonly formDraftService: FormDraftService,
   ) {}
 
   ngOnInit(): void {
     const editId = this.route.snapshot.paramMap.get('id');
     if (!editId) {
+      this.initialDraft = this.buildDraftSnapshot();
+      const savedDraft = this.formDraftService.loadDraft(APPRAISAL_DRAFT_KEY, isPerformanceAppraisalDraft);
+      if (savedDraft) {
+        this.restoreDraft(savedDraft);
+        this.draftRestored = true;
+        this.draftSaved = true;
+        this.cdr.markForCheck();
+      }
       return;
     }
 
@@ -272,6 +320,89 @@ export class AddPerformanceAppraisalComponent implements OnInit {
         );
       },
     });
+  }
+
+  protected draftRestored = false;
+  protected draftSaved = false;
+  private initialDraft: PerformanceAppraisalDraft | null = null;
+
+  @HostListener('input')
+  @HostListener('change')
+  protected onDraftInput(): void {
+    if (this.editingId) return;
+    this.formDraftService.scheduleSave(APPRAISAL_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  @HostListener('click', ['$event'])
+  protected onDraftClick(event: Event): void {
+    if (this.editingId || (event.target instanceof Element && event.target.closest('.hr-draft-controls'))) return;
+    this.formDraftService.scheduleSave(APPRAISAL_DRAFT_KEY, () => this.buildDraftSnapshot());
+    this.draftSaved = true;
+  }
+
+  protected clearSavedDraft(): void {
+    this.formDraftService.clearDraft(APPRAISAL_DRAFT_KEY);
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  protected async clearForm(): Promise<void> {
+    if (this.editingId || this.saving()) return;
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear appraisal form?',
+      'This will remove all entered performance appraisal details.',
+      'Clear form',
+    );
+    if (!confirmed) return;
+    this.formDraftService.clearDraft(APPRAISAL_DRAFT_KEY);
+    this.restoreDraft(this.initialDraft ?? this.buildDraftSnapshot());
+    this.draftRestored = false;
+    this.draftSaved = false;
+    this.validationTouched.set(false);
+    this.employeeProfileLoaded.set(false);
+    this.employeeDetailLoading.set(false);
+    this.codeSuggestionsOpen.set(false);
+    this.nameSuggestionsOpen.set(false);
+    this.kpiAssessmentMessage.set('');
+    this.cdr.markForCheck();
+  }
+
+  private buildDraftSnapshot(): PerformanceAppraisalDraft {
+    return {
+      formNumber: this.formNumber(), employeeId: this.employeeId(), employeeName: this.employeeName(),
+      employeeCategory: this.employeeCategory(), workGradeLevel: this.workGradeLevel(),
+      employmentNature: this.employmentNature(), department: this.department(), designation: this.designation(),
+      dateOfJoining: this.dateOfJoining(), employmentType: this.employmentType(), jobTitle: this.jobTitle(),
+      reportingManager: this.reportingManager(), appraisalAuthority: this.appraisalAuthority(),
+      appraisalPeriod: this.appraisalPeriod(), currentSalary: this.currentSalary(),
+      evaluationDate: this.evaluationDate(), incrementPercentage: this.incrementPercentage(),
+      incrementEffectiveDate: this.incrementEffectiveDate(), reasonForIncrement: this.reasonForIncrement(),
+      incrementAmount: this.incrementAmount(), promotionRecommended: this.promotionRecommended(),
+      newDesignation: this.newDesignation(), promotionEffectiveDate: this.promotionEffectiveDate(),
+      promotionRemarks: this.promotionRemarks(),
+      allowanceRows: this.allowanceRows().map((row) => ({ ...row })),
+      kpiAssessmentRows: this.kpiAssessmentRows().map((row) => ({ ...row })),
+    };
+  }
+
+  private restoreDraft(draft: PerformanceAppraisalDraft): void {
+    this.formNumber.set(draft.formNumber); this.employeeId.set(draft.employeeId);
+    this.employeeName.set(draft.employeeName); this.employeeCategory.set(draft.employeeCategory);
+    this.workGradeLevel.set(draft.workGradeLevel); this.employmentNature.set(draft.employmentNature);
+    this.department.set(draft.department); this.designation.set(draft.designation);
+    this.dateOfJoining.set(draft.dateOfJoining); this.employmentType.set(draft.employmentType);
+    this.jobTitle.set(draft.jobTitle); this.reportingManager.set(draft.reportingManager);
+    this.appraisalAuthority.set(draft.appraisalAuthority); this.appraisalPeriod.set(draft.appraisalPeriod);
+    this.currentSalary.set(draft.currentSalary); this.evaluationDate.set(draft.evaluationDate);
+    this.incrementPercentage.set(draft.incrementPercentage);
+    this.incrementEffectiveDate.set(draft.incrementEffectiveDate);
+    this.reasonForIncrement.set(draft.reasonForIncrement); this.incrementAmount.set(draft.incrementAmount);
+    this.promotionRecommended.set(draft.promotionRecommended as '' | 'Yes' | 'No');
+    this.newDesignation.set(draft.newDesignation); this.promotionEffectiveDate.set(draft.promotionEffectiveDate);
+    this.promotionRemarks.set(draft.promotionRemarks);
+    this.allowanceRows.set(draft.allowanceRows.map((row) => ({ ...row })));
+    this.kpiAssessmentRows.set(draft.kpiAssessmentRows.map((row) => ({ ...row })));
   }
 
   protected allowanceRevised(row: AllowanceRowState): string {
@@ -588,6 +719,9 @@ export class AddPerformanceAppraisalComponent implements OnInit {
       )
       .subscribe({
       next: async () => {
+        if (!this.editingId) {
+          this.formDraftService.clearDraft(APPRAISAL_DRAFT_KEY);
+        }
         const message = this.editingId
           ? 'Performance appraisal updated successfully.'
           : 'Performance appraisal saved successfully.';

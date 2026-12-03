@@ -1,9 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, computed, effect, inject, OnInit, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertService } from '../../../../services/alert.service';
 import { AuthService } from '../../../../services/auth.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import { OitmItemsService } from '../../../../services/oitm-items.service';
 import { WarehouseService } from '../../../../services/warehouse.service';
 import { MiscellaneousLayoutService } from '../../miscellaneous-layout.service';
@@ -22,6 +23,44 @@ import {
 } from '../../inventory-transfer/inventory-transfer.service';
 import { formatApiErrorMessage, formatSapApiFailureMessage } from '../../../../utils/api-error.util';
 
+interface InventoryTransferRequestDraft {
+  header: InventoryTransferHeader;
+  lines: InventoryTransferLine[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isInventoryTransferRequestDraft(value: unknown): value is InventoryTransferRequestDraft {
+  if (!isRecord(value) || !isRecord(value['header']) || !Array.isArray(value['lines'])) {
+    return false;
+  }
+
+  const header = value['header'];
+  const headerFields = [
+    'businessPartner', 'name', 'contactPerson', 'shipTo', 'postingDate', 'docDate', 'taxDate',
+    'fromBranch', 'fromWarehouse', 'toWarehouse', 'toBinLocation', 'journalRemarks', 'remarks',
+  ];
+  if (!headerFields.every((field) => typeof header[field] === 'string') ||
+      ['baseItrDocEntry', 'baseItrDocNum'].some((field) => header[field] !== undefined && typeof header[field] !== 'string') ||
+      value['lines'].length > 1000) {
+    return false;
+  }
+
+  const stringFields = [
+    'itemCode', 'itemDescription', 'itemCost', 'uomCode', 'uomName', 'distrRule',
+    'fromWarehouse', 'fromBinLocation', 'toWarehouse', 'firstToBinLocation', 'toBranch', 'batchNumber',
+  ];
+  return value['lines'].every((line: unknown) =>
+    isRecord(line) &&
+    stringFields.every((field) => typeof line[field] === 'string') &&
+    (line['inStock'] === undefined || line['inStock'] === null || typeof line['inStock'] === 'string' ||
+      (typeof line['inStock'] === 'number' && Number.isFinite(line['inStock']))) &&
+    (line['quantity'] === null || (typeof line['quantity'] === 'number' && Number.isFinite(line['quantity']))) &&
+    ['baseEntry', 'baseLine'].every((field) => line[field] === undefined || typeof line[field] === 'string'));
+}
+
 @Component({
   selector: 'app-add-inventory-transfer-request',
   standalone: true,
@@ -34,6 +73,7 @@ export class AddInventoryTransferRequest implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly authService = inject(AuthService);
+  private readonly formDraftService = inject(FormDraftService);
   private readonly alertService = inject(AlertService);
   private readonly inventoryTransferService = inject(InventoryTransferService);
   private readonly oitmItemsService = inject(OitmItemsService);
@@ -51,8 +91,32 @@ export class AddInventoryTransferRequest implements OnInit {
 
   readonly headerForm = signal<InventoryTransferHeader>(createEmptyInventoryTransferHeader());
   readonly contentLines = signal<InventoryTransferLine[]>([createEmptyInventoryTransferLine()]);
+  readonly draftRecovered = signal(false);
+  private skipNextDraftSave = false;
+
+  constructor() {
+    effect(() => {
+      const editing = this.editingId();
+      const header = this.headerForm();
+      const lines = this.contentLines();
+      if (editing !== null || this.skipNextDraftSave) {
+        this.skipNextDraftSave = false;
+        return;
+      }
+      this.formDraftService.scheduleSave('misc-inventory-transfer-request', () => ({ header, lines }));
+    });
+  }
 
   ngOnInit(): void {
+    if (this.editingId() === null) {
+      const draft = this.formDraftService.loadDraft('misc-inventory-transfer-request', isInventoryTransferRequestDraft);
+      if (draft) {
+        this.headerForm.set(draft.header);
+        this.contentLines.set(draft.lines);
+        this.draftRecovered.set(true);
+      }
+    }
+
     this.oitmItemsService.ensureLoaded().subscribe({ error: () => undefined });
     this.warehouseService.ensureLoaded().subscribe({ error: () => undefined });
   }
@@ -243,6 +307,26 @@ export class AddInventoryTransferRequest implements OnInit {
     });
   }
 
+  async clearForm(): Promise<void> {
+    const result = await this.alertService.confirm('Clear form?', 'This will remove all entered Inventory Transfer Request data.');
+    if (!result?.isConfirmed) {
+      return;
+    }
+
+    this.skipNextDraftSave = true;
+    this.formDraftService.clearDraft('misc-inventory-transfer-request');
+    this.draftRecovered.set(false);
+    this.headerForm.set(createEmptyInventoryTransferHeader());
+    this.contentLines.set([createEmptyInventoryTransferLine()]);
+    this.itemPickerOpen.set(false);
+    this.itemPickerRowIndex.set(null);
+  }
+
+  clearSavedCopy(): void {
+    this.formDraftService.clearDraft('misc-inventory-transfer-request');
+    this.draftRecovered.set(false);
+  }
+
   save(): void {
     if (this.saving()) {
       return;
@@ -316,6 +400,7 @@ export class AddInventoryTransferRequest implements OnInit {
           return;
         }
 
+        this.formDraftService.clearDraft('misc-inventory-transfer-request');
         const message = response?.message?.trim() || (response?.docEntry != null ? `Inventory transfer request created (Doc #${response.docEntry}).` : 'Inventory transfer request was created successfully.');
 
         void this.alertService.successAndWait('Success', message).then(() => {

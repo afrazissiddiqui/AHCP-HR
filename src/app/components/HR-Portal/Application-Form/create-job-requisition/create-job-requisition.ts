@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, CUSTOM_ELEMENTS_SCHEMA, OnInit, OnDestroy, computed, signal, effect } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, CUSTOM_ELEMENTS_SCHEMA, HostListener, OnInit, OnDestroy, computed, signal, effect } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ViewportScroller } from '@angular/common';
 import { finalize, forkJoin } from 'rxjs';
 import { AlertService } from '../../../../services/alert.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import {
   ApplicationFormDetail,
   ApplicationFormRecord,
@@ -123,6 +124,110 @@ interface LeaveManagementRow {
   leavesAvailed: string;
 }
 
+const APPLICATION_DRAFT_FIELD_NAMES = [
+  'selectedJobSpecId',
+  'personName', 'firstName', 'middleName', 'lastName', 'fatherOrHusbandName', 'gender', 'maritalStatus',
+  'dateOfBirth', 'nationality', 'religion', 'bloodGroup', 'nationalIdCardNo', 'incomeTaxNo',
+  'contactNumber', 'emergencyContactNumber', 'street', 'streetNo', 'buildingFloorRoom', 'city', 'state',
+  'country', 'countrySearchText', 'zipCode', 'employmentNature', 'employmentCategory', 'employmentStatus',
+  'departmentInAhcp', 'designation', 'jobDescription', 'roleSalary', 'workGradeLevel', 'branchLocation',
+  'shiftTimeApplicable', 'remarks', 'basicSalary', 'costCenter', 'paymentMode', 'accountTitle', 'bankName',
+  'branchName', 'accountNo', 'accountType', 'effectiveDate', 'taxPercentage', 'dateOfJoining',
+  'advancePercentAllowed', 'overTimeApplicable', 'medicalAllowances', 'fuelAllowances', 'mobileAllowances',
+  'carAllowances', 'maximumLoanCapacity', 'maximumAdvanceCapacity', 'otherAllowances', 'allowancesApplicable',
+  'cashSalaryPercentage', 'eobiApplicable', 'providentApplicable', 'socialSecurityApplicable', 'fuelLimit',
+  'gratuityBalance', 'unannouncedLeaves', 'employeeMaster', 'salaryStructure', 'attendanceShiftManagement',
+  'loanAdvancesForm', 'requestStatus', 'hrLeaveManagementSetting', 'employeeCode', 'legacyCode',
+  'loginEmployeeName', 'userId', 'loginStatus', 'assetAllocated', 'assetOitmCode', 'allocationStatus',
+  'allocationDate', 'allocationDateType', 'reqId', 'internalJobTitle', 'hiringManager', 'recruiter',
+  'recruitmentCollaborator', 'requisitionAdministrator', 'recruitmentCoordinator', 'hrAdministrator',
+  'company', 'department', 'division', 'location',
+] as const;
+
+type ApplicationDraftFields = Record<(typeof APPLICATION_DRAFT_FIELD_NAMES)[number], string>;
+
+interface ApplicationFormDraft {
+  fields: ApplicationDraftFields;
+  copyExisting: boolean;
+  educationSections: Array<{
+    institute: string;
+    institution: string;
+    qualification: string;
+    passingYear: string;
+    fromDate: string;
+    toDate: string;
+    subject: string;
+    awardedQualification: string;
+    marksGrades: string;
+    notes: string;
+  }>;
+  pastExperienceSections: Array<{
+    company: string;
+    position: string;
+    designation: string;
+    duration: string;
+    fromDate: string;
+    toDate: string;
+    duties: string;
+    remarks: string;
+    lastSalary: string;
+  }>;
+  attachmentRows: Array<{ type: string; fileName: string }>;
+  leaveManagementRows: LeaveManagementRow[];
+}
+
+function isApplicationFormDraft(value: unknown): value is ApplicationFormDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  const fields = draft['fields'];
+  if (!fields || typeof fields !== 'object') {
+    return false;
+  }
+
+  const fieldValues = fields as Record<string, unknown>;
+  const isStringRows = (rows: unknown, keys: string[]): boolean =>
+    Array.isArray(rows) &&
+    rows.length > 0 &&
+    rows.length <= 100 &&
+    rows.every((row: unknown) =>
+      !!row &&
+      typeof row === 'object' &&
+      keys.every((key) => typeof (row as Record<string, unknown>)[key] === 'string'),
+    );
+  const isOneOf = (field: string, options: string[]): boolean =>
+    options.includes(String(fieldValues[field]));
+
+  return (
+    APPLICATION_DRAFT_FIELD_NAMES.every((field) => typeof fieldValues[field] === 'string') &&
+    isOneOf('gender', ['', 'Male', 'Female', 'Prefer not to say']) &&
+    isOneOf('maritalStatus', ['', 'Single', 'Married']) &&
+    isOneOf('state', ['', 'Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan']) &&
+    isOneOf('shiftTimeApplicable', ['', 'Yes', 'No']) &&
+    isOneOf('paymentMode', ['', 'Cash', 'Bank', 'Hybrid']) &&
+    isOneOf('overTimeApplicable', ['Yes', 'No']) &&
+    isOneOf('allowancesApplicable', ['Yes', 'No']) &&
+    isOneOf('eobiApplicable', ['Yes', 'No']) &&
+    isOneOf('providentApplicable', ['Yes', 'No']) &&
+    isOneOf('socialSecurityApplicable', ['Yes', 'No']) &&
+    isOneOf('loginStatus', ['1', '3']) &&
+    isOneOf('allocationStatus', ['', 'Assigned', 'Recovered']) &&
+    isOneOf('allocationDateType', ['', 'Current Dated', 'Back Dated']) &&
+    typeof draft['copyExisting'] === 'boolean' &&
+    isStringRows(draft['educationSections'], [
+      'institute', 'institution', 'qualification', 'passingYear', 'fromDate', 'toDate',
+      'subject', 'awardedQualification', 'marksGrades', 'notes',
+    ]) &&
+    isStringRows(draft['pastExperienceSections'], [
+      'company', 'position', 'designation', 'duration', 'fromDate', 'toDate', 'duties', 'remarks', 'lastSalary',
+    ]) &&
+    isStringRows(draft['attachmentRows'], ['type', 'fileName']) &&
+    isStringRows(draft['leaveManagementRows'], ['leaveType', 'leavesAllocated', 'leavesAvailed'])
+  );
+}
+
 @Component({
   selector: 'app-create-job-requisition',
   standalone: true,
@@ -133,6 +238,9 @@ interface LeaveManagementRow {
   schemas: [CUSTOM_ELEMENTS_SCHEMA]
 })
 export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
+  private readonly draftKey = 'hr:employee-application:create';
+  protected readonly draftRestored = signal(false);
+  protected readonly draftSaved = signal(false);
   protected readonly editingApiId = signal<string | null>(null);
   protected readonly submitButtonLabel = computed(() =>
     this.editingApiId() ? 'Update Application' : 'Submit Application',
@@ -483,6 +591,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       ...rows,
       { leaveType: '', leavesAllocated: '', leavesAvailed: '' },
     ]);
+    this.scheduleDraftSave();
   }
 
   protected isUnannouncedLeaveRow(row: LeaveManagementRow): boolean {
@@ -513,6 +622,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       }
       return rows.filter((_, rowIndex) => rowIndex !== index);
     });
+    this.scheduleDraftSave();
   }
 
   private ensureCplLeaveManagementRows(): void {
@@ -577,6 +687,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       next[index] = { ...next[index], [field]: sanitized };
       return next;
     });
+    this.scheduleDraftSave();
   }
 
   protected computeRemainingLeave(row: LeaveManagementRow): string {
@@ -1172,6 +1283,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
         notes: '',
       },
     ]);
+    this.scheduleDraftSave();
   }
 
   protected updateEducationField(sectionIndex: number, field: string, value: string): void {
@@ -1188,6 +1300,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       updated[sectionIndex] = row;
       return updated;
     });
+    this.scheduleDraftSave();
     this.cdr.markForCheck();
   }
 
@@ -1198,6 +1311,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       }
       return sections.filter((_, index) => index !== sectionIndex);
     });
+    this.scheduleDraftSave();
   }
 
   protected addPastExperienceSection(): void {
@@ -1215,6 +1329,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
         lastSalary: '',
       },
     ]);
+    this.scheduleDraftSave();
   }
 
   protected updatePastExperienceField(sectionIndex: number, field: string, value: string): void {
@@ -1230,6 +1345,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       updated[sectionIndex] = row;
       return updated;
     });
+    this.scheduleDraftSave();
   }
 
   protected removePastExperienceSection(sectionIndex: number): void {
@@ -1239,10 +1355,12 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       }
       return sections.filter((_, index) => index !== sectionIndex);
     });
+    this.scheduleDraftSave();
   }
 
   protected addAttachmentRow(): void {
     this.attachmentRows.update((rows) => [...rows, this.createEmptyAttachmentRow()]);
+    this.scheduleDraftSave();
   }
 
   protected removeAttachmentRow(rowIndex: number): void {
@@ -1252,6 +1370,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       }
       return rows.filter((_, index) => index !== rowIndex);
     });
+    this.scheduleDraftSave();
   }
 
   protected updateAttachmentField(rowIndex: number, field: 'type' | 'fileName' | 'fileUrl', value: string): void {
@@ -1260,6 +1379,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       updated[rowIndex] = { ...updated[rowIndex], [field]: value };
       return updated;
     });
+    this.scheduleDraftSave();
   }
 
   protected onAttachmentFileChange(rowIndex: number, event: Event): void {
@@ -1273,6 +1393,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       updated[rowIndex] = { ...updated[rowIndex], file, fileName: file.name };
       return updated;
     });
+    this.scheduleDraftSave();
   }
 
   protected clearAttachmentFile(rowIndex: number): void {
@@ -1281,6 +1402,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
       updated[rowIndex] = { ...updated[rowIndex], file: null, fileName: '' };
       return updated;
     });
+    this.scheduleDraftSave();
   }
 
   private createEmptyAttachmentRow(): AttachmentRow {
@@ -1377,6 +1499,13 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
     if (!editId) {
       const nextCode = this.applicationFormService.getNextEmployeeCode();
       this.employeeCode.set(this.applicationFormService.formatEmployeeUserId(nextCode));
+      const draft = this.formDraftService.loadDraft(this.draftKey, isApplicationFormDraft);
+      if (draft) {
+        this.restoreDraft(draft);
+        this.draftRestored.set(true);
+        this.draftSaved.set(true);
+        this.cdr.markForCheck();
+      }
       return;
     }
     this.editingApiId.set(editId);
@@ -1418,9 +1547,135 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
     private readonly departmentService: GatePassDepartmentService,
     private readonly departmentsPrService: DepartmentsPrService,
     private readonly alertService: AlertService,
+    private readonly formDraftService: FormDraftService,
     private readonly cdr: ChangeDetectorRef,
   ) {
     this.assetOptions = this.itemMasterService.listAllocatableAssets();
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  private scheduleDraftSave(): void {
+    if (this.editingApiId()) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave(this.draftKey, () => this.createDraftSnapshot());
+    this.draftSaved.set(true);
+  }
+
+  private createDraftSnapshot(): ApplicationFormDraft {
+    const state = this as unknown as Record<string, (() => string) & { set(value: string): void }>;
+    const fields = {} as ApplicationDraftFields;
+    for (const field of APPLICATION_DRAFT_FIELD_NAMES) {
+      fields[field] = state[field]();
+    }
+
+    return {
+      fields,
+      copyExisting: this.copyExisting(),
+      educationSections: this.educationSections().map((row) => ({ ...row })),
+      pastExperienceSections: this.pastExperienceSections().map((row) => ({ ...row })),
+      attachmentRows: this.attachmentRows().map(({ type, fileName }) => ({ type, fileName })),
+      leaveManagementRows: this.leaveManagementRows().map((row) => ({ ...row })),
+    };
+  }
+
+  private restoreDraft(draft: ApplicationFormDraft): void {
+    const state = this as unknown as Record<string, (() => string) & { set(value: string): void }>;
+    for (const field of APPLICATION_DRAFT_FIELD_NAMES) {
+      state[field].set(draft.fields[field]);
+    }
+
+    this.copyExisting.set(draft.copyExisting);
+    this.password.set('');
+    this.educationSections.set(draft.educationSections.map((row) => ({ ...row })));
+    this.pastExperienceSections.set(draft.pastExperienceSections.map((row) => ({ ...row })));
+    this.attachmentRows.set(draft.attachmentRows.map((row) => ({
+      ...row,
+      fileUrl: '',
+      file: null,
+    })));
+    this.leaveManagementRows.set(draft.leaveManagementRows.map((row) => ({ ...row })));
+  }
+
+  private createDefaultDraft(): ApplicationFormDraft {
+    const fields = {} as ApplicationDraftFields;
+    for (const field of APPLICATION_DRAFT_FIELD_NAMES) {
+      fields[field] = '';
+    }
+    Object.assign(fields, {
+      overTimeApplicable: 'No',
+      allowancesApplicable: 'Yes',
+      eobiApplicable: 'Yes',
+      providentApplicable: 'No',
+      socialSecurityApplicable: 'No',
+      unannouncedLeaves: '0',
+      requestStatus: 'Pending',
+      hrLeaveManagementSetting: 'Enabled',
+      employeeCode: this.applicationFormService.formatEmployeeUserId(
+        this.applicationFormService.getNextEmployeeCode(),
+      ),
+      loginStatus: '1',
+      company: 'No Selection',
+      department: 'No Selection',
+      division: 'No Selection',
+    });
+
+    return {
+      fields,
+      copyExisting: true,
+      educationSections: [{
+        institute: '', institution: '', qualification: '', passingYear: '', fromDate: '',
+        toDate: '', subject: '', awardedQualification: '', marksGrades: '', notes: '',
+      }],
+      pastExperienceSections: [{
+        company: '', position: '', designation: '', duration: '', fromDate: '', toDate: '',
+        duties: '', remarks: '', lastSalary: '',
+      }],
+      attachmentRows: [{ type: '', fileName: '' }],
+      leaveManagementRows: [{ leaveType: '', leavesAllocated: '', leavesAvailed: '' }],
+    };
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft(this.draftKey);
+    this.draftRestored.set(false);
+    this.draftSaved.set(false);
+  }
+
+  async clearForm(): Promise<void> {
+    if (this.submitting() || this.editingApiId()) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear application form?',
+      'This will remove all entered employee details, education, experience, and leave rows. Passwords and selected files are not saved in drafts.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.restoreDraft(this.createDefaultDraft());
+    document.querySelectorAll<HTMLInputElement>('.cjr-file-input').forEach((input) => {
+      input.value = '';
+    });
+    this.touched.set({});
+    this.validationSubmitted.set(false);
+    this.formDraftService.clearDraft(this.draftKey);
+    this.draftRestored.set(false);
+    this.draftSaved.set(false);
+    this.cdr.markForCheck();
   }
 
   protected onJobSpecificationSelected(value: string): void {
@@ -1831,6 +2086,11 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
           'Success',
           editId ? 'Employee profile updated successfully.' : 'Application submitted successfully.',
         );
+        if (!editId) {
+          this.formDraftService.clearDraft(this.draftKey);
+          this.draftRestored.set(false);
+          this.draftSaved.set(false);
+        }
         void this.router.navigateByUrl('/recruitment');
       },
       error: (error: unknown) => {

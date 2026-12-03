@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, OnInit, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { Component, computed, HostListener, inject, OnInit, signal, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AlertService } from '../../../../services/alert.service';
@@ -8,6 +8,7 @@ import { OitmItemsService } from '../../../../services/oitm-items.service';
 import { WarehouseService } from '../../../../services/warehouse.service';
 import { DepartmentsPrService, DepartmentPr } from '../../../../services/departments-pr.service';
 import { MiscellaneousLayoutService } from '../../miscellaneous-layout.service';
+import { FormDraftService } from '../../../../services/form-draft.service';
 import { OitmItem } from '../../../../constants/oitm-items';
 import { OitmItemPickerDialogComponent } from '../../oitm-item-picker-dialog';
 import {
@@ -27,6 +28,72 @@ const ISSUE_REASON_ACCOUNT_CODES: Record<string, string> = {
   'Msc CGS Receipts Issues': 'C01001000100920',
 };
 
+interface GoodIssueDraft {
+  header: GoodIssueHeader;
+  lines: GoodIssueLine[];
+}
+
+function isGoodIssueDraft(value: unknown): value is GoodIssueDraft {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const draft = value as Record<string, unknown>;
+  const header = draft['header'];
+  return (
+    !!header &&
+    typeof header === 'object' &&
+    ['branchId', 'branchName', 'issuedFrom', 'issuedTo', 'taxDate', 'docDate', 'docDueDate', 'issueReceiptReason', 'remarks', 'status']
+      .every((field) => typeof (header as Record<string, unknown>)[field] === 'string') &&
+    Array.isArray(draft['lines']) &&
+    draft['lines'].every((line: unknown) => {
+      if (!line || typeof line !== 'object') {
+        return false;
+      }
+
+      const item = line as Record<string, unknown>;
+      const availableBatches = item['availableBatches'];
+      return (
+        [
+          'itemCode',
+          'itemDescription',
+          'warehouse',
+          'branch',
+          'batchSerialNumber',
+          'manufacturingDate',
+          'expiryDate',
+          'binLocationAllocation',
+          'accountCode',
+          'uomCode',
+          'uomName',
+          'departmentsLocations',
+        ].every((field) => typeof item[field] === 'string') &&
+        ['quantity', 'unitPrice', 'itemCost'].every((field) =>
+          typeof item[field] === 'number' || item[field] === null,
+        ) &&
+        (availableBatches === undefined ||
+          (Array.isArray(availableBatches) &&
+            availableBatches.every((batch: unknown) => {
+              if (!batch || typeof batch !== 'object') {
+                return false;
+              }
+
+              const selectedBatch = batch as Record<string, unknown>;
+              return (
+                typeof selectedBatch['batchNo'] === 'string' &&
+                typeof selectedBatch['quantity'] === 'number' &&
+                (selectedBatch['issueQuantity'] === undefined ||
+                  selectedBatch['issueQuantity'] === null ||
+                  typeof selectedBatch['issueQuantity'] === 'number') &&
+                (selectedBatch['legacyBatch'] === undefined ||
+                  typeof selectedBatch['legacyBatch'] === 'string')
+              );
+            })))
+      );
+    })
+  );
+}
+
 @Component({
   selector: 'app-add-good-issue',
   standalone: true,
@@ -43,6 +110,7 @@ export class AddGoodIssue implements OnInit {
   private readonly goodIssueService = inject(GoodIssueService);
   private readonly oitmItemsService = inject(OitmItemsService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly formDraftService = inject(FormDraftService);
   readonly warehouseOptions = this.warehouseService.warehouses;
   private readonly departmentsPrService = inject(DepartmentsPrService);
   protected readonly layout = inject(MiscellaneousLayoutService);
@@ -79,11 +147,76 @@ export class AddGoodIssue implements OnInit {
       .map((line) => (line.quantity ?? 0) * (line.unitPrice ?? 0))
       .reduce((sum, amount) => sum + amount, 0),
   );
+  draftRestored = false;
+  draftSaved = false;
 
   ngOnInit(): void {
+    if (!this.editingId()) {
+      const draft = this.formDraftService.loadDraft('miscellaneous:good-issue:add', isGoodIssueDraft);
+      if (draft) {
+        this.headerForm.set(draft.header);
+        this.contentLines.set(draft.lines);
+        this.draftRestored = true;
+        this.draftSaved = true;
+      }
+    }
+
     this.oitmItemsService.ensureLoaded().subscribe({ error: () => undefined });
     this.warehouseService.ensureLoaded().subscribe({ error: () => undefined });
     this.loadDepartmentOptions();
+    this.loadAccountCodeOptions();
+  }
+
+  private scheduleDraftSave(): void {
+    if (this.editingId()) {
+      return;
+    }
+
+    this.formDraftService.scheduleSave('miscellaneous:good-issue:add', () => ({
+      header: this.headerForm(),
+      lines: this.contentLines().map((line) => ({
+        ...line,
+        availableBatches: line.availableBatches?.map((batch) => ({ ...batch })),
+      })),
+    }));
+    this.draftSaved = true;
+  }
+
+  @HostListener('input')
+  onDraftInput(): void {
+    this.scheduleDraftSave();
+  }
+
+  @HostListener('change')
+  onDraftChange(): void {
+    this.scheduleDraftSave();
+  }
+
+  clearSavedDraft(): void {
+    this.formDraftService.clearDraft('miscellaneous:good-issue:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
+  }
+
+  async clearForm(): Promise<void> {
+    if (this.saving() || this.editingId()) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Clear good issue form?',
+      'This will remove all entered details and line items.',
+      'Clear form',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.headerForm.set(createEmptyGoodIssueHeader());
+    this.contentLines.set([createEmptyGoodIssueLine()]);
+    this.formDraftService.clearDraft('miscellaneous:good-issue:add');
+    this.draftRestored = false;
+    this.draftSaved = false;
     this.loadAccountCodeOptions();
   }
 
@@ -136,6 +269,7 @@ export class AddGoodIssue implements OnInit {
       branchName: selected.name,
     }));
     this.loadAccountCodeOptions();
+    this.scheduleDraftSave();
   }
 
   updateHeaderField(field: keyof GoodIssueHeader, value: string): void {
@@ -150,14 +284,17 @@ export class AddGoodIssue implements OnInit {
     if (field === 'docDate' || field === 'taxDate' || field === 'docDueDate') {
       this.loadAccountCodeOptions();
     }
+    this.scheduleDraftSave();
   }
 
   addContentLine(): void {
     this.contentLines.update((rows) => [...rows, this.createGoodIssueLine()]);
+    this.scheduleDraftSave();
   }
 
   deleteContentLine(index: number): void {
     this.contentLines.update((lines) => lines.filter((_, i) => i !== index));
+    this.scheduleDraftSave();
   }
 
   updateContentLine(index: number, field: keyof GoodIssueLine, value: string): void {
@@ -175,6 +312,7 @@ export class AddGoodIssue implements OnInit {
           index,
           `No batch number found for item ${row.itemCode} in warehouse ${value}.`,
         );
+        this.scheduleDraftSave();
         return;
       }
 
@@ -194,10 +332,12 @@ export class AddGoodIssue implements OnInit {
               },
         ),
       );
+      this.scheduleDraftSave();
       return;
     }
 
     this.contentLines.update((rows) => updateGoodIssueLine(rows, index, field, value));
+    this.scheduleDraftSave();
   }
 
   getFilteredAccountCodes(searchText: string): InventoryAccountOption[] {
@@ -324,6 +464,7 @@ export class AddGoodIssue implements OnInit {
           })),
         }
       : row));
+    this.scheduleDraftSave();
   }
 
   updateBatchIssueQuantity(batch: GoodIssueBatchSelection, value: string): void {
@@ -479,6 +620,7 @@ export class AddGoodIssue implements OnInit {
     });
 
     this.itemPickerRowIndex.set(null);
+    this.scheduleDraftSave();
   }
 
   save(): void {
@@ -523,6 +665,11 @@ export class AddGoodIssue implements OnInit {
           return;
         }
 
+        if (!this.editingId()) {
+          this.formDraftService.clearDraft('miscellaneous:good-issue:add');
+          this.draftRestored = false;
+          this.draftSaved = false;
+        }
         const docEntry = response?.docEntry ?? response?.data?.['docEntry'];
         const message =
           response?.message?.trim() ||
