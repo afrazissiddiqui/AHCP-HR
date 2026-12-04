@@ -5,9 +5,16 @@ import { PageToolbarComponent } from '../../../page-toolbar/page-toolbar';
 import { SidebarComponent, SidebarItem, SidebarSection } from '../../../sidebar/sidebar';
 import { AlertService } from '../../../../services/alert.service';
 import { ApplicationFormRecord, ApplicationFormService } from '../../../../services/application-form.service';
-import { CplForExecutiveRecord, CplForExecutiveService } from '../../../../services/cpl-for-executive.service';
+import {
+  CplForExecutiveAddPayload,
+  CplForExecutiveRecord,
+  CplForExecutiveService,
+} from '../../../../services/cpl-for-executive.service';
 import { formatApiErrorMessage } from '../../../../utils/api-error.util';
-import { glAccountBranchLabel } from '../../../setup/gl-account-determination/gl-account-branch.options';
+import {
+  glAccountBranchLabel,
+  resolveBranchCode,
+} from '../../../setup/gl-account-determination/gl-account-branch.options';
 import { EMPLOYEE_ACTION_SIDEBAR_ITEMS, EMPLOYEE_ACTION_SIDEBAR_SECTIONS } from '../employee-action-sidebar';
 
 interface CplEmployeeOption {
@@ -15,6 +22,7 @@ interface CplEmployeeOption {
   name: string;
   department: string;
   branch: string;
+  branchCode: string;
 }
 
 interface CplDateRange {
@@ -40,6 +48,7 @@ export class CplForExecutiveComponent implements OnInit {
   employeeName = '';
   department = '';
   branch = '';
+  branchCode = '';
   dateRanges: CplDateRange[] = [{ dateFrom: '', dateTo: '' }];
   workDone = '';
   private readonly employeeOptions = signal<CplEmployeeOption[]>([]);
@@ -47,6 +56,9 @@ export class CplForExecutiveComponent implements OnInit {
   readonly nameSuggestionsOpen = signal(false);
   readonly cplRecords = signal<CplForExecutiveRecord[]>([]);
   readonly cplLoading = signal(false);
+  readonly cplSubmitting = signal(false);
+  readonly editingRecordId = signal<string | null>(null);
+  readonly deletingRecordId = signal<string | null>(null);
 
   constructor(
     private readonly alertService: AlertService,
@@ -123,6 +135,75 @@ export class CplForExecutiveComponent implements OnInit {
     return String(value);
   }
 
+  canEditRecord(record: CplForExecutiveRecord): boolean {
+    return !record.id.startsWith('cpl-executive-');
+  }
+
+  editRecord(record: CplForExecutiveRecord): void {
+    if (!this.canEditRecord(record) || this.cplSubmitting() || this.deletingRecordId()) {
+      return;
+    }
+
+    const values = record.values;
+    const ranges = this.readDateRanges(values);
+    this.employeeCode = this.valueAsString(values, ['employee_code', 'employeeCode']);
+    this.employeeName = this.valueAsString(values, ['employee_name', 'employeeName']);
+    this.department = this.valueAsString(values, ['department']);
+    const rawBranch = this.valueAsString(values, ['branch', 'branch_code', 'branchCode']);
+    this.branchCode = resolveBranchCode(rawBranch);
+    this.branch = glAccountBranchLabel(this.branchCode);
+    this.dateRanges = ranges.length > 0 ? ranges : [{ dateFrom: '', dateTo: '' }];
+    this.workDone = this.valueAsString(values, ['work_done', 'workDone']);
+    this.editingRecordId.set(record.id);
+  }
+
+  deleteRecord(record: CplForExecutiveRecord): void {
+    if (
+      !this.canEditRecord(record)
+      || this.cplSubmitting()
+      || this.deletingRecordId()
+    ) {
+      return;
+    }
+
+    const employeeName = this.valueAsString(record.values, ['employee_name', 'employeeName']);
+    void this.alertService
+      .confirmWarning(
+        'Delete CPL record?',
+        `Delete the CPL for Executive record${employeeName ? ` for ${employeeName}` : ''}? This cannot be undone.`,
+        'Delete',
+      )
+      .then((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.deletingRecordId.set(record.id);
+        this.cplForExecutiveService.deleteCplForExecutive(record.id).subscribe({
+          next: () => {
+            this.deletingRecordId.set(null);
+            if (this.editingRecordId() === record.id) {
+              this.cancelEdit();
+            }
+            this.alertService.success('Deleted', 'CPL for Executive record deleted successfully.');
+            this.loadCplForExecutiveList();
+          },
+          error: (error: unknown) => {
+            this.deletingRecordId.set(null);
+            this.alertService.error(
+              'Delete Failed',
+              formatApiErrorMessage(error, 'Failed to delete CPL for Executive record.'),
+            );
+          },
+        });
+      });
+  }
+
+  cancelEdit(): void {
+    this.editingRecordId.set(null);
+    this.clearForm();
+  }
+
   toggleSidebar(): void {
     this.sidebarCollapsed.update((collapsed) => !collapsed);
   }
@@ -186,6 +267,7 @@ export class CplForExecutiveComponent implements OnInit {
     this.employeeName = employee.name;
     this.department = employee.department;
     this.branch = employee.branch;
+    this.branchCode = employee.branchCode;
     this.closeCodeSuggestions();
     this.closeNameSuggestions();
   }
@@ -195,6 +277,7 @@ export class CplForExecutiveComponent implements OnInit {
     this.employeeName = '';
     this.department = '';
     this.branch = '';
+    this.branchCode = '';
     this.dateRanges = [{ dateFrom: '', dateTo: '' }];
     this.workDone = '';
     this.closeCodeSuggestions();
@@ -202,10 +285,109 @@ export class CplForExecutiveComponent implements OnInit {
   }
 
   onSubmit(): void {
-    this.alertService.warning(
-      'Submission unavailable',
-      'CPL For Executive is not connected to a submission service yet. Your details have not been saved.',
-    );
+    if (this.cplSubmitting() || this.deletingRecordId()) {
+      return;
+    }
+
+    if (
+      !this.employeeCode.trim()
+      || !this.employeeName.trim()
+      || !this.department.trim()
+      || !this.branchCode
+      || !this.workDone.trim()
+      || this.dateRanges.length === 0
+      || this.dateRanges.some((range) => this.numberOfDaysFor(range) === null)
+    ) {
+      this.alertService.warning(
+        'Missing or invalid details',
+        'Select an employee, complete all fields, and enter valid date ranges before submitting.',
+      );
+      return;
+    }
+
+    const payload: CplForExecutiveAddPayload = {
+      employee_code: this.employeeCode.trim(),
+      employee_name: this.employeeName.trim(),
+      department: this.department.trim(),
+      branch: this.branchCode,
+      date_ranges: this.dateRanges.map((range) => ({
+        date_from: range.dateFrom,
+        date_to: range.dateTo,
+        number_of_days: this.numberOfDaysFor(range) ?? 0,
+      })),
+      work_done: this.workDone.trim(),
+    };
+
+    this.cplSubmitting.set(true);
+    const recordId = this.editingRecordId();
+    const request = recordId
+      ? this.cplForExecutiveService.updateCplForExecutive(recordId, payload)
+      : this.cplForExecutiveService.addCplForExecutive(payload);
+    request.subscribe({
+      next: () => {
+        this.cplSubmitting.set(false);
+        this.alertService.success(
+          recordId ? 'Updated' : 'Submitted',
+          `CPL for Executive ${recordId ? 'updated' : 'submitted'} successfully.`,
+        );
+        this.editingRecordId.set(null);
+        this.clearForm();
+        this.loadCplForExecutiveList();
+      },
+      error: (error: unknown) => {
+        this.cplSubmitting.set(false);
+        this.alertService.error(
+          recordId ? 'Update Failed' : 'Submission Failed',
+          formatApiErrorMessage(
+            error,
+            `Failed to ${recordId ? 'update' : 'submit'} CPL for Executive.`,
+          ),
+        );
+      },
+    });
+  }
+
+  private readDateRanges(values: Record<string, unknown>): CplDateRange[] {
+    const rawRanges = this.value(values, ['date_ranges', 'dateRanges']);
+    let ranges: unknown = rawRanges;
+    if (typeof rawRanges === 'string') {
+      try {
+        ranges = JSON.parse(rawRanges);
+      } catch {
+        ranges = [];
+      }
+    }
+
+    if (!Array.isArray(ranges)) {
+      return [];
+    }
+
+    return ranges
+      .filter((range): range is Record<string, unknown> => this.isRecord(range))
+      .map((range) => ({
+        dateFrom: this.valueAsString(range, ['date_from', 'dateFrom']),
+        dateTo: this.valueAsString(range, ['date_to', 'dateTo']),
+      }))
+      .filter((range) => range.dateFrom && range.dateTo);
+  }
+
+  private valueAsString(source: Record<string, unknown>, keys: string[]): string {
+    const value = this.value(source, keys);
+    return value === null || value === undefined ? '' : String(value).trim();
+  }
+
+  private value(source: Record<string, unknown>, keys: string[]): unknown {
+    const normalizedKeys = new Set(keys.map((key) => this.normalizeKey(key)));
+    const entry = Object.entries(source).find(([key]) => normalizedKeys.has(this.normalizeKey(key)));
+    return entry?.[1];
+  }
+
+  private normalizeKey(value: string): string {
+    return value.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  private isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 
   private toEmployeeOption(record: ApplicationFormRecord): CplEmployeeOption {
@@ -223,18 +405,21 @@ export class CplForExecutiveComponent implements OnInit {
       personalInfo?.branchLocation,
       requisition?.location,
     );
+    const resolvedBranchCode = resolveBranchCode(branchCode);
 
     return {
       code: employeeCode === '—' ? '' : employeeCode,
       name: record.EmployeeName === '—' ? '' : record.EmployeeName.trim(),
       department,
-      branch: glAccountBranchLabel(branchCode),
+      branch: glAccountBranchLabel(resolvedBranchCode),
+      branchCode: resolvedBranchCode,
     };
   }
 
   private clearEmployeeOrganization(): void {
     this.department = '';
     this.branch = '';
+    this.branchCode = '';
   }
 
   private firstNonEmpty(...values: Array<string | null | undefined>): string {

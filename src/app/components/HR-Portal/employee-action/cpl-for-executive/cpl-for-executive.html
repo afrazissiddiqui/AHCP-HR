@@ -20,7 +20,7 @@
 
       <section class="cpl-card" aria-labelledby="cpl-form-title">
         <div class="cpl-card-header">
-          <h2 id="cpl-form-title">Executive Activity Details</h2>
+          <h2 id="cpl-form-title">{{ editingRecordId() ? 'Update Executive Activity' : 'Executive Activity Details' }}</h2>
           <p>All fields are required for submission.</p>
         </div>
 
@@ -204,9 +204,19 @@
           </div>
 
           <div class="cpl-actions">
-            <button type="button" class="cpl-button cpl-button--secondary" (click)="clearForm()">Clear</button>
-            <button type="submit" class="cpl-button cpl-button--primary" [disabled]="cplForm.invalid">
-              Submit for HRMS Review
+            <button
+              type="button"
+              class="cpl-button cpl-button--secondary"
+              (click)="editingRecordId() ? cancelEdit() : clearForm()"
+            >
+              {{ editingRecordId() ? 'Cancel Edit' : 'Clear' }}
+            </button>
+            <button
+              type="submit"
+              class="cpl-button cpl-button--primary"
+              [disabled]="cplForm.invalid || cplSubmitting()"
+            >
+              {{ cplSubmitting() ? (editingRecordId() ? 'Updating…' : 'Submitting…') : (editingRecordId() ? 'Update Record' : 'Submit for HRMS Review') }}
             </button>
           </div>
         </form>
@@ -232,11 +242,32 @@
             <thead>
               <tr>
                 <th *ngFor="let column of cplListColumns()" scope="col">{{ column.label }}</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let record of cplRecords()">
                 <td *ngFor="let column of cplListColumns()">{{ cplCellValue(record, column.key) }}</td>
+                <td>
+                  <button
+                    *ngIf="canEditRecord(record)"
+                    type="button"
+                    class="cpl-button cpl-button--secondary"
+                    (click)="editRecord(record)"
+                    [disabled]="cplSubmitting() || deletingRecordId() !== null"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    *ngIf="canEditRecord(record)"
+                    type="button"
+                    class="cpl-button cpl-button--secondary"
+                    (click)="deleteRecord(record)"
+                    [disabled]="cplSubmitting() || deletingRecordId() !== null"
+                  >
+                    {{ deletingRecordId() === record.id ? 'Deleting…' : 'Delete' }}
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>

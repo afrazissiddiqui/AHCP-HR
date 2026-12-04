@@ -15,11 +15,71 @@ export interface CplForExecutiveListResponse {
   data?: unknown;
 }
 
+export interface CplForExecutiveDateRangePayload {
+  date_from: string;
+  date_to: string;
+  number_of_days: number;
+}
+
+export interface CplForExecutiveAddPayload {
+  employee_code: string;
+  employee_name: string;
+  department: string;
+  branch: string;
+  date_ranges: CplForExecutiveDateRangePayload[];
+  work_done: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class CplForExecutiveService {
   private readonly http = inject(HttpClient);
+
+  addCplForExecutive(payload: CplForExecutiveAddPayload): Observable<unknown> {
+    return this.postMutation(apiUrl('cpl-for-executive-add'), payload, 'submit');
+  }
+
+  updateCplForExecutive(
+    id: string | number,
+    payload: CplForExecutiveAddPayload,
+  ): Observable<unknown> {
+    const identifier = encodeURIComponent(String(id));
+    return this.postMutation(
+      apiUrl(`cpl-for-executive-update/${identifier}`),
+      payload,
+      'update',
+    );
+  }
+
+  deleteCplForExecutive(id: string | number): Observable<unknown> {
+    const identifier = encodeURIComponent(String(id));
+    const url = apiUrl(`cpl-for-executive-delete/${identifier}`);
+    return this.http.delete<unknown>(url).pipe(
+      map((response) => this.ensureMutationSuccess(response, 'delete')),
+    );
+  }
+
+  private postMutation(url: string, payload: CplForExecutiveAddPayload, action: string): Observable<unknown> {
+    return this.http.post<unknown>(url, payload).pipe(
+      map((response) => this.ensureMutationSuccess(response, action)),
+    );
+  }
+
+  private ensureMutationSuccess(response: unknown, action: string): unknown {
+    if (
+      this.isRecord(response)
+      && (response['status'] === false || response['success'] === false)
+    ) {
+      throw new Error(
+        typeof response['message'] === 'string'
+          ? response['message']
+          : `Failed to ${action} CPL for Executives.`,
+      );
+    }
+
+    return response;
+  }
 
   fetchCplForExecutiveList(): Observable<CplForExecutiveRecord[]> {
     return this.http.get<CplForExecutiveListResponse | unknown>(
