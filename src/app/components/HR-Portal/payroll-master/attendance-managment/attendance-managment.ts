@@ -81,6 +81,37 @@ export function buildAttendanceCsv(headers: readonly string[], rows: readonly (r
   return `\uFEFF${[headers, ...rows].map((row) => row.map(escapeValue).join(',')).join('\r\n')}`;
 }
 
+interface DateRangeAttendanceExportEmployee {
+  employeeKey: string;
+  employeeCode: string;
+  employeeName: string;
+  recordsByDate: Record<
+    string,
+    Pick<AttendanceSlotRef, 'status' | 'punchIn' | 'punchOut' | 'workingHours' | 'workingMinutes'>
+  >;
+}
+
+export function buildDateRangeAttendanceExportRows(
+  employees: readonly DateRangeAttendanceExportEmployee[],
+  dates: readonly { value: string; label: string }[],
+  getLeaveStatus: (employeeKey: string, date: string) => string | null,
+): unknown[][] {
+  return employees.flatMap((employee) =>
+    dates.map(({ value, label }) => {
+      const slot = employee.recordsByDate[value];
+      return [
+        employee.employeeCode,
+        employee.employeeName || '—',
+        label,
+        getLeaveStatus(employee.employeeKey, value) ?? slot?.status ?? '—',
+        slot?.punchIn ? formatPunchTime(slot.punchIn) : '—',
+        slot?.punchOut ? formatPunchTime(slot.punchOut) : '—',
+        slot ? slot.workingHours || formatWorkingDuration(slot.workingMinutes) : '—',
+      ];
+    }),
+  );
+}
+
 export function calculateLeaveOverlapDays(
   requestFromDate: string | null | undefined,
   requestToDate: string | null | undefined,
@@ -556,36 +587,12 @@ export class AttendanceManagmentComponent implements OnInit {
 
     if (this.queryMode === 'dateRange') {
       const dates = this.dateRangeDates;
-      headers = [
-        'Employee Code',
-        'Employee Name',
-        ...dates.flatMap((date) => {
-          const label = this.formatDateRangeHeader(date);
-          return [`${label} Status`, `${label} Punch In`, `${label} Punch Out`, `${label} Working Hours`];
-        }),
-        'Total Working Hours',
-        'Working Days',
-        'Paid Leaves',
-        'Unpaid Leaves',
-      ];
-      rows = this.dateRangeRows.map((row) => [
-        row.employeeCode,
-        row.employeeName || '—',
-        ...dates.flatMap((date) => {
-          const slot = row.recordsByDate[date];
-          const leaveStatus = this.getDateRangeLeaveStatus(row.employeeKey, date);
-          return [
-            leaveStatus ?? slot?.status ?? '—',
-            slot?.punchIn ? formatPunchTime(slot.punchIn) : '—',
-            slot?.punchOut ? formatPunchTime(slot.punchOut) : '—',
-            slot ? slot.workingHours || formatWorkingDuration(slot.workingMinutes) : '—',
-          ];
-        }),
-        formatWorkingDuration(row.totalWorkingMinutes),
-        row.workingDays,
-        this.getDateRangePaidLeaveCount(row.employeeKey),
-        this.getDateRangeUnpaidLeaveCount(row.employeeKey),
-      ]);
+      headers = ['Employee Code', 'Employee Name', 'Date', 'Status', 'Punch In', 'Punch Out', 'Working Hours'];
+      rows = buildDateRangeAttendanceExportRows(
+        this.dateRangeRows,
+        dates.map((date) => ({ value: date, label: this.formatDateRangeHeader(date) })),
+        (employeeKey, date) => this.getDateRangeLeaveStatus(employeeKey, date),
+      );
     } else {
       headers = [
         'User ID',
@@ -769,7 +776,7 @@ export class AttendanceManagmentComponent implements OnInit {
     if (!match) {
       return date;
     }
-    const month = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][
+    const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
       Number(match[2]) - 1
     ];
     return month ? `${Number(match[3])}/${month}/${match[1].slice(-2)}` : date;

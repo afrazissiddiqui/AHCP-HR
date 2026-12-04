@@ -5,6 +5,7 @@ import { PageToolbarComponent } from '../../../page-toolbar/page-toolbar';
 import { SidebarComponent, SidebarItem, SidebarSection } from '../../../sidebar/sidebar';
 import { AlertService } from '../../../../services/alert.service';
 import { ApplicationFormRecord, ApplicationFormService } from '../../../../services/application-form.service';
+import { CplForExecutiveRecord, CplForExecutiveService } from '../../../../services/cpl-for-executive.service';
 import { formatApiErrorMessage } from '../../../../utils/api-error.util';
 import { glAccountBranchLabel } from '../../../setup/gl-account-determination/gl-account-branch.options';
 import { EMPLOYEE_ACTION_SIDEBAR_ITEMS, EMPLOYEE_ACTION_SIDEBAR_SECTIONS } from '../employee-action-sidebar';
@@ -44,10 +45,13 @@ export class CplForExecutiveComponent implements OnInit {
   private readonly employeeOptions = signal<CplEmployeeOption[]>([]);
   readonly codeSuggestionsOpen = signal(false);
   readonly nameSuggestionsOpen = signal(false);
+  readonly cplRecords = signal<CplForExecutiveRecord[]>([]);
+  readonly cplLoading = signal(false);
 
   constructor(
     private readonly alertService: AlertService,
     private readonly applicationFormService: ApplicationFormService,
+    private readonly cplForExecutiveService: CplForExecutiveService,
   ) {}
 
   numberOfDaysFor(range: CplDateRange): number | null {
@@ -90,6 +94,33 @@ export class CplForExecutiveComponent implements OnInit {
         );
       },
     });
+    this.loadCplForExecutiveList();
+  }
+
+  cplListColumns(): Array<{ key: string; label: string }> {
+    const firstRecord = this.cplRecords()[0];
+    if (!firstRecord) {
+      return [];
+    }
+
+    return Object.keys(firstRecord.values)
+      .filter((key) => {
+        const value = firstRecord.values[key];
+        return value !== null && typeof value !== 'object';
+      })
+      .slice(0, 8)
+      .map((key) => ({
+        key,
+        label: this.formatColumnLabel(key),
+      }));
+  }
+
+  cplCellValue(record: CplForExecutiveRecord, key: string): string {
+    const value = record.values[key];
+    if (value === null || value === undefined || String(value).trim() === '') {
+      return '—';
+    }
+    return String(value);
   }
 
   toggleSidebar(): void {
@@ -244,5 +275,29 @@ export class CplForExecutiveComponent implements OnInit {
         || employee.department.toLowerCase().includes(normalizedQuery),
       )
       .slice(0, 10);
+  }
+
+  private loadCplForExecutiveList(): void {
+    this.cplLoading.set(true);
+    this.cplForExecutiveService.fetchCplForExecutiveList().subscribe({
+      next: (records) => {
+        this.cplRecords.set(records);
+        this.cplLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.cplLoading.set(false);
+        this.alertService.error(
+          'Load Failed',
+          formatApiErrorMessage(error, 'Failed to load CPL for Executives records.'),
+        );
+      },
+    });
+  }
+
+  private formatColumnLabel(key: string): string {
+    return key
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\b\w/g, (character) => character.toUpperCase());
   }
 }

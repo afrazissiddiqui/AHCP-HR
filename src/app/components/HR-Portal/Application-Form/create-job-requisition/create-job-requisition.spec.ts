@@ -126,10 +126,10 @@ describe('CreateJobRequisitionComponent validation', () => {
     expect((component as unknown as { isRequiredMissing: (field: string) => boolean }).isRequiredMissing('accountNo')).toBeFalse();
   });
 
-  it('allows letters and digits but removes symbols from the bank account number', () => {
+  it('allows free text in the bank account number', () => {
     (component as any).onAccountNoChange('PK12-ABC 345');
 
-    expect((component as any).accountNo()).toBe('PK12ABC345');
+    expect((component as any).accountNo()).toBe('PK12-ABC 345');
   });
 
   it('refreshes the Unannounced Leave field from this year\'s leave applications', () => {

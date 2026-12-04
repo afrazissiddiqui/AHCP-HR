@@ -6,9 +6,11 @@ import {
   ApplicationFormService,
 } from '../../../../services/application-form.service';
 import { CplForExecutiveComponent } from './cpl-for-executive';
+import { CplForExecutiveService } from '../../../../services/cpl-for-executive.service';
 
 describe('CplForExecutiveComponent', () => {
   let applicationFormService: jasmine.SpyObj<ApplicationFormService>;
+  let cplForExecutiveService: jasmine.SpyObj<CplForExecutiveService>;
   let component: CplForExecutiveComponent;
 
   beforeEach(() => {
@@ -18,7 +20,16 @@ describe('CplForExecutiveComponent', () => {
       ['fetchEmployeeProfiles'],
     );
     applicationFormService.fetchEmployeeProfiles.and.returnValue(of([employeeRecord()]));
-    component = new CplForExecutiveComponent(alertService, applicationFormService);
+    cplForExecutiveService = jasmine.createSpyObj<CplForExecutiveService>(
+      'CplForExecutiveService',
+      ['fetchCplForExecutiveList'],
+    );
+    cplForExecutiveService.fetchCplForExecutiveList.and.returnValue(of([]));
+    component = new CplForExecutiveComponent(
+      alertService,
+      applicationFormService,
+      cplForExecutiveService,
+    );
     component.ngOnInit();
   });
 
@@ -62,6 +73,29 @@ describe('CplForExecutiveComponent', () => {
     component.removeDateRange(0);
 
     expect(component.dateRanges).toHaveSize(1);
+  });
+
+  it('loads CPL for Executives records through the list service', () => {
+    cplForExecutiveService.fetchCplForExecutiveList.and.returnValue(of([
+      {
+        id: '12',
+        values: {
+          employee_code: 'EMP-001',
+          employee_name: 'Alex Executive',
+          work_done: 'Reviewed operations',
+        },
+      },
+    ]));
+
+    component.ngOnInit();
+
+    expect(component.cplRecords()).toHaveSize(1);
+    expect(component.cplListColumns().map((column) => column.key)).toEqual([
+      'employee_code',
+      'employee_name',
+      'work_done',
+    ]);
+    expect(component.cplCellValue(component.cplRecords()[0], 'employee_code')).toBe('EMP-001');
   });
 });
 

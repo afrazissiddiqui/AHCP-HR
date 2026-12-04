@@ -211,6 +211,37 @@
           </div>
         </form>
       </section>
+
+      <section class="cpl-card cpl-list-card" aria-labelledby="cpl-list-title">
+        <div class="cpl-card-header cpl-list-header">
+          <div>
+            <h2 id="cpl-list-title">CPL for Executives Records</h2>
+            <p>{{ cplRecords().length }} record(s) retrieved</p>
+          </div>
+        </div>
+
+        <div class="cpl-list-state" *ngIf="cplLoading()">
+          Loading CPL for Executives records...
+        </div>
+        <div class="cpl-list-state" *ngIf="!cplLoading() && cplRecords().length === 0">
+          No CPL for Executives records found.
+        </div>
+
+        <div class="cpl-table-wrap" *ngIf="!cplLoading() && cplRecords().length > 0">
+          <table class="cpl-table">
+            <thead>
+              <tr>
+                <th *ngFor="let column of cplListColumns()" scope="col">{{ column.label }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let record of cplRecords()">
+                <td *ngFor="let column of cplListColumns()">{{ cplCellValue(record, column.key) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </div>
 </div>

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   attendanceSearchUserId,
   buildAttendanceCsv,
+  buildDateRangeAttendanceExportRows,
   calculateLeaveOverlapDays,
   indexLeaveDatesByType,
 } from './attendance-managment';
@@ -13,6 +14,46 @@ describe('buildAttendanceCsv', () => {
       ['Employee Name', 'Punch Details'],
       [['=HYPERLINK("https://example.com")', 'Device "A"']],
     )).toBe('\uFEFF"Employee Name","Punch Details"\r\n"\'=HYPERLINK(""https://example.com"")","Device ""A"""');
+  });
+});
+
+describe('buildDateRangeAttendanceExportRows', () => {
+  it('exports one row per employee and date with separate attendance columns', () => {
+    expect(
+      buildDateRangeAttendanceExportRows(
+        [
+          {
+            employeeKey: 'employee-38',
+            employeeCode: 'Emp-00000038',
+            employeeName: 'Muhammad Junaid',
+            recordsByDate: {
+              '2026-10-24': {
+                status: 'Present',
+                punchIn: '2026-10-24T19:11:30',
+                punchOut: '2026-10-25T07:26:27',
+                workingHours: '12h 15m',
+                workingMinutes: 735,
+              },
+              '2026-10-25': {
+                status: 'Absent',
+                punchIn: '',
+                punchOut: '',
+                workingHours: '',
+                workingMinutes: 0,
+              },
+            },
+          },
+        ],
+        [
+          { value: '2026-10-24', label: '24/Oct/26' },
+          { value: '2026-10-25', label: '25/Oct/26' },
+        ],
+        () => null,
+      ),
+    ).toEqual([
+      ['Emp-00000038', 'Muhammad Junaid', '24/Oct/26', 'Present', '7:11:30 PM', '7:26:27 AM', '12h 15m'],
+      ['Emp-00000038', 'Muhammad Junaid', '25/Oct/26', 'Absent', '—', '—', '—'],
+    ]);
   });
 });
 

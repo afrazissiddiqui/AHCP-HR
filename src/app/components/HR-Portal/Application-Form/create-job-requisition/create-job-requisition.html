@@ -856,8 +856,7 @@
           <div class="cjr-row">
             <label>Bank Account Number:</label>
             <input type="text" inputmode="text" [ngModel]="accountNo()" (ngModelChange)="onAccountNoChange($event)"
-              [class.cjr-invalid]="showFieldError('accountNo')" (keydown)="onAlphanumericKeyDown($event)"
-              (blur)="touch('accountNo')" />
+              [class.cjr-invalid]="showFieldError('accountNo')" (blur)="touch('accountNo')" />
           </div>
 
           <div class="cjr-row">
