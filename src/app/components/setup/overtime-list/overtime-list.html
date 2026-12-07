@@ -172,9 +172,9 @@
               @for (record of paginatedRecords(); track record.id) {
                 <tr
                   tabindex="0"
-                  [class.is-selected]="detailRecord().id === record.id"
+                  [class.is-selected]="detailRecord()?.id === record.id"
                   [attr.aria-label]="'Show details for ' + (employeeValue(record, ['employeename']) || 'overtime record')"
-                  [attr.aria-selected]="detailRecord().id === record.id"
+                  [attr.aria-selected]="detailRecord()?.id === record.id"
                   (click)="selectRecord(record)"
                   (keydown)="onRecordRowKeydown(record, $event)"
                 >
@@ -253,6 +253,12 @@
         </div>
 
         <div class="employee-detail-panel__body">
+          @if (detailLoading()) {
+            <p role="status">Loading overtime record details...</p>
+          }
+          @if (detailError()) {
+            <p role="alert">{{ detailError() }}</p>
+          }
           <div class="summary-kpis">
             <div class="summary-kpi">
               <div class="summary-kpi__label">Overtime</div>

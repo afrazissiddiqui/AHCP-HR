@@ -37,7 +37,7 @@ export function sumSubmittedCumulativeOvertimeHours(
   }, 0);
 }
 
-export function sumSubmittedTotalDownTimeHours(
+export function sumSubmittedTotalDownTimeAmount(
   records: OvertimeListRecord[],
   employeeKeys: string[],
   payrollMonth: string,
@@ -64,10 +64,10 @@ export function sumSubmittedTotalDownTimeHours(
       return total;
     }
 
-    const downTimeHours = Number(getValue(values, ['totalDownTimeHours']));
+    const downTimeAmount = Number(getValue(values, ['totalDownTimeAmount']));
     return total + (
-      Number.isFinite(downTimeHours) && downTimeHours > 0
-        ? downTimeHours
+      Number.isFinite(downTimeAmount) && downTimeAmount > 0
+        ? downTimeAmount
         : 0
     );
   }, 0);

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { apiUrl } from '../config/api.config';
 import { OvertimeListRecord, OvertimeListService } from './overtime-list.service';
@@ -28,6 +28,88 @@ describe('OvertimeListService', () => {
       id: '12',
       values: { id: 12, employee_code: 'EMP-001', employee_name: 'Ayesha Khan', overtime_hours: 2.5 },
     }]);
+  });
+
+  it('fetches overtime record detail by its record id', () => {
+    const http = jasmine.createSpyObj<HttpClient>('HttpClient', ['get']);
+    http.get.and.returnValue(of({
+      data: { id: 1, employee_code: 'EMP-001', approved_hours: 2.5 },
+    }));
+    TestBed.configureTestingModule({
+      providers: [
+        OvertimeListService,
+        { provide: HttpClient, useValue: http },
+      ],
+    });
+    const service = TestBed.inject(OvertimeListService);
+    let detail: OvertimeListRecord | undefined;
+
+    service.fetchOvertimeRecordDetail(1).subscribe((result) => (detail = result));
+
+    expect(http.get).toHaveBeenCalledWith(apiUrl('overtime-record-detail/1'));
+    expect(detail).toEqual({
+      id: '1',
+      values: { id: 1, employee_code: 'EMP-001', approved_hours: 2.5 },
+    });
+  });
+
+  it('fetches daily overtime details with the employee and date filters', () => {
+    const http = jasmine.createSpyObj<HttpClient>('HttpClient', ['get']);
+    http.get.and.returnValue(of({
+      data: [{ attendance_date: '2026-11-02', approved_hours: 4.033333, cpl_check: true }],
+    }));
+    TestBed.configureTestingModule({
+      providers: [
+        OvertimeListService,
+        { provide: HttpClient, useValue: http },
+      ],
+    });
+    const service = TestBed.inject(OvertimeListService);
+    const query = {
+      month: '2026-11',
+      employee_code: 'Emp-00000259',
+      attendance_date: '2026-11-02',
+      from_date: '2026-11-01',
+      to_date: '2026-11-30',
+    };
+    let details: Record<string, unknown>[] = [];
+
+    service.fetchOvertimeDailyDetailList(query).subscribe((result) => (details = result));
+
+    const requestOptions = http.get.calls.mostRecent().args[1] as { params: HttpParams };
+    expect(http.get.calls.mostRecent().args[0]).toBe(apiUrl('overtime-daily-detail-list'));
+    expect(requestOptions.params.toString()).toBe(
+      'month=2026-11&employee_code=Emp-00000259&attendance_date=2026-11-02&from_date=2026-11-01&to_date=2026-11-30',
+    );
+    expect(details).toEqual([{
+      attendance_date: '2026-11-02',
+      approved_hours: 4.033333,
+      cpl_check: true,
+    }]);
+  });
+
+  it('saves daily overtime detail fields to the dedicated endpoint', () => {
+    const http = jasmine.createSpyObj<HttpClient>('HttpClient', ['post']);
+    http.post.and.returnValue(of({ success: true }));
+    TestBed.configureTestingModule({
+      providers: [
+        OvertimeListService,
+        { provide: HttpClient, useValue: http },
+      ],
+    });
+    const service = TestBed.inject(OvertimeListService);
+    const payload = {
+      employee_code: 'Emp-00000259',
+      attendance_date: '2026-11-02',
+      cpl_check: true,
+      approved_hours: 4.033333,
+      approved_downtime_hours: 0,
+      special_rate: 250,
+    };
+
+    service.saveOvertimeDailyDetail(payload).subscribe();
+
+    expect(http.post).toHaveBeenCalledWith(apiUrl('overtime-daily-detail-save'), payload);
   });
 
   it('retries transient server failures when fetching overtime records', (done) => {

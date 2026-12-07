@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable, map, retry, throwError, timer } from 'rxjs';
 import { apiUrl } from '../config/api.config';
 
@@ -29,8 +29,28 @@ export interface OvertimeEmployeePostPayload {
   flag: 1;
 }
 
+export interface OvertimeDailyDetailSavePayload {
+  employee_code: string;
+  attendance_date: string;
+  cpl_check: boolean;
+  approved_hours: number;
+  approved_downtime_hours: number;
+  special_rate: number | null;
+}
+
+export interface OvertimeDailyDetailQuery {
+  month: string;
+  employee_code: string;
+  attendance_date: string;
+  from_date: string;
+  to_date: string;
+}
+
 const OVERTIME_RECORD_LIST_URL = apiUrl('overtime-record-list');
+const OVERTIME_RECORD_DETAIL_URL = apiUrl('overtime-record-detail');
 const OVERTIME_EMPLOYEE_POST_URL = apiUrl('overtime-record-add');
+const OVERTIME_DAILY_DETAIL_SAVE_URL = apiUrl('overtime-daily-detail-save');
+const OVERTIME_DAILY_DETAIL_LIST_URL = apiUrl('overtime-daily-detail-list');
 const OVERTIME_POST_RATE_LIMIT_RETRIES = 5;
 const OVERTIME_POST_RETRY_BASE_DELAY_MS = 1000;
 const OVERTIME_POST_RETRY_MAX_DELAY_MS = 30000;
@@ -87,6 +107,46 @@ export class OvertimeListService {
     );
   }
 
+  fetchOvertimeRecordDetail(id: string | number): Observable<OvertimeListRecord> {
+    const identifier = encodeURIComponent(String(id));
+    return this.http.get<unknown>(`${OVERTIME_RECORD_DETAIL_URL}/${identifier}`).pipe(
+      map((response) => {
+        this.throwIfApiRequestFailed(response, 'Overtime record details could not be loaded.');
+        const values = this.extractRecord(response);
+        if (!values) {
+          throw new Error('Overtime record details were not returned by the API.');
+        }
+        return { id: String(id), values };
+      }),
+    );
+  }
+
+  fetchOvertimeDailyDetailList(
+    query: OvertimeDailyDetailQuery,
+  ): Observable<Record<string, unknown>[]> {
+    const params = new HttpParams()
+      .set('month', query.month)
+      .set('employee_code', query.employee_code)
+      .set('attendance_date', query.attendance_date)
+      .set('from_date', query.from_date)
+      .set('to_date', query.to_date);
+    return this.http.get<unknown>(OVERTIME_DAILY_DETAIL_LIST_URL, { params }).pipe(
+      map((response) => {
+        this.throwIfApiRequestFailed(response, 'Daily overtime details could not be loaded.');
+        return this.extractDailyDetailRows(response);
+      }),
+    );
+  }
+
+  saveOvertimeDailyDetail(payload: OvertimeDailyDetailSavePayload): Observable<unknown> {
+    return this.http.post<unknown>(OVERTIME_DAILY_DETAIL_SAVE_URL, payload).pipe(
+      map((response) => {
+        this.throwIfApiRequestFailed(response, 'Daily overtime details could not be saved.');
+        return response;
+      }),
+    );
+  }
+
   postOvertimeEmployee(payload: OvertimeEmployeePostPayload[]): Observable<unknown> {
     return this.http.post<unknown>(OVERTIME_EMPLOYEE_POST_URL, payload).pipe(
       map((response) => {
@@ -140,8 +200,73 @@ export class OvertimeListService {
     return [];
   }
 
+  private extractDailyDetailRows(response: unknown): Record<string, unknown>[] {
+    if (Array.isArray(response)) {
+      return response.filter((item): item is Record<string, unknown> => this.isRecord(item));
+    }
+    if (!this.isRecord(response)) {
+      return [];
+    }
+
+    for (const key of ['data', 'results', 'records', 'list', 'details', 'dailyDetails']) {
+      const value = response[key];
+      if (Array.isArray(value)) {
+        return value.filter((item): item is Record<string, unknown> => this.isRecord(item));
+      }
+      if (this.isRecord(value)) {
+        const rows = this.extractDailyDetailRows(value);
+        if (rows.length) {
+          return rows;
+        }
+      }
+    }
+
+    return Object.keys(response).some((key) =>
+      [
+        'attendancedate',
+        'employeecode',
+        'approvedhours',
+        'approveddowntimehours',
+        'specialrate',
+        'cplcheck',
+      ].includes(key.toLocaleLowerCase().replace(/[^a-z]/g, '')),
+    )
+      ? [response]
+      : [];
+  }
+
+  private extractRecord(response: unknown): Record<string, unknown> | null {
+    if (!this.isRecord(response)) {
+      return null;
+    }
+    for (const key of ['data', 'result', 'record', 'overtimeRecord']) {
+      const value = response[key];
+      if (Array.isArray(value)) {
+        const firstRecord = value.find((item) => this.isRecord(item));
+        if (this.isRecord(firstRecord)) {
+          return firstRecord;
+        }
+      } else if (this.isRecord(value)) {
+        const nestedRecord = this.extractRecord(value);
+        if (nestedRecord) {
+          return nestedRecord;
+        }
+      }
+    }
+    return response;
+  }
+
   private isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  private throwIfApiRequestFailed(response: unknown, fallbackMessage: string): void {
+    if (!this.isRecord(response) || (response['status'] !== false && response['success'] !== false)) {
+      return;
+    }
+
+    const message = response['message'] ?? response['error'];
+    throw new Error(typeof message === 'string' && message.trim() ? message : fallbackMessage);
   }
 
   private recordId(record: Record<string, unknown>, index: number): string {

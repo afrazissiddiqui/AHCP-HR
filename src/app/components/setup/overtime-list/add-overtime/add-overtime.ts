@@ -1,9 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { forkJoin, from, last, of, Subscription } from 'rxjs';
-import { catchError, concatMap, finalize, map, toArray } from 'rxjs/operators';
+import { catchError, concatMap, finalize, map, mergeMap, switchMap, toArray } from 'rxjs/operators';
 import {
   AttendanceDailyRecord,
   AttendanceManagementService,
@@ -26,7 +26,12 @@ import {
   EmployeeShiftAllocationRecord,
   EmployeeShiftAllocationService,
 } from '../../../../services/employee-shift-allocation.service';
-import { OvertimeListRecord, OvertimeListService } from '../../../../services/overtime-list.service';
+import {
+  OvertimeDailyDetailQuery,
+  OvertimeDailyDetailSavePayload,
+  OvertimeListRecord,
+  OvertimeListService,
+} from '../../../../services/overtime-list.service';
 import { WorkstationRecord, WorkstationService } from '../../../../services/workstation.service';
 import { formatApiErrorMessage } from '../../../../utils/api-error.util';
 import {
@@ -127,7 +132,7 @@ function isOvertimeDraft(value: unknown): value is OvertimeDraft {
   styleUrl: './add-overtime.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AddOvertimeComponent implements OnInit {
+export class AddOvertimeComponent implements OnDestroy, OnInit {
   private readonly applicationFormService = inject(ApplicationFormService);
   private readonly employeeShiftAllocationService = inject(EmployeeShiftAllocationService);
   private readonly overtimeListService = inject(OvertimeListService);
@@ -163,6 +168,8 @@ export class AddOvertimeComponent implements OnInit {
   private dailyDetailsSubscription: Subscription | null = null;
   private dailyDetailsRequestId = 0;
   private readonly dailyDetailsCache = new Map<string, DailyOvertimeDetail[]>();
+  private readonly dailySaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly pendingDailySavePayloads = new Map<string, OvertimeDailyDetailSavePayload>();
   private restoredDraft: OvertimeDraft | null = null;
   draftRestored = false;
   draftSaved = false;
@@ -242,6 +249,19 @@ export class AddOvertimeComponent implements OnInit {
     this.loadEmployees();
   }
 
+  ngOnDestroy(): void {
+    this.cancelDailyDetailsRequest();
+    for (const [key, timer] of this.dailySaveTimers) {
+      clearTimeout(timer);
+      const payload = this.pendingDailySavePayloads.get(key);
+      if (payload) {
+        this.saveDailyDetailPayload(payload);
+      }
+    }
+    this.dailySaveTimers.clear();
+    this.pendingDailySavePayloads.clear();
+  }
+
   private scheduleDraftSave(): void {
     this.formDraftService.scheduleSave('setup:overtime-list:add', () => {
       const dailyDetails: Record<string, DailyOvertimeDraft[]> = {};
@@ -304,6 +324,7 @@ export class AddOvertimeComponent implements OnInit {
       employees.map((employee) => ({ ...employee, cplDaysOff: 0, cplAvailedDays: 0 })),
     );
     this.dailyDetailsCache.clear();
+    this.clearDailySaveTimers();
     this.cancelDailyDetailsRequest();
     this.dailyDetailsEmployeeKey.set(null);
     this.dailyDetails.set([]);
@@ -1189,6 +1210,28 @@ export class AddOvertimeComponent implements OnInit {
       toDate,
     ).pipe(
       map((attendance) => this.calculateDailyDetails(employee, attendance, fromDate, toDate)),
+      switchMap((details) => {
+        if (!details.length) {
+          return of(details);
+        }
+        return from(details).pipe(
+          mergeMap((detail) => {
+            const query: OvertimeDailyDetailQuery = {
+              month,
+              employee_code: employee.EmployeeCode,
+              attendance_date: detail.date,
+              from_date: fromDate,
+              to_date: toDate,
+            };
+            return this.overtimeListService.fetchOvertimeDailyDetailList(query).pipe(
+              map((savedDetails) => this.mergeSavedDailyDetail(detail, savedDetails)),
+            );
+          }, 5),
+          toArray(),
+          map((loadedDetails) => loadedDetails.sort((left, right) => left.date.localeCompare(right.date))),
+        );
+      }),
+      map((details) => this.restoreDailyDetailEdits(employee, details)),
       finalize(() => {
         if (requestId === this.dailyDetailsRequestId) {
           this.dailyDetailsLoading.set(false);
@@ -1199,9 +1242,8 @@ export class AddOvertimeComponent implements OnInit {
         if (requestId !== this.dailyDetailsRequestId || this.dailyDetailsEmployeeKey() !== this.employeeKey(employee)) {
           return;
         }
-        const restoredDetails = this.restoreDailyDetailEdits(employee, details);
-        this.dailyDetailsCache.set(cacheKey, restoredDetails);
-        this.dailyDetails.set(restoredDetails);
+        this.dailyDetailsCache.set(cacheKey, details);
+        this.dailyDetails.set(details);
       },
       error: (error: unknown) => {
         if (requestId !== this.dailyDetailsRequestId) {
@@ -1222,11 +1264,7 @@ export class AddOvertimeComponent implements OnInit {
       this.restoredDraft?.month === this.selectedMonth()
         ? this.restoredDraft.dailyDetails[this.employeeKey(employee)]
         : undefined;
-    if (!savedDetails?.length) {
-      return details;
-    }
-
-    const savedByDate = new Map(savedDetails.map((detail) => [detail.date, detail]));
+    const savedByDate = new Map((savedDetails ?? []).map((detail) => [detail.date, detail]));
     const restoredDetails = details.map((detail) => {
       const saved = savedByDate.get(detail.date);
       return saved
@@ -1274,10 +1312,112 @@ export class AddOvertimeComponent implements OnInit {
       detail.date === date ? { ...detail, ...changes } : detail,
     );
     this.dailyDetailsCache.set(cacheKey, updatedDetails);
+    const updatedDetail = updatedDetails.find((detail) => detail.date === date);
     if (this.dailyDetailsEmployeeKey() === employeeKey) {
       this.dailyDetails.set(updatedDetails);
     }
+    if (updatedDetail) {
+      this.scheduleDailyDetailSave(employee, updatedDetail);
+    }
     this.scheduleDraftSave();
+  }
+
+  private mergeSavedDailyDetail(
+    detail: DailyOvertimeDetail,
+    savedDetails: Record<string, unknown>[],
+  ): DailyOvertimeDetail {
+    const datedDetails = savedDetails.filter((row) =>
+      this.savedDailyDetailValue(row, 'attendance_date', 'attendancedate') !== undefined,
+    );
+    const saved = datedDetails.length
+      ? datedDetails.find((row) => {
+          const savedDate = this.savedDailyDetailValue(row, 'attendance_date', 'attendancedate');
+          return this.apiInputValue(savedDate).slice(0, 10) === detail.date;
+        })
+      : savedDetails[0];
+    if (!saved) {
+      return detail;
+    }
+
+    const cplCheck = this.savedDailyDetailValue(saved, 'cpl_check', 'cplcheck');
+    const approvedHours = this.savedDailyDetailValue(saved, 'approved_hours', 'approvedhours');
+    const approvedDowntimeHours = this.savedDailyDetailValue(
+      saved,
+      'approved_downtime_hours',
+      'approveddowntimehours',
+    );
+    const specialRate = this.savedDailyDetailValue(saved, 'special_rate', 'specialrate');
+    return {
+      ...detail,
+      cplChecked: cplCheck === undefined ? detail.cplChecked : this.apiBooleanValue(cplCheck),
+      approvedHours: approvedHours === undefined ? detail.approvedHours : this.apiInputValue(approvedHours),
+      approvedDowntimeHours: approvedDowntimeHours === undefined
+        ? detail.approvedDowntimeHours
+        : this.apiInputValue(approvedDowntimeHours),
+      specialRate: specialRate === undefined ? detail.specialRate : this.apiInputValue(specialRate),
+    };
+  }
+
+  private savedDailyDetailValue(row: Record<string, unknown>, ...fieldNames: string[]): unknown {
+    const normalizedNames = new Set(fieldNames.map((name) => name.toLocaleLowerCase().replace(/[^a-z]/g, '')));
+    const entry = Object.entries(row).find(([name]) =>
+      normalizedNames.has(name.toLocaleLowerCase().replace(/[^a-z]/g, '')),
+    );
+    return entry?.[1];
+  }
+
+  private apiInputValue(value: unknown): string {
+    return value === null || value === undefined ? '' : String(value);
+  }
+
+  private apiBooleanValue(value: unknown): boolean {
+    return value === true || value === 1 ||
+      (typeof value === 'string' && ['1', 'true', 'yes'].includes(value.trim().toLocaleLowerCase()));
+  }
+
+  private scheduleDailyDetailSave(employee: OvertimeEmployee, detail: DailyOvertimeDetail): void {
+    const key = `${this.employeeKey(employee)}|${detail.date}`;
+    const existingTimer = this.dailySaveTimers.get(key);
+    if (existingTimer !== undefined) {
+      clearTimeout(existingTimer);
+    }
+
+    const specialRate = detail.specialRate.trim() ? Number(detail.specialRate) : null;
+    const approvedDowntimeMinutes = this.approvedDowntimeMinutesForDetail(detail);
+    const payload: OvertimeDailyDetailSavePayload = {
+      employee_code: employee.EmployeeCode,
+      attendance_date: detail.date,
+      cpl_check: !!detail.cplChecked,
+      approved_hours: this.approvedHoursForDetail(detail),
+      approved_downtime_hours: (approvedDowntimeMinutes ?? 0) / 60,
+      special_rate: specialRate !== null && Number.isFinite(specialRate) ? specialRate : null,
+    };
+    const timer = setTimeout(() => {
+      this.dailySaveTimers.delete(key);
+      this.pendingDailySavePayloads.delete(key);
+      this.saveDailyDetailPayload(payload);
+    }, 350);
+    this.dailySaveTimers.set(key, timer);
+    this.pendingDailySavePayloads.set(key, payload);
+  }
+
+  private saveDailyDetailPayload(payload: OvertimeDailyDetailSavePayload): void {
+    this.overtimeListService.saveOvertimeDailyDetail(payload).subscribe({
+      error: (error: unknown) => {
+        void this.alertService.error(
+          'Daily Overtime Details Not Saved',
+          formatApiErrorMessage(error, `Daily overtime details for ${payload.attendance_date} could not be saved.`),
+        );
+      },
+    });
+  }
+
+  private clearDailySaveTimers(): void {
+    for (const timer of this.dailySaveTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.dailySaveTimers.clear();
+    this.pendingDailySavePayloads.clear();
   }
 
   private dailyDetailsForEmployee(employee: OvertimeEmployee): DailyOvertimeDetail[] | undefined {

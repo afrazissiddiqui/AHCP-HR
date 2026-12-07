@@ -13,7 +13,10 @@ describe('OvertimeListComponent', () => {
   let router: jasmine.SpyObj<Router>;
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj<OvertimeListService>('OvertimeListService', ['fetchOvertimeList']);
+    service = jasmine.createSpyObj<OvertimeListService>(
+      'OvertimeListService',
+      ['fetchOvertimeList', 'fetchOvertimeRecordDetail'],
+    );
     service.fetchOvertimeList.and.returnValue(of([
       {
         id: '1',
@@ -35,6 +38,19 @@ describe('OvertimeListComponent', () => {
         },
       },
     ]));
+    service.fetchOvertimeRecordDetail.and.callFake((id) => {
+      const isSecondEmployee = String(id) === '2';
+      return of({
+        id: String(id),
+        values: {
+          employee_code: isSecondEmployee ? 'EMP-002' : 'EMP-001',
+          employee_name: isSecondEmployee ? 'Noor Rehman' : 'Ayesha Khan',
+          department: isSecondEmployee ? 'Operations' : 'Finance',
+          overtime_hours: isSecondEmployee ? 2 : 1.5,
+          status: 'Approved',
+        },
+      });
+    });
     applicationFormService = jasmine.createSpyObj<ApplicationFormService>(
       'ApplicationFormService',
       ['fetchEmployeeProfiles', 'fetchEmployeeProfileDetailsInBatches'],
@@ -171,8 +187,10 @@ describe('OvertimeListComponent', () => {
     fixture.detectChanges();
 
     expect(component.detailRecord()?.id).toBe('2');
+    expect(service.fetchOvertimeRecordDetail).toHaveBeenCalledWith('2');
     expect(fixture.nativeElement.querySelector('.employee-detail-panel .detail-name').textContent).toContain('Noor Rehman');
     expect(fixture.nativeElement.querySelector('.employee-detail-panel .detail-role').textContent).toContain('EMP-002');
+    expect(fixture.nativeElement.querySelector('.employee-detail-panel__body').textContent).toContain('Operations');
     expect(rows[1].getAttribute('aria-selected')).toBe('true');
   });
 

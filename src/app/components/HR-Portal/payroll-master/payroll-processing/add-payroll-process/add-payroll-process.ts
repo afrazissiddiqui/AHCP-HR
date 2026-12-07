@@ -52,7 +52,7 @@ import {
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
 import {
   sumSubmittedCumulativeOvertimeHours,
-  sumSubmittedTotalDownTimeHours,
+  sumSubmittedTotalDownTimeAmount,
   sumSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
 import {
@@ -1590,7 +1590,7 @@ export class AddPayrollProcessComponent implements OnInit {
                 [row.employeeCode, row.apiId],
                 this.getSelectedPayrollMonth(),
               ),
-              downTime: sumSubmittedTotalDownTimeHours(
+              downTime: sumSubmittedTotalDownTimeAmount(
                 records,
                 [row.employeeCode, row.apiId],
                 this.getSelectedPayrollMonth(),
@@ -1904,7 +1904,7 @@ export class AddPayrollProcessComponent implements OnInit {
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),
       ),
-      downTime: sumSubmittedTotalDownTimeHours(
+      downTime: sumSubmittedTotalDownTimeAmount(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),

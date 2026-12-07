@@ -88,6 +88,10 @@ export class OvertimeListComponent implements OnInit {
   readonly showColumnSettings = signal(false);
   readonly columns = signal<OvertimeListColumn[]>([]);
   readonly selectedRecordId = signal<string | null>(null);
+  readonly detailRecords = signal<Record<string, OvertimeListRecord>>({});
+  readonly detailLoading = signal(false);
+  readonly detailError = signal('');
+  private detailRequestId = 0;
 
   readonly filteredRecords = computed(() => {
     const query = this.searchText().trim().toLocaleLowerCase();
@@ -162,9 +166,10 @@ export class OvertimeListComponent implements OnInit {
   readonly detailRecord = computed(() => {
     const selectedId = this.selectedRecordId();
     const records = this.filteredRecords();
-    return records.find((record) => record.id === selectedId) ??
+    const record = records.find((item) => item.id === selectedId) ??
       this.paginatedRecords()[0] ??
       null;
+    return record ? this.detailRecords()[record.id] ?? record : null;
   });
 
   ngOnInit(): void {
@@ -225,6 +230,11 @@ export class OvertimeListComponent implements OnInit {
         this.columns.set(this.createColumns());
         this.currentPage.set(1);
         this.loading.set(false);
+        const selectedRecord = recordsWithRates.find((record) => record.id === this.selectedRecordId()) ??
+          recordsWithRates[0];
+        if (selectedRecord) {
+          this.loadRecordDetail(selectedRecord);
+        }
       },
       error: (error: unknown) => {
         this.records.set([]);
@@ -343,6 +353,40 @@ export class OvertimeListComponent implements OnInit {
 
   selectRecord(record: OvertimeListRecord): void {
     this.selectedRecordId.set(record.id);
+    this.loadRecordDetail(record);
+  }
+
+  private loadRecordDetail(record: OvertimeListRecord): void {
+    const requestId = ++this.detailRequestId;
+    this.detailLoading.set(false);
+    this.detailError.set('');
+    if (
+      record.id.startsWith('local-') ||
+      record.id.startsWith('overtime-') ||
+      this.detailRecords()[record.id]
+    ) {
+      return;
+    }
+
+    this.detailLoading.set(true);
+    this.overtimeListService.fetchOvertimeRecordDetail(record.id).subscribe({
+      next: (detail) => {
+        if (requestId !== this.detailRequestId || this.detailRecord()?.id !== record.id) {
+          return;
+        }
+        this.detailRecords.update((details) => ({ ...details, [record.id]: detail }));
+        this.detailLoading.set(false);
+      },
+      error: (error: unknown) => {
+        if (requestId !== this.detailRequestId) {
+          return;
+        }
+        this.detailLoading.set(false);
+        this.detailError.set(
+          formatApiErrorMessage(error, 'Overtime record details could not be loaded.'),
+        );
+      },
+    });
   }
 
   onRecordRowKeydown(record: OvertimeListRecord, event: KeyboardEvent): void {

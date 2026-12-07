@@ -15,7 +15,7 @@ import {
 } from '../../payroll-setup/payroll-setup.service';
 import {
   sumSubmittedCumulativeOvertimeHours,
-  sumSubmittedTotalDownTimeHours,
+  sumSubmittedTotalDownTimeAmount,
   sumSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
 import { isPayrollDraftSnapshot } from './payroll-draft';
@@ -260,8 +260,8 @@ describe('sumSubmittedTotalOvertimeAmount', () => {
   });
 });
 
-describe('sumSubmittedTotalDownTimeHours', () => {
-  it('sums only selected-employee down time hours from submitted records in the payroll month', () => {
+describe('sumSubmittedTotalDownTimeAmount', () => {
+  it('sums only selected-employee downtime amounts from submitted records in the payroll month', () => {
     const records = [
       {
         id: '1',
@@ -269,6 +269,7 @@ describe('sumSubmittedTotalDownTimeHours', () => {
           employee_code: 'EMP-001',
           overtime_date: '2026-10-01',
           total_down_time_hours: 2.5,
+          total_down_time_amount: 125.75,
           flag: '1',
         },
       },
@@ -278,6 +279,7 @@ describe('sumSubmittedTotalDownTimeHours', () => {
           employeeCode: 'emp-001',
           overtimeDate: '2026-10-15',
           totalDownTimeHours: '1.25',
+          totalDownTimeAmount: '80.50',
           flag: 1,
         },
       },
@@ -287,6 +289,7 @@ describe('sumSubmittedTotalDownTimeHours', () => {
           employee_code: 'EMP-001',
           overtime_date: '2026-09-30',
           total_down_time_hours: 8,
+          total_down_time_amount: 999,
           flag: '1',
         },
       },
@@ -296,6 +299,7 @@ describe('sumSubmittedTotalDownTimeHours', () => {
           employee_code: 'EMP-001',
           overtime_date: '2026-10-20',
           total_down_time_hours: 4,
+          total_down_time_amount: 999,
           flag: '0',
         },
       },
@@ -305,12 +309,13 @@ describe('sumSubmittedTotalDownTimeHours', () => {
           employee_code: 'EMP-002',
           overtime_date: '2026-10-20',
           total_down_time_hours: 7,
+          total_down_time_amount: 999,
           flag: '1',
         },
       },
     ];
 
-    expect(sumSubmittedTotalDownTimeHours(records, ['EMP-001'], '2026-10')).toBe(3.75);
+    expect(sumSubmittedTotalDownTimeAmount(records, ['EMP-001'], '2026-10')).toBe(206.25);
   });
 });
 

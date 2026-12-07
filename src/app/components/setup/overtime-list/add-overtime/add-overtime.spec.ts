@@ -90,9 +90,16 @@ describe('AddOvertimeComponent', () => {
     employeeShiftAllocationService.fetchShiftAllocations.and.returnValue(of([]));
     overtimeListService = jasmine.createSpyObj<OvertimeListService>(
       'OvertimeListService',
-      ['fetchOvertimeList', 'postOvertimeEmployee'],
+      [
+        'fetchOvertimeList',
+        'fetchOvertimeDailyDetailList',
+        'saveOvertimeDailyDetail',
+        'postOvertimeEmployee',
+      ],
     );
     overtimeListService.fetchOvertimeList.and.returnValue(of([]));
+    overtimeListService.fetchOvertimeDailyDetailList.and.returnValue(of([]));
+    overtimeListService.saveOvertimeDailyDetail.and.returnValue(of({ success: true }));
     overtimeListService.postOvertimeEmployee.and.returnValue(of({}));
     attendanceService = jasmine.createSpyObj<AttendanceManagementService>(
       'AttendanceManagementService',
@@ -252,6 +259,85 @@ describe('AddOvertimeComponent', () => {
     component.toggleDailyDetails(employee);
     component.toggleDailyDetails(employee);
     expect(attendanceService.fetchEmployeeRosterAttendance).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads saved daily fields and autosaves edited values with the API payload mapping', () => {
+    jasmine.clock().install();
+    try {
+      const component = fixture.componentInstance;
+      const employee = component.employees()[0];
+      const attendance: AttendanceDailyRecord = {
+        EmployeeId: employee.EmployeeCode,
+        EmployeeName: employee.EmployeeName,
+        AttendanceDate: '2026-10-12',
+        PunchIn: '2026-10-12T09:00:00',
+        PunchOut: '2026-10-12T19:00:00',
+        PunchInDevice: '',
+        PunchOutDevice: '',
+        WorkingMinutes: 600,
+        WorkingHours: '10h',
+        AttendanceStatus: 'Present',
+        PunchCount: 2,
+        Punches: [],
+      };
+      (component as any).rosterRecords = [{
+        employee_id: employee.EmployeeCode,
+        shift_date: '2026-10-12',
+        shift: '1',
+      }];
+      (component as any).shiftAllocations = [{
+        id: '1',
+        name: 'Morning',
+        code: 'M',
+        shift: 'Morning',
+        startTime: '09:00',
+        endTime: '17:00',
+      }];
+      attendanceService.fetchEmployeeRosterAttendance.and.returnValue(of(new Map([
+        [`${employee.EmployeeCode.toLocaleLowerCase()}|2026-10-12`, attendance],
+      ])));
+      overtimeListService.fetchOvertimeDailyDetailList.and.returnValue(of([{
+        attendance_date: '2026-10-12',
+        cpl_check: false,
+        approved_hours: 1.25,
+        approved_downtime_hours: 0.5,
+        special_rate: 250,
+      }]));
+
+      component.onMonthChange('2026-10');
+      component.toggleDailyDetails(employee);
+      fixture.detectChanges();
+
+      expect(overtimeListService.fetchOvertimeDailyDetailList).toHaveBeenCalledWith({
+        month: '2026-10',
+        employee_code: employee.EmployeeCode,
+        attendance_date: '2026-10-12',
+        from_date: '2026-10-01',
+        to_date: '2026-10-31',
+      });
+      expect(component.dailyDetails()[0]).toEqual(jasmine.objectContaining({
+        cplChecked: false,
+        approvedHours: '1.25',
+        approvedDowntimeHours: '0.5',
+        specialRate: '250',
+      }));
+
+      component.onApprovedHoursChange(employee, '2026-10-12', '2.5');
+      component.onApprovedDowntimeHoursChange(employee, '2026-10-12', '0');
+      component.onSpecialRateChange(employee, '2026-10-12', '275');
+      jasmine.clock().tick(351);
+
+      expect(overtimeListService.saveOvertimeDailyDetail).toHaveBeenCalledOnceWith({
+        employee_code: employee.EmployeeCode,
+        attendance_date: '2026-10-12',
+        cpl_check: false,
+        approved_hours: 2.5,
+        approved_downtime_hours: 0,
+        special_rate: 275,
+      });
+    } finally {
+      jasmine.clock().uninstall();
+    }
   });
 
   it('paginates eligible employees and resets to the first page when searching', () => {
