@@ -178,6 +178,13 @@ describe('ReceiptFromProduction', () => {
     const printedHtml = printDocument.write.calls.mostRecent().args[0] as string;
     const qrPayloads = qrSpy.calls.allArgs().map(([payload]) => JSON.parse(payload as string));
     expect(printedHtml).toContain('@page { size: 4in 4in;');
+    expect(printedHtml).toContain('<div class="sticker-topline">');
+    expect(printedHtml).toContain('<div class="sticker-code"><label>Batch / Sticker ID</label><strong>BATCH-1</strong></div>');
+    expect(printedHtml).toContain('grid-template-columns: minmax(0, 1fr) 1.65in;');
+    expect(printedHtml).toContain('grid-template-rows: repeat(4, minmax(0, 1fr));');
+    expect(printedHtml).toContain('min-height: 0; overflow: hidden; width: 100%; }');
+    expect(printedHtml).toContain('.sticker-qr img { display: block; height: 1.5in; image-rendering: pixelated; max-height: 100%; max-width: 100%; object-fit: contain; width: 1.5in; }');
+    expect(qrSpy.calls.allArgs().every(([, options]) => options?.width === 480)).toBe(true);
     expect(printedHtml).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
     expect(printedHtml).toContain('<button type="button" onclick="window.print()">Print stickers</button>');
     expect(printedHtml).toContain('window.onload = function ()');

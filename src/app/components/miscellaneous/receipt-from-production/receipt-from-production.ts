@@ -190,12 +190,15 @@ export class ReceiptFromProduction implements OnInit {
         quantity: item.quantity,
         batchNumber: item.batchNumber,
         bestBefore: item.expiryDate || row.docDueDate,
-      }), { errorCorrectionLevel: 'M', margin: 1, width: 240 });
+      }), { errorCorrectionLevel: 'M', margin: 1, width: 480 });
 
       return `
         <section class="sticker">
           <header class="sticker-heading"><span></span><h1>PRODUCTION STICKER</h1><span></span></header>
-          <div class="sticker-code">${escapeHtml(stickerId)}</div>
+          <div class="sticker-topline">
+            <div class="sticker-code"><label>Batch / Sticker ID</label><strong>${escapeHtml(stickerId)}</strong></div>
+            <div class="sticker-qr"><img src="${qrCode}" alt="QR code for ${escapeHtml(stickerId)}"></div>
+          </div>
           <div class="sticker-content">
             <div class="sticker-details">
               <div class="sticker-field"><label>Product Description</label><strong>${displayValue(item.itemDescription || item.itemCode)}</strong></div>
@@ -207,7 +210,6 @@ export class ReceiptFromProduction implements OnInit {
               <div class="sticker-field"><label>Quantity (PCS)</label><strong>${displayValue(item.quantity.toLocaleString('en-US', { maximumFractionDigits: 2 }))}</strong></div>
               <div class="sticker-field"><label>Best Before</label><strong>${displayValue(this.formatStickerDate(item.expiryDate))}</strong></div>
             </div>
-            <div class="sticker-qr"><img src="${qrCode}" alt="QR code for ${escapeHtml(stickerId)}"></div>
           </div>
         </section>`;
     }))).join('');
@@ -229,16 +231,19 @@ export class ReceiptFromProduction implements OnInit {
     .sticker-heading { align-items: center; display: flex; gap: 0.12in; justify-content: center; margin-bottom: 0.12in; }
     .sticker-heading span { background: #111; height: 1px; flex: 1; }
     .sticker-heading h1 { font-size: 10pt; margin: 0; white-space: nowrap; }
-    .sticker-code { align-items: center; border: 1px solid #111; border-radius: 0.08in; display: flex; font-size: 22pt; font-weight: 700; justify-content: center; margin-bottom: 0.1in; min-height: 0.52in; overflow-wrap: anywhere; text-align: center; }
-    .sticker-content { display: grid; flex: 1; gap: 0.08in; grid-template-columns: minmax(0, 1fr) 0.83in; min-height: 0; }
-    .sticker-details { border: 1px solid #111; border-radius: 0.08in; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); min-height: 0; overflow: hidden; }
-    .sticker-field { border-bottom: 1px solid #777; min-width: 0; padding: 0.07in 0.1in; overflow-wrap: anywhere; }
+    .sticker-topline { align-items: stretch; display: grid; gap: 0.1in; grid-template-columns: minmax(0, 1fr) 1.65in; margin-bottom: 0.1in; min-height: 1.65in; width: 100%; }
+    .sticker-code { align-items: flex-start; border: 1px solid #111; border-radius: 0.08in; display: flex; flex-direction: column; justify-content: center; min-width: 0; overflow-wrap: anywhere; padding: 0.12in; text-align: left; }
+    .sticker-code label { color: #444; font-size: 6.5pt; margin-bottom: 0.08in; }
+    .sticker-code strong { font-size: 14pt; line-height: 1.15; overflow-wrap: anywhere; }
+    .sticker-content { display: flex; flex: 1; min-height: 0; width: 100%; }
+    .sticker-details { border: 1px solid #111; border-radius: 0.08in; display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); min-height: 0; overflow: hidden; width: 100%; }
+    .sticker-field { border-bottom: 1px solid #777; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0.06in 0.1in; overflow-wrap: anywhere; }
     .sticker-field:nth-child(odd) { border-right: 1px solid #777; }
     .sticker-field:nth-last-child(-n + 2) { border-bottom: 0; }
     .sticker-field label { display: block; font-size: 6.5pt; margin-bottom: 0.035in; }
     .sticker-field strong { display: block; font-size: 8pt; line-height: 1.12; }
-    .sticker-qr { align-items: center; border: 1px solid #111; border-radius: 0.08in; display: flex; justify-content: center; min-width: 0; }
-    .sticker-qr img { height: 0.72in; image-rendering: pixelated; width: 0.72in; }
+    .sticker-qr { align-items: center; border: 1px solid #111; border-radius: 0.08in; display: flex; justify-content: center; min-width: 0; padding: 0.04in; }
+    .sticker-qr img { display: block; height: 1.5in; image-rendering: pixelated; max-height: 100%; max-width: 100%; object-fit: contain; width: 1.5in; }
     @media print {
       .print-toolbar { display: none; }
       body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
