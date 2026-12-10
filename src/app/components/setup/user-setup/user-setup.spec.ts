@@ -9,19 +9,24 @@ import { GatePassDepartmentService } from '../../gate-pass/gate-pass-department.
 describe('UserSetupComponent', () => {
   let fixture: ComponentFixture<UserSetupComponent>;
   let component: UserSetupComponent;
+  let userSetupService: jasmine.SpyObj<UserSetupService>;
 
   beforeEach(async () => {
+    userSetupService = jasmine.createSpyObj<UserSetupService>(
+      'UserSetupService',
+      ['fetchUsers', 'addUser', 'updateUser', 'deleteUser'],
+    );
+    userSetupService.fetchUsers.and.returnValue(of([]));
+    userSetupService.addUser.and.returnValue(of({}));
+    userSetupService.updateUser.and.returnValue(of({}));
+    userSetupService.deleteUser.and.returnValue(of({}));
+
     await TestBed.configureTestingModule({
       imports: [UserSetupComponent],
       providers: [
         {
           provide: UserSetupService,
-          useValue: {
-            fetchUsers: () => of([]),
-            addUser: () => of({}),
-            updateUser: () => of({}),
-            deleteUser: () => of({}),
-          },
+          useValue: userSetupService,
         },
         {
           provide: ApplicationFormService,
@@ -89,9 +94,26 @@ describe('UserSetupComponent', () => {
 
     expect(options).toEqual(['Information Technology']);
 
-    component.selectDepartment('department', 'Information Technology');
+    component.selectDepartment('department', { id: '2', name: 'Information Technology' });
     expect(component.fieldValue('department')).toBe('Information Technology');
     expect(component.departmentInputFocused()).toBe(false);
+  });
+
+  it('saves the selected department API ID in the user payload', () => {
+    component.formFields.set(['name', 'email', 'password', 'department']);
+    component.formModel.set({
+      name: 'Taylor User',
+      email: 'taylor@example.com',
+      password: 'secret',
+      department: '',
+    });
+    component.selectDepartment('department', { id: '2', name: 'Information Technology' });
+
+    component.submitUser();
+
+    expect(userSetupService.addUser).toHaveBeenCalledWith(
+      jasmine.objectContaining({ department: 2 }),
+    );
   });
 
   it('auto-fills department from the employee profile when editing a user', () => {

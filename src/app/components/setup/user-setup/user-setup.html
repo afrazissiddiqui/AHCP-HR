@@ -67,14 +67,14 @@
                           />
                           @if (departmentInputFocused() && departmentOptions().length > 0) {
                             <div id="user-department-options" class="department-dropdown" role="listbox">
-                              @for (option of departmentSuggestions(field); track option) {
+                              @for (option of departmentSuggestions(field); track option.id) {
                                 <button
                                   type="button"
                                   class="department-option"
                                   role="option"
                                   (mousedown)="selectDepartment(field, option)"
                                 >
-                                  {{ option }}
+                                  {{ option.name }}
                                 </button>
                               }
                               @if (departmentSuggestions(field).length === 0) {

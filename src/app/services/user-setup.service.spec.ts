@@ -25,6 +25,7 @@ describe('UserSetupService', () => {
       name: 'Test-user',
       email: 'testuser@gmail.com',
       password: '123456',
+      department: 2,
       authorization: [{
         user_setup_form_add: 1,
         user_setup_form_view: 1,
@@ -40,6 +41,7 @@ describe('UserSetupService', () => {
       name: 'Test-user',
       email: 'testuser@gmail.com',
       password: '123456',
+      department: 2,
       authorization: [
         jasmine.objectContaining({
           user_setup_form_add: 1,

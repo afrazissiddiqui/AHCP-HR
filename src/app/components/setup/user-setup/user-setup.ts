@@ -5,7 +5,10 @@ import { finalize } from 'rxjs';
 import { AlertService } from '../../../services/alert.service';
 import { UserListItem, UserSetupPayload, UserSetupService } from '../../../services/user-setup.service';
 import { ApplicationFormService, ApplicationFormRecord } from '../../../services/application-form.service';
-import { GatePassDepartmentService } from '../../gate-pass/gate-pass-department.service';
+import {
+  GatePassDepartment,
+  GatePassDepartmentService,
+} from '../../gate-pass/gate-pass-department.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
 import {
   AUTHORIZATION_MODULE_DEFINITIONS,
@@ -54,7 +57,7 @@ export class UserSetupComponent implements OnInit {
   readonly authorization = signal<UserAuthorizationModule[]>(buildAuthorizationTemplate());
   readonly authDefinitions = AUTHORIZATION_MODULE_DEFINITIONS;
   readonly employeeProfiles = signal<ApplicationFormRecord[]>([]);
-  readonly departmentOptions = signal<string[]>([]);
+  readonly departmentOptions = signal<GatePassDepartment[]>([]);
   readonly departmentInputFocused = signal(false);
   readonly employeeCodeSearchText = signal('');
   readonly employeeCodeInputFocused = signal(false);
@@ -199,7 +202,8 @@ export class UserSetupComponent implements OnInit {
     this.loadEmployeeProfiles();
     this.departmentService.ensureLoaded().subscribe({
       next: (departments) => {
-        this.departmentOptions.set(departments.map((department) => department.name));
+        this.departmentOptions.set(departments);
+        this.normalizeDepartmentFormValues();
         this.syncDepartmentFromEmployeeProfile(this.currentEmployeeCode(), false);
       },
     });
@@ -453,10 +457,14 @@ export class UserSetupComponent implements OnInit {
     return field.toLowerCase().replace(/[_\s-]/g, '') === 'department';
   }
 
-  departmentSuggestions(field: string): string[] {
+  departmentSuggestions(field: string): GatePassDepartment[] {
     const query = this.resolveTextValue(this.fieldValue(field)).trim().toLowerCase();
     return this.departmentOptions()
-      .filter((department) => !query || department.toLowerCase().includes(query))
+      .filter((department) =>
+        !query
+        || department.name.toLowerCase().includes(query)
+        || department.id.toLowerCase().includes(query),
+      )
       .slice(0, 10);
   }
 
@@ -468,8 +476,8 @@ export class UserSetupComponent implements OnInit {
     setTimeout(() => this.departmentInputFocused.set(false), 150);
   }
 
-  selectDepartment(field: string, department: string): void {
-    this.updateField(field, department);
+  selectDepartment(field: string, department: GatePassDepartment): void {
+    this.updateField(field, department.name);
     this.departmentInputFocused.set(false);
   }
 
@@ -651,7 +659,10 @@ export class UserSetupComponent implements OnInit {
 
     const nextModel: Record<string, string | string[]> = {};
     for (const field of this.formFields()) {
-      nextModel[field] = this.valueToInput(user[field], field);
+      const value = this.valueToInput(user[field], field);
+      nextModel[field] = this.isDepartmentField(field)
+        ? this.departmentDisplayValue(value)
+        : value;
     }
 
     const employeeCodeValue = this.resolveEmployeeCodeValue(user);
@@ -893,6 +904,12 @@ export class UserSetupComponent implements OnInit {
     const payload: UserSetupPayload = {
       name: read('name', 'Name'),
       email: read('email', 'Email'),
+      department: this.departmentIdForValue(
+        this.formFields()
+          .filter((field) => this.isDepartmentField(field))
+          .map((field) => this.resolveTextValue(model[field]).trim())
+          .find(Boolean) ?? '',
+      ),
       authorization: this.authorization(),
     };
 
@@ -911,6 +928,9 @@ export class UserSetupComponent implements OnInit {
     if (!payload.email.trim()) {
       return 'email';
     }
+    if (payload.department === undefined) {
+      return 'department';
+    }
     if (this.formMode() === 'add' && !payload.password?.trim()) {
       return 'password';
     }
@@ -928,6 +948,54 @@ export class UserSetupComponent implements OnInit {
       }
     }
     return '';
+  }
+
+  private departmentOptionForValue(value: string): GatePassDepartment | undefined {
+    const normalized = value.trim().toLowerCase();
+    if (!normalized) {
+      return undefined;
+    }
+
+    return this.departmentOptions().find(
+      (department) =>
+        department.id.trim().toLowerCase() === normalized
+        || department.name.trim().toLowerCase() === normalized,
+    );
+  }
+
+  private departmentDisplayValue(value: string | string[]): string {
+    const text = this.resolveTextValue(value).trim();
+    return this.departmentOptionForValue(text)?.name ?? text;
+  }
+
+  private departmentIdForValue(value: string): number | undefined {
+    const option = this.departmentOptionForValue(value);
+    if (!option) {
+      return undefined;
+    }
+
+    const id = Number(option.id);
+    return Number.isSafeInteger(id) ? id : undefined;
+  }
+
+  private normalizeDepartmentFormValues(): void {
+    this.formModel.update((model) => {
+      let changed = false;
+      const nextModel = { ...model };
+      for (const field of this.formFields()) {
+        if (!this.isDepartmentField(field)) {
+          continue;
+        }
+
+        const current = this.resolveTextValue(model[field]).trim();
+        const displayValue = this.departmentDisplayValue(current);
+        if (displayValue !== current) {
+          nextModel[field] = displayValue;
+          changed = true;
+        }
+      }
+      return changed ? nextModel : model;
+    });
   }
 
   private resolveUserId(user: UserListItem): string | number | null {

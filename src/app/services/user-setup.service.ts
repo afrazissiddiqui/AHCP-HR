@@ -10,6 +10,7 @@ export interface UserSetupPayload {
   name: string;
   email: string;
   password?: string;
+  department?: number;
   authorization: UserAuthorizationModule[];
 }
 
@@ -138,6 +139,7 @@ export class UserSetupService {
       name: payload.name.trim(),
       email: payload.email.trim(),
       password: payload.password?.trim() ?? '',
+      ...(payload.department === undefined ? {} : { department: payload.department }),
       authorization: [authorizationToApiObject(payload.authorization)],
     };
   }
