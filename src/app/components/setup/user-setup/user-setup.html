@@ -48,7 +48,42 @@
                         }
                       </div>
                     } @else {
-                      @if (isEmployeeCodeField(field)) {
+                      @if (isDepartmentField(field)) {
+                        <div class="department-picker">
+                          <input
+                            type="text"
+                            class="field-input"
+                            role="combobox"
+                            [attr.aria-expanded]="departmentInputFocused() && departmentSuggestions(field).length > 0"
+                            aria-autocomplete="list"
+                            aria-controls="user-department-options"
+                            [ngModel]="fieldValue(field)"
+                            (ngModelChange)="updateField(field, $event)"
+                            (focus)="onDepartmentInputFocus()"
+                            (blur)="onDepartmentInputBlur()"
+                            [name]="'user-field-' + field"
+                            placeholder="Search or select department"
+                            autocomplete="off"
+                          />
+                          @if (departmentInputFocused() && departmentOptions().length > 0) {
+                            <div id="user-department-options" class="department-dropdown" role="listbox">
+                              @for (option of departmentSuggestions(field); track option) {
+                                <button
+                                  type="button"
+                                  class="department-option"
+                                  role="option"
+                                  (mousedown)="selectDepartment(field, option)"
+                                >
+                                  {{ option }}
+                                </button>
+                              }
+                              @if (departmentSuggestions(field).length === 0) {
+                                <div class="department-option-empty">No matching departments</div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      } @else if (isEmployeeCodeField(field)) {
                         <div class="employee-code-picker">
                           <input
                             type="text"

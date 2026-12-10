@@ -65,6 +65,22 @@ describe('user authorization template', () => {
     expect(applicationForm?.['application_form_delete']).toBe(0);
   });
 
+  it('grants only permission value 1 and denies every other authorization value', () => {
+    const template = buildAuthorizationTemplate([
+      {
+        job_specification_add: '1',
+        job_specification_view: '0',
+        job_specification_list: 'true',
+        job_specification_delete: 2,
+      },
+    ]);
+
+    expect(isPermissionGranted(template, 'job_specification', 'add')).toBe(true);
+    expect(isPermissionGranted(template, 'job_specification', 'view')).toBe(false);
+    expect(isPermissionGranted(template, 'job_specification', 'list')).toBe(false);
+    expect(isPermissionGranted(template, 'job_specification', 'delete')).toBe(false);
+  });
+
   it('includes employee shift allocation and roster in user authorization', () => {
     expect(AUTHORIZATION_MODULE_DEFINITIONS.find((module) => module.slug === 'master_form')?.name)
       .toBe('Employee Shift Allocation Form');

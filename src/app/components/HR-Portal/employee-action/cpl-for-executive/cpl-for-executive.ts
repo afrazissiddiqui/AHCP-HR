@@ -10,6 +10,7 @@ import {
   CplForExecutiveRecord,
   CplForExecutiveService,
 } from '../../../../services/cpl-for-executive.service';
+import { GatePassDepartmentService } from '../../../gate-pass/gate-pass-department.service';
 import { formatApiErrorMessage } from '../../../../utils/api-error.util';
 import {
   glAccountBranchLabel,
@@ -47,6 +48,7 @@ export class CplForExecutiveComponent implements OnInit {
   employeeCode = '';
   employeeName = '';
   department = '';
+  departmentSearchText = '';
   branch = '';
   branchCode = '';
   dateRanges: CplDateRange[] = [{ dateFrom: '', dateTo: '' }];
@@ -54,6 +56,8 @@ export class CplForExecutiveComponent implements OnInit {
   private readonly employeeOptions = signal<CplEmployeeOption[]>([]);
   readonly codeSuggestionsOpen = signal(false);
   readonly nameSuggestionsOpen = signal(false);
+  readonly departmentSuggestionsOpen = signal(false);
+  readonly departmentOptions = signal<string[]>([]);
   readonly cplRecords = signal<CplForExecutiveRecord[]>([]);
   readonly cplLoading = signal(false);
   readonly cplSubmitting = signal(false);
@@ -63,6 +67,7 @@ export class CplForExecutiveComponent implements OnInit {
   constructor(
     private readonly alertService: AlertService,
     private readonly applicationFormService: ApplicationFormService,
+    private readonly departmentService: GatePassDepartmentService,
     private readonly cplForExecutiveService: CplForExecutiveService,
   ) {}
 
@@ -104,6 +109,11 @@ export class CplForExecutiveComponent implements OnInit {
           'Load Failed',
           formatApiErrorMessage(error, 'Failed to load employees for search.'),
         );
+      },
+    });
+    this.departmentService.ensureLoaded().subscribe({
+      next: (departments) => {
+        this.departmentOptions.set(departments.map((department) => department.name));
       },
     });
     this.loadCplForExecutiveList();
@@ -178,6 +188,8 @@ export class CplForExecutiveComponent implements OnInit {
     this.employeeCode = this.valueAsString(values, ['employee_code', 'employeeCode']);
     this.employeeName = this.valueAsString(values, ['employee_name', 'employeeName']);
     this.department = this.valueAsString(values, ['department']);
+    this.departmentSearchText = this.department;
+    this.departmentSuggestionsOpen.set(false);
     const rawBranch = this.valueAsString(values, ['branch', 'branch_code', 'branchCode']);
     this.branchCode = resolveBranchCode(rawBranch);
     this.branch = glAccountBranchLabel(this.branchCode);
@@ -283,6 +295,37 @@ export class CplForExecutiveComponent implements OnInit {
     setTimeout(() => this.closeNameSuggestions(), 150);
   }
 
+  onDepartmentInput(value: string): void {
+    this.departmentSearchText = value;
+    this.department = '';
+    this.departmentSuggestionsOpen.set(true);
+  }
+
+  openDepartmentSuggestions(): void {
+    this.departmentSuggestionsOpen.set(true);
+  }
+
+  closeDepartmentSuggestions(): void {
+    this.departmentSuggestionsOpen.set(false);
+  }
+
+  onDepartmentBlur(): void {
+    setTimeout(() => this.closeDepartmentSuggestions(), 150);
+  }
+
+  departmentSuggestions(): string[] {
+    const query = this.departmentSearchText.trim().toLowerCase();
+    return this.departmentOptions()
+      .filter((department) => !query || department.toLowerCase().includes(query))
+      .slice(0, 10);
+  }
+
+  selectDepartment(department: string): void {
+    this.department = department;
+    this.departmentSearchText = department;
+    this.closeDepartmentSuggestions();
+  }
+
   codeSuggestions(): CplEmployeeOption[] {
     return this.filterEmployeeSuggestions(this.employeeCode);
   }
@@ -295,6 +338,8 @@ export class CplForExecutiveComponent implements OnInit {
     this.employeeCode = employee.code;
     this.employeeName = employee.name;
     this.department = employee.department;
+    this.departmentSearchText = employee.department;
+    this.departmentSuggestionsOpen.set(false);
     this.branch = employee.branch;
     this.branchCode = employee.branchCode;
     this.closeCodeSuggestions();
@@ -305,10 +350,12 @@ export class CplForExecutiveComponent implements OnInit {
     this.employeeCode = '';
     this.employeeName = '';
     this.department = '';
+    this.departmentSearchText = '';
     this.branch = '';
     this.branchCode = '';
     this.dateRanges = [{ dateFrom: '', dateTo: '' }];
     this.workDone = '';
+    this.closeDepartmentSuggestions();
     this.closeCodeSuggestions();
     this.closeNameSuggestions();
   }
@@ -447,6 +494,8 @@ export class CplForExecutiveComponent implements OnInit {
 
   private clearEmployeeOrganization(): void {
     this.department = '';
+    this.departmentSearchText = '';
+    this.departmentSuggestionsOpen.set(false);
     this.branch = '';
     this.branchCode = '';
   }

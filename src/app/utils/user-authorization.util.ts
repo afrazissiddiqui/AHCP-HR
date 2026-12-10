@@ -396,18 +396,15 @@ function normalizePermissionValue(value: unknown): number {
   if (value === true) {
     return 1;
   }
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.round(value);
+  if (value === false) {
+    return 0;
+  }
+  if (typeof value === 'number') {
+    return value === BACKEND_PERMISSION_VALUE_ALLOWED ? 1 : 0;
   }
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase();
-    if (normalized === '1' || normalized === 'true' || normalized === 'yes') {
-      return 1;
-    }
-    const parsed = Number.parseInt(normalized, 10);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
+    return normalized === '1' ? 1 : 0;
   }
   return 0;
 }
@@ -419,26 +416,12 @@ function normalizeBackendPermissionValue(value: unknown): number {
   if (value === false) {
     return 0;
   }
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    if (value === BACKEND_PERMISSION_VALUE_ALLOWED) {
-      return 1;
-    }
-    if (value === BACKEND_PERMISSION_VALUE_DENIED) {
-      return 0;
-    }
+  if (typeof value === 'number') {
+    return value === BACKEND_PERMISSION_VALUE_ALLOWED ? 1 : 0;
   }
   if (typeof value === 'string') {
     const normalized = value.trim().toLowerCase();
-    if (normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on') {
-      return 1;
-    }
-    if (normalized === '0' || normalized === 'false' || normalized === 'no' || normalized === 'off') {
-      return 0;
-    }
-    const parsed = Number.parseInt(normalized, 10);
-    if (Number.isFinite(parsed)) {
-      return parsed === BACKEND_PERMISSION_VALUE_ALLOWED ? 1 : 0;
-    }
+    return normalized === '1' ? 1 : 0;
   }
   return 0;
 }

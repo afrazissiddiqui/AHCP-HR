@@ -2075,6 +2075,50 @@
   width: 100%;
 }
 
+.department-picker {
+  position: relative;
+  width: 100%;
+}
+
+.department-dropdown {
+  background: var(--us-surface);
+  border: 1px solid var(--us-border);
+  border-radius: var(--us-radius);
+  box-shadow: var(--us-shadow-md);
+  max-height: 300px;
+  overflow-y: auto;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  margin-top: 4px;
+}
+
+.department-option,
+.department-option-empty {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.department-option {
+  border: 0;
+  background: none;
+  color: var(--us-text);
+  cursor: pointer;
+}
+
+.department-option:hover {
+  background-color: var(--us-primary-soft);
+  color: var(--us-primary);
+}
+
+.department-option-empty {
+  color: var(--us-muted);
+}
+
 .employee-code-dropdown {
   background: var(--us-surface);
   border: 1px solid var(--us-border);

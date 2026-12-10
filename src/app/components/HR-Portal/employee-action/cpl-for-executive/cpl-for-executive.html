@@ -110,15 +110,42 @@
 
             <div class="cpl-field">
               <label for="department">Department</label>
-              <input
-                id="department"
-                name="department"
-                type="text"
-                [(ngModel)]="department"
-                placeholder="Populated from selected employee"
-                readonly
-                required
-              />
+              <div class="cpl-employee-search">
+                <input
+                  id="department"
+                  name="department"
+                  type="search"
+                  role="combobox"
+                  [attr.aria-expanded]="departmentSuggestionsOpen()"
+                  aria-autocomplete="list"
+                  aria-controls="cpl-department-listbox"
+                  [ngModel]="departmentSearchText"
+                  (ngModelChange)="onDepartmentInput($event)"
+                  (focus)="openDepartmentSuggestions()"
+                  (blur)="onDepartmentBlur()"
+                  placeholder="Search departments"
+                  autocomplete="off"
+                  required
+                />
+                <ul
+                  id="cpl-department-listbox"
+                  class="cpl-employee-suggestions"
+                  role="listbox"
+                  *ngIf="departmentSuggestionsOpen()"
+                >
+                  <li
+                    *ngFor="let option of departmentSuggestions()"
+                    class="cpl-employee-suggestion"
+                    role="option"
+                    (mousedown)="selectDepartment(option)"
+                  >
+                    <span class="cpl-employee-suggestion__primary">{{ option }}</span>
+                  </li>
+                  <li *ngIf="departmentSuggestions().length === 0" class="cpl-employee-suggestion-empty" role="presentation">
+                    No matching departments
+                  </li>
+                </ul>
+              </div>
             </div>
 
             <div class="cpl-field">

@@ -5,6 +5,7 @@ import { finalize } from 'rxjs';
 import { AlertService } from '../../../services/alert.service';
 import { UserListItem, UserSetupPayload, UserSetupService } from '../../../services/user-setup.service';
 import { ApplicationFormService, ApplicationFormRecord } from '../../../services/application-form.service';
+import { GatePassDepartmentService } from '../../gate-pass/gate-pass-department.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
 import {
   AUTHORIZATION_MODULE_DEFINITIONS,
@@ -30,6 +31,7 @@ type UserFormMode = 'add' | 'edit';
 export class UserSetupComponent implements OnInit {
   private readonly userSetupService = inject(UserSetupService);
   private readonly applicationFormService = inject(ApplicationFormService);
+  private readonly departmentService = inject(GatePassDepartmentService);
   private readonly alertService = inject(AlertService);
   private readonly editableFallbackColumns = ['name', 'email', 'password', 'employee_code'];
   readonly branchOptions = [
@@ -52,6 +54,8 @@ export class UserSetupComponent implements OnInit {
   readonly authorization = signal<UserAuthorizationModule[]>(buildAuthorizationTemplate());
   readonly authDefinitions = AUTHORIZATION_MODULE_DEFINITIONS;
   readonly employeeProfiles = signal<ApplicationFormRecord[]>([]);
+  readonly departmentOptions = signal<string[]>([]);
+  readonly departmentInputFocused = signal(false);
   readonly employeeCodeSearchText = signal('');
   readonly employeeCodeInputFocused = signal(false);
   readonly nameSuggestions = computed(() => {
@@ -193,6 +197,11 @@ export class UserSetupComponent implements OnInit {
   ngOnInit(): void {
     this.loadUsers();
     this.loadEmployeeProfiles();
+    this.departmentService.ensureLoaded().subscribe({
+      next: (departments) => {
+        this.departmentOptions.set(departments.map((department) => department.name));
+      },
+    });
   }
 
   resizePanel(width: number): void {
@@ -434,6 +443,30 @@ export class UserSetupComponent implements OnInit {
 
   isBranchField(field: string): boolean {
     return field.toLowerCase() === 'branch';
+  }
+
+  isDepartmentField(field: string): boolean {
+    return field.toLowerCase().replace(/[_\s-]/g, '') === 'department';
+  }
+
+  departmentSuggestions(field: string): string[] {
+    const query = this.resolveTextValue(this.fieldValue(field)).trim().toLowerCase();
+    return this.departmentOptions()
+      .filter((department) => !query || department.toLowerCase().includes(query))
+      .slice(0, 10);
+  }
+
+  onDepartmentInputFocus(): void {
+    this.departmentInputFocused.set(true);
+  }
+
+  onDepartmentInputBlur(): void {
+    setTimeout(() => this.departmentInputFocused.set(false), 150);
+  }
+
+  selectDepartment(field: string, department: string): void {
+    this.updateField(field, department);
+    this.departmentInputFocused.set(false);
   }
 
   isEmployeeCodeField(field: string): boolean {

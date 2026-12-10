@@ -4,6 +4,7 @@ import { UserSetupComponent } from './user-setup';
 import { UserSetupService } from '../../../services/user-setup.service';
 import { ApplicationFormService } from '../../../services/application-form.service';
 import { AlertService } from '../../../services/alert.service';
+import { GatePassDepartmentService } from '../../gate-pass/gate-pass-department.service';
 
 describe('UserSetupComponent', () => {
   let fixture: ComponentFixture<UserSetupComponent>;
@@ -26,6 +27,16 @@ describe('UserSetupComponent', () => {
           provide: ApplicationFormService,
           useValue: {
             fetchEmployeeProfiles: () => of([]),
+          },
+        },
+        {
+          provide: GatePassDepartmentService,
+          useValue: {
+            ensureLoaded: () => of([
+              { id: '1', name: 'Finance' },
+              { id: '2', name: 'Information Technology' },
+              { id: '3', name: 'Human Resources' },
+            ]),
           },
         },
         {
@@ -57,6 +68,22 @@ describe('UserSetupComponent', () => {
 
     expect(codes).toContain('EMP-00001');
     expect(codes).toContain('EMP-00002');
+  });
+
+  it('shows matching departments in a dropdown and writes the selected value to the form', () => {
+    component.formFields.set(['department']);
+    component.formModel.set({ department: 'it' });
+    component.onDepartmentInputFocus();
+    fixture.detectChanges();
+
+    const optionElements = fixture.nativeElement.querySelectorAll('.department-option') as NodeListOf<HTMLButtonElement>;
+    const options = Array.from(optionElements).map((option) => option.textContent?.trim());
+
+    expect(options).toEqual(['Information Technology']);
+
+    component.selectDepartment('department', 'Information Technology');
+    expect(component.fieldValue('department')).toBe('Information Technology');
+    expect(component.departmentInputFocused()).toBe(false);
   });
 
   it('allows the add-user panel to be widened beyond the default editor width', () => {

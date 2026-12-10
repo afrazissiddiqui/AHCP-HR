@@ -7,10 +7,12 @@ import {
 } from '../../../../services/application-form.service';
 import { CplForExecutiveComponent } from './cpl-for-executive';
 import { CplForExecutiveService } from '../../../../services/cpl-for-executive.service';
+import { GatePassDepartmentService } from '../../../gate-pass/gate-pass-department.service';
 
 describe('CplForExecutiveComponent', () => {
   let alertService: jasmine.SpyObj<AlertService>;
   let applicationFormService: jasmine.SpyObj<ApplicationFormService>;
+  let departmentService: jasmine.SpyObj<GatePassDepartmentService>;
   let cplForExecutiveService: jasmine.SpyObj<CplForExecutiveService>;
   let component: CplForExecutiveComponent;
 
@@ -25,6 +27,15 @@ describe('CplForExecutiveComponent', () => {
       ['fetchEmployeeProfiles'],
     );
     applicationFormService.fetchEmployeeProfiles.and.returnValue(of([employeeRecord()]));
+    departmentService = jasmine.createSpyObj<GatePassDepartmentService>(
+      'GatePassDepartmentService',
+      ['ensureLoaded'],
+    );
+    departmentService.ensureLoaded.and.returnValue(of([
+      { id: '1', name: 'Finance' },
+      { id: '2', name: 'Executive Office' },
+      { id: '3', name: 'Human Resources' },
+    ]));
     cplForExecutiveService = jasmine.createSpyObj<CplForExecutiveService>(
       'CplForExecutiveService',
       [
@@ -41,6 +52,7 @@ describe('CplForExecutiveComponent', () => {
     component = new CplForExecutiveComponent(
       alertService,
       applicationFormService,
+      departmentService,
       cplForExecutiveService,
     );
     component.ngOnInit();
@@ -61,6 +73,23 @@ describe('CplForExecutiveComponent', () => {
     expect(component.department).toBe('Executive Office');
     expect(component.branch).toBe('AHCP_HO');
     expect(component.branchCode).toBe('2');
+  });
+
+  it('loads department options and filters them as the user searches', () => {
+    expect(departmentService.ensureLoaded).toHaveBeenCalled();
+    expect(component.departmentOptions()).toEqual([
+      'Finance',
+      'Executive Office',
+      'Human Resources',
+    ]);
+
+    component.onDepartmentInput('human');
+
+    expect(component.departmentSuggestions()).toEqual(['Human Resources']);
+    component.selectDepartment('Human Resources');
+    expect(component.department).toBe('Human Resources');
+    expect(component.departmentSearchText).toBe('Human Resources');
+    expect(component.departmentSuggestionsOpen()).toBe(false);
   });
 
   it('submits the API payload with branch code and inclusive date-range day counts', () => {
