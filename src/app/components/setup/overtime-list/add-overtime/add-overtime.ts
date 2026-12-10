@@ -146,6 +146,9 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   readonly hoursLoading = signal(false);
   readonly posting = signal(false);
   readonly dailyDetailsEmployeeKey = signal<string | null>(null);
+  readonly dailyDetailsEmployee = computed(() =>
+    this.employees().find((employee) => this.employeeKey(employee) === this.dailyDetailsEmployeeKey()) ?? null,
+  );
   readonly dailyDetails = signal<DailyOvertimeDetail[]>([]);
   readonly dailyDetailsLoading = signal(false);
   readonly dailyDetailsError = signal('');
@@ -377,15 +380,19 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   toggleDailyDetails(employee: OvertimeEmployee): void {
     const employeeKey = this.employeeKey(employee);
     if (this.dailyDetailsEmployeeKey() === employeeKey) {
-      this.cancelDailyDetailsRequest();
-      this.dailyDetailsEmployeeKey.set(null);
-      this.dailyDetails.set([]);
-      this.dailyDetailsError.set('');
+      this.closeDailyDetails();
       return;
     }
 
     this.dailyDetailsEmployeeKey.set(employeeKey);
     this.loadDailyDetails(employee);
+  }
+
+  closeDailyDetails(): void {
+    this.cancelDailyDetailsRequest();
+    this.dailyDetailsEmployeeKey.set(null);
+    this.dailyDetails.set([]);
+    this.dailyDetailsError.set('');
   }
 
   retryDailyDetails(employee: OvertimeEmployee): void {

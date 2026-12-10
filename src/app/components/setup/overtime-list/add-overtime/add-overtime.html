@@ -182,10 +182,10 @@
                   <button
                     type="button"
                     class="add-overtime-details-toggle"
-                    [attr.aria-expanded]="dailyDetailsEmployeeKey() === employeeKey(employee)"
+                    aria-haspopup="dialog"
                     (click)="toggleDailyDetails(employee)"
                   >
-                    {{ dailyDetailsEmployeeKey() === employeeKey(employee) ? 'Hide details' : 'View daily details' }}
+                    View Daily Detail
                   </button>
                 </td>
                 <td
@@ -193,121 +193,6 @@
                   [class.add-overtime-post-reason--ready]="postEligibilityMessage(employee) === 'Ready to post'"
                 >{{ postEligibilityMessage(employee) }}</td>
               </tr>
-              @if (dailyDetailsEmployeeKey() === employeeKey(employee)) {
-                <tr class="add-overtime-daily-details-row">
-                  <td colspan="17">
-                    @if (dailyDetailsLoading()) {
-                      <span class="add-overtime-hours-loader" role="status" aria-label="Loading daily overtime details"></span>
-                      <span>Loading daily shift and punch details...</span>
-                    } @else if (dailyDetailsError()) {
-                      <span class="add-overtime-daily-details-error">{{ dailyDetailsError() }}</span>
-                      <button type="button" class="add-overtime-details-toggle" (click)="retryDailyDetails(employee)">Retry</button>
-                    } @else if (!dailyDetails().length) {
-                      <span>No shift or attendance details found for this month.</span>
-                    } @else {
-                      <div class="add-overtime-daily-details">
-                        <table>
-                          <thead>
-                            <tr>
-                              <th scope="col">Date</th>
-                              <th scope="col">Shift</th>
-                              <th scope="col">Shift Hours</th>
-                              <th scope="col">Punch In</th>
-                              <th scope="col">Punch Out</th>
-                              <th scope="col">Working Hours</th>
-                              <th scope="col">CPL Check</th>
-                              <th scope="col">Overtime</th>
-                              <th scope="col">Approved hours</th>
-                              <th scope="col">Downtime</th>
-                              <th scope="col">Approved down time Hours</th>
-                              <th scope="col">Downtime Rate</th>
-                              <th scope="col">Regular Rate</th>
-                              <th scope="col">Special Rate</th>
-                              <th scope="col">Total Overtime</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            @for (detail of dailyDetails(); track detail.date) {
-                              <tr>
-                                <td>{{ detail.date }}</td>
-                                <td>{{ detail.shift }}</td>
-                                <td>{{ detail.shiftHours || '—' }}</td>
-                                <td>{{ detail.punchIn }}</td>
-                                <td>{{ detail.punchOut }}</td>
-                                <td>{{ detail.workingHours || detail.cplChecked ? effectiveWorkingHours(detail) : '—' }}</td>
-                                <td>
-                                  @if (isCplEligible(detail)) {
-                                  <label class="add-overtime-cpl-check">
-                                    <input
-                                      type="checkbox"
-                                      [checked]="detail.cplChecked"
-                                      (change)="onCplChange(employee, detail.date, $any($event.target).checked)"
-                                      [attr.aria-label]="'CPL for ' + employee.EmployeeName + ' on ' + detail.date"
-                                      name="cpl-{{ employeeKey(employee) }}-{{ detail.date }}"
-                                    />
-                                  </label>
-                                  } @else {
-                                    —
-                                  }
-                                </td>
-                                <td>{{ effectiveOvertimeHours(detail) }}</td>
-                                <td>
-                                  <input
-                                    class="add-overtime-daily-input"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    [ngModel]="detail.approvedHours"
-                                    [placeholder]="approvedHoursPlaceholder(detail)"
-                                    (ngModelChange)="onApprovedHoursChange(employee, detail.date, $event)"
-                                    [attr.aria-label]="'Approved hours for ' + employee.EmployeeName + ' on ' + detail.date"
-                                    name="approved-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
-                                  />
-                                </td>
-                                <td>{{ effectiveDowntimeHours(detail) }}</td>
-                                <td>
-                                  <input
-                                    class="add-overtime-daily-input"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    [ngModel]="detail.approvedDowntimeHours"
-                                    [placeholder]="approvedDowntimePlaceholder(detail)"
-                                    (ngModelChange)="onApprovedDowntimeHoursChange(employee, detail.date, $event)"
-                                    [attr.aria-label]="'Approved downtime hours for ' + employee.EmployeeName + ' on ' + detail.date"
-                                    name="approved-downtime-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
-                                  />
-                                </td>
-                                <td>{{ rateValue(detail.downtimeRate) }}</td>
-                                <td>{{ rateValue(detail.regularRate) }}</td>
-                                <td>
-                                  <input
-                                    class="add-overtime-daily-input"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    [ngModel]="detail.specialRate"
-                                    (ngModelChange)="onSpecialRateChange(employee, detail.date, $event)"
-                                    [attr.aria-label]="'Special rate for ' + employee.EmployeeName + ' on ' + detail.date"
-                                    name="special-rate-{{ employeeKey(employee) }}-{{ detail.date }}"
-                                  />
-                                </td>
-                                <td>{{ dailyOvertimeTotal(detail) }}</td>
-                              </tr>
-                            }
-                          </tbody>
-                          <tfoot>
-                            <tr class="add-overtime-daily-total">
-                              <th scope="row" colspan="14">Total Overtime</th>
-                              <td>{{ totalOvertimeAmount(employee) }}</td>
-                            </tr>
-                          </tfoot>
-                        </table>
-                      </div>
-                    }
-                  </td>
-                </tr>
-              }
             }
           }
         </tbody>
@@ -361,4 +246,135 @@
       </label>
     </div>
   </section>
+
+  @if (dailyDetailsEmployee(); as employee) {
+    <div class="add-overtime-modal-backdrop" (click)="closeDailyDetails()">
+      <section
+        class="add-overtime-daily-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-overtime-daily-modal-title"
+        (click)="$event.stopPropagation()"
+        (keydown.escape)="closeDailyDetails()"
+      >
+        <header class="add-overtime-daily-modal__header">
+          <h2 id="add-overtime-daily-modal-title">
+            Daily Overtime Details — {{ employee.EmployeeName }} ({{ employee.EmployeeCode }})
+          </h2>
+          <button type="button" aria-label="Close daily overtime details" (click)="closeDailyDetails()">×</button>
+        </header>
+        <div class="add-overtime-daily-modal__body">
+          @if (dailyDetailsLoading()) {
+            <span class="add-overtime-hours-loader" role="status" aria-label="Loading daily overtime details"></span>
+            <span>Loading daily shift and punch details...</span>
+          } @else if (dailyDetailsError()) {
+            <span class="add-overtime-daily-details-error">{{ dailyDetailsError() }}</span>
+            <button type="button" class="add-overtime-details-toggle" (click)="retryDailyDetails(employee)">Retry</button>
+          } @else if (!dailyDetails().length) {
+            <span>No shift or attendance details found for this month.</span>
+          } @else {
+            <div class="add-overtime-daily-details">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Shift</th>
+                    <th scope="col">Shift Hours</th>
+                    <th scope="col">Punch In</th>
+                    <th scope="col">Punch Out</th>
+                    <th scope="col">Working Hours</th>
+                    <th scope="col">CPL Check</th>
+                    <th scope="col">Overtime</th>
+                    <th scope="col">Approved hours</th>
+                    <th scope="col">Downtime</th>
+                    <th scope="col">Approved down time Hours</th>
+                    <th scope="col">Downtime Rate</th>
+                    <th scope="col">Regular Rate</th>
+                    <th scope="col">Special Rate</th>
+                    <th scope="col">Total Overtime</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (detail of dailyDetails(); track detail.date) {
+                    <tr>
+                      <td>{{ detail.date }}</td>
+                      <td>{{ detail.shift }}</td>
+                      <td>{{ detail.shiftHours || '—' }}</td>
+                      <td>{{ detail.punchIn }}</td>
+                      <td>{{ detail.punchOut }}</td>
+                      <td>{{ detail.workingHours || detail.cplChecked ? effectiveWorkingHours(detail) : '—' }}</td>
+                      <td>
+                        @if (isCplEligible(detail)) {
+                          <label class="add-overtime-cpl-check">
+                            <input
+                              type="checkbox"
+                              [checked]="detail.cplChecked"
+                              (change)="onCplChange(employee, detail.date, $any($event.target).checked)"
+                              [attr.aria-label]="'CPL for ' + employee.EmployeeName + ' on ' + detail.date"
+                              name="cpl-{{ employeeKey(employee) }}-{{ detail.date }}"
+                            />
+                          </label>
+                        } @else {
+                          —
+                        }
+                      </td>
+                      <td>{{ effectiveOvertimeHours(detail) }}</td>
+                      <td>
+                        <input
+                          class="add-overtime-daily-input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="detail.approvedHours"
+                          [placeholder]="approvedHoursPlaceholder(detail)"
+                          (ngModelChange)="onApprovedHoursChange(employee, detail.date, $event)"
+                          [attr.aria-label]="'Approved hours for ' + employee.EmployeeName + ' on ' + detail.date"
+                          name="approved-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
+                        />
+                      </td>
+                      <td>{{ effectiveDowntimeHours(detail) }}</td>
+                      <td>
+                        <input
+                          class="add-overtime-daily-input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="detail.approvedDowntimeHours"
+                          [placeholder]="approvedDowntimePlaceholder(detail)"
+                          (ngModelChange)="onApprovedDowntimeHoursChange(employee, detail.date, $event)"
+                          [attr.aria-label]="'Approved downtime hours for ' + employee.EmployeeName + ' on ' + detail.date"
+                          name="approved-downtime-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
+                        />
+                      </td>
+                      <td>{{ rateValue(detail.downtimeRate) }}</td>
+                      <td>{{ rateValue(detail.regularRate) }}</td>
+                      <td>
+                        <input
+                          class="add-overtime-daily-input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="detail.specialRate"
+                          (ngModelChange)="onSpecialRateChange(employee, detail.date, $event)"
+                          [attr.aria-label]="'Special rate for ' + employee.EmployeeName + ' on ' + detail.date"
+                          name="special-rate-{{ employeeKey(employee) }}-{{ detail.date }}"
+                        />
+                      </td>
+                      <td>{{ dailyOvertimeTotal(detail) }}</td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr class="add-overtime-daily-total">
+                    <th scope="row" colspan="14">Total Overtime</th>
+                    <td>{{ totalOvertimeAmount(employee) }}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  }
 </main>

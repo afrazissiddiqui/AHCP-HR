@@ -142,6 +142,26 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('tbody input[type="checkbox"]').length).toBe(1);
   });
 
+  it('opens daily details in a modal and closes it from the modal control', () => {
+    const viewDetailsButton = fixture.nativeElement.querySelector(
+      '.add-overtime-details-toggle',
+    ) as HTMLButtonElement;
+    viewDetailsButton.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.add-overtime-daily-details-row')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No shift or attendance details found for this month.');
+
+    const closeButton = fixture.nativeElement.querySelector(
+      '[aria-label="Close daily overtime details"]',
+    ) as HTMLButtonElement;
+    closeButton.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+  });
+
   it('loads daily shift, punch, and overtime details only when requested and reuses the result', () => {
     const component = fixture.componentInstance;
     const employee = component.employees()[0];
