@@ -15,6 +15,10 @@ import {
   LeaveApplicationRecord,
   LeaveApplicationService,
 } from '../../../services/leave-application.service';
+import {
+  CplForExecutiveRecord,
+  CplForExecutiveService,
+} from '../../../services/cpl-for-executive.service';
 import { LeaveTypeRecord, LeaveTypeService } from '../../../services/leave-type.service';
 import { PublicHolidayService } from '../../../services/public-holiday.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
@@ -263,6 +267,90 @@ function normalizeEmployeeCodeForRoster(value: string | null | undefined): strin
   const normalized = canonicalizeEmployeeCodeValue(String(value ?? '')).trim().toLowerCase();
   const numericCode = normalized.match(/^(?:emp[-\s]?)?(\d+)$/)?.[1];
   return numericCode ? `emp-${numericCode.padStart(8, '0')}` : normalized;
+}
+
+export function isDateCoveredByExecutiveCpl(
+  records: CplForExecutiveRecord[],
+  employeeCode: string,
+  date: string,
+): boolean {
+  const employeeKey = normalizeEmployeeCodeForRoster(employeeCode);
+  const dateDay = cplDateDay(date);
+  if (!employeeKey || dateDay === null) {
+    return false;
+  }
+
+  return records.some((record) => {
+    const recordEmployeeCode = cplValue(record.values, [
+      'employee_code',
+      'employeeCode',
+      'employee_id',
+      'employeeId',
+    ]);
+    if (normalizeEmployeeCodeForRoster(recordEmployeeCode) !== employeeKey) {
+      return false;
+    }
+
+    const rangesValue = cplRawValue(record.values, ['date_ranges', 'dateRanges']);
+    let ranges: unknown = rangesValue;
+    if (typeof rangesValue === 'string') {
+      try {
+        ranges = JSON.parse(rangesValue);
+      } catch {
+        return false;
+      }
+    }
+    if (!Array.isArray(ranges)) {
+      return false;
+    }
+
+    return ranges.some((range) => {
+      if (!isPlainRecord(range)) {
+        return false;
+      }
+      const fromDay = cplDateDay(cplValue(range, ['date_from', 'dateFrom', 'from_date', 'fromDate']));
+      const toDay = cplDateDay(cplValue(range, ['date_to', 'dateTo', 'to_date', 'toDate']));
+      return fromDay !== null && toDay !== null
+        && dateDay >= Math.min(fromDay, toDay)
+        && dateDay <= Math.max(fromDay, toDay);
+    });
+  });
+}
+
+function cplValue(source: Record<string, unknown>, keys: string[]): string {
+  const value = cplRawValue(source, keys);
+  return value === null || value === undefined ? '' : String(value).trim();
+}
+
+function cplRawValue(source: Record<string, unknown>, keys: string[]): unknown {
+  const normalizedKeys = new Set(keys.map(normalizeCplKey));
+  const entry = Object.entries(source).find(([key]) => normalizedKeys.has(normalizeCplKey(key)));
+  return entry?.[1];
+}
+
+function normalizeCplKey(value: string): string {
+  return value.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function cplDateDay(value: string): number | null {
+  const isoDate = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!isoDate) {
+    return null;
+  }
+  const year = Number(isoDate[1]);
+  const month = Number(isoDate[2]);
+  const day = Number(isoDate[3]);
+  const timestamp = Date.UTC(year, month - 1, day);
+  const parsedDate = new Date(timestamp);
+  return parsedDate.getUTCFullYear() === year
+    && parsedDate.getUTCMonth() === month - 1
+    && parsedDate.getUTCDate() === day
+    ? timestamp / 86400000
+    : null;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function rosterBranchName(value: string | null | undefined): string {
@@ -1014,6 +1102,7 @@ export class EmployeeRosterComponent implements OnInit {
   private readonly payrollLayout = inject(PayrollMasterLayoutService);
   private readonly employeeService = inject(ApplicationFormService);
   private readonly attendanceService = inject(AttendanceManagementService);
+  private readonly cplForExecutiveService = inject(CplForExecutiveService);
   private readonly alertService = inject(AlertService);
   private readonly departmentService = inject(GatePassDepartmentService);
   private readonly initialCalendarPeriod = rosterPeriodForDate(new Date());
@@ -1144,6 +1233,7 @@ export class EmployeeRosterComponent implements OnInit {
   readonly unpaidLeavePageSize = signal(10);
   readonly unpaidLeaveDetails = signal<UnpaidLeaveReportRow | null>(null);
   readonly unpaidLeaveReportAttendance = signal(new Map<string, AttendanceDailyRecord>());
+  readonly unpaidLeaveCplRecords = signal<CplForExecutiveRecord[]>([]);
   readonly unpaidLeaveReportLoading = signal(false);
   readonly unpaidLeaveReportLoaded = signal(false);
   readonly unpaidLeaveReportError = signal('');
@@ -1192,29 +1282,36 @@ export class EmployeeRosterComponent implements OnInit {
     const publicHolidayDates = new Set(
       dates.flatMap((date) => this.publicHolidayDatesForMonth(this.monthLabelForDate(date))),
     );
+    const cplRecords = this.unpaidLeaveCplRecords();
     return this.unpaidLeaveReportEmployees()
       .filter((employee) => isUnpaidLeaveReportEmployeeIncluded(employee, this.unpaidLeaveOnly))
       .map((employee) => ({
         employee,
         dates: unannouncedLeaveDatesNotCoveredByApplications(
           employee.EmployeeCode,
-          dates.filter((date) => employeeShiftIsApplicable(employee as ApplicationFormRecord)
-            ? rosterUnannouncedLeaveDatesForMonth(
-              employee.EmployeeCode,
-              this.unpaidLeaveReportShifts(employee, this.monthLabelForDate(date)),
-              [date],
-              this.unpaidLeaveReportAttendance(),
-              this.workstationService.workstations(),
-              new Date(),
-              publicHolidayDates,
-            ).length > 0
-            : nonShiftUnannouncedLeaveDates(
-              employee.EmployeeCode,
-              [date],
-              this.unpaidLeaveReportAttendance(),
-              publicHolidayDates,
-              new Date(),
-            ).length > 0),
+          dates
+            .filter((date) =>
+              !isDateCoveredByExecutiveCpl(cplRecords, employee.EmployeeCode, date),
+            )
+            .filter((date) =>
+              employeeShiftIsApplicable(employee as ApplicationFormRecord)
+                ? rosterUnannouncedLeaveDatesForMonth(
+                  employee.EmployeeCode,
+                  this.unpaidLeaveReportShifts(employee, this.monthLabelForDate(date)),
+                  [date],
+                  this.unpaidLeaveReportAttendance(),
+                  this.workstationService.workstations(),
+                  new Date(),
+                  publicHolidayDates,
+                ).length > 0
+                : nonShiftUnannouncedLeaveDates(
+                  employee.EmployeeCode,
+                  [date],
+                  this.unpaidLeaveReportAttendance(),
+                  publicHolidayDates,
+                  new Date(),
+                ).length > 0,
+            ),
           this.leaveApplications(),
         ),
       }))
@@ -1738,20 +1835,23 @@ export class EmployeeRosterComponent implements OnInit {
       return;
     }
     this.unpaidLeaveReportLoading.set(true);
-    this.unpaidLeaveReportRequest = this.attendanceService
-      .fetchRosterAttendance(employees, fromDate, toDate)
+    this.unpaidLeaveReportRequest = forkJoin({
+      attendance: this.attendanceService.fetchRosterAttendance(employees, fromDate, toDate),
+      cplRecords: this.cplForExecutiveService.fetchCplForExecutiveList(),
+    })
       .pipe(finalize(() => {
         if (requestId === this.unpaidLeaveReportRequestId) {
           this.unpaidLeaveReportLoading.set(false);
         }
       }))
       .subscribe({
-        next: (attendance) => {
+        next: ({ attendance, cplRecords }) => {
           if (requestId !== this.unpaidLeaveReportRequestId) {
             return;
           }
           this.unpaidLeaveAppliedDateRange.set({ fromDate, toDate });
           this.unpaidLeaveReportAttendance.set(attendance);
+          this.unpaidLeaveCplRecords.set(cplRecords);
           this.unpaidLeaveReportLoaded.set(true);
         },
         error: (error: unknown) => {
@@ -1759,7 +1859,7 @@ export class EmployeeRosterComponent implements OnInit {
             return;
           }
           this.unpaidLeaveReportError.set(
-            formatApiErrorMessage(error, `Could not load attendance for ${this.unpaidLeaveReportMonth()}.`),
+            formatApiErrorMessage(error, `Could not load attendance or CPL records for ${this.unpaidLeaveReportMonth()}.`),
           );
         },
       });

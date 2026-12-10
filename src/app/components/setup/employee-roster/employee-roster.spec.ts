@@ -9,6 +9,7 @@ import {
   findUnassignedEmployees,
   employeeShiftIsNotApplicable,
   isDuplicateFormNumberError,
+  isDateCoveredByExecutiveCpl,
   isUnpaidLeaveReportEmployeeIncluded,
   rosterPaidLeaveDates,
   rosterPaidLeaveDays,
@@ -561,6 +562,22 @@ describe('employee roster unpaid leave payload', () => {
 });
 
 describe('unpaid leave report date range', () => {
+  it('excludes Executive CPL date ranges for the matching employee only', () => {
+    const records = [{
+      id: '12',
+      values: {
+        employee_code: 'Emp-00000020',
+        date_ranges: [
+          { date_from: '2026-12-01', date_to: '2026-12-03' },
+        ],
+      },
+    }];
+
+    expect(isDateCoveredByExecutiveCpl(records, '20', '2026-12-02')).toBe(true);
+    expect(isDateCoveredByExecutiveCpl(records, 'Emp-00000021', '2026-12-02')).toBe(false);
+    expect(isDateCoveredByExecutiveCpl(records, 'Emp-00000020', '2026-12-04')).toBe(false);
+  });
+
   it('keeps the applied report range and avoids refetching when draft dates are unchanged', () => {
     const component = Object.create(EmployeeRosterComponent.prototype) as EmployeeRosterComponent;
     const fetchRosterAttendance = vi.fn();
