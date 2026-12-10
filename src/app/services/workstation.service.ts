@@ -31,6 +31,7 @@ export interface WorkstationPayload {
   description: string;
   status: number | string;
   working_hours?: number;
+  working_hours_checkbox?: number;
 }
 
 const WORKSTATION_LIST_URL = apiUrl('workstation-list');
@@ -88,6 +89,9 @@ export class WorkstationService {
       description: payload.description,
       status: payload.status,
       ...(payload.working_hours !== undefined ? { working_hours: payload.working_hours } : {}),
+      ...(payload.working_hours_checkbox !== undefined
+        ? { working_hours_checkbox: payload.working_hours_checkbox }
+        : {}),
     });
   }
 

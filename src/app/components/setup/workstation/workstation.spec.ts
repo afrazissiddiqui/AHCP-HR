@@ -114,6 +114,7 @@ describe('WorkstationComponent', () => {
         office_in_time: '09:00',
         office_out_time: '18:00',
         working_hours: 0,
+        working_hours_checkbox: 1,
       }),
     );
   });

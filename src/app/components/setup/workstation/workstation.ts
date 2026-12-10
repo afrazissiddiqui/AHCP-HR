@@ -269,6 +269,7 @@ export class WorkstationComponent implements OnInit {
     }
     if (this.formZeroWorkingHours()) {
       payload.working_hours = 0;
+      payload.working_hours_checkbox = 1;
     }
 
     return payload;
