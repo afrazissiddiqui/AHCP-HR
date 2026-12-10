@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Subscription } from 'rxjs';
+import { Subscription, catchError, forkJoin, of } from 'rxjs';
 import { ColumnResizeDirective } from '../../../../column-resize';
 import { PageToolbarComponent } from '../../../page-toolbar/page-toolbar';
 import { AlertService } from '../../../../services/alert.service';
@@ -32,6 +32,10 @@ import {
   LeaveApplicationRecord,
   LeaveApplicationService,
 } from '../../../../services/leave-application.service';
+import {
+  CplForExecutiveRecord,
+  CplForExecutiveService,
+} from '../../../../services/cpl-for-executive.service';
 import { ShellbarSearchService } from '../../../../services/shellbar-search.service';
 import { formatApiErrorMessage } from '../../../../utils/api-error.util';
 import {
@@ -146,6 +150,7 @@ export function indexLeaveDatesByType(
   records: Array<Pick<LeaveApplicationRecord, 'EmployeeId' | 'FromDate' | 'ToDate' | 'LeaveType'>>,
   rangeFromDate: string,
   rangeToDate: string,
+  cplRecords: CplForExecutiveRecord[] = [],
 ): Map<string, MatchedLeaveDates> {
   const employeeByCode = new Map(
     employees.map((employee) => [canonicalAttendanceKey(employee.employeeCode), employee]),
@@ -185,6 +190,38 @@ export function indexLeaveDatesByType(
     intervalsByEmployeeAndType.set(groupKey, intervals);
   }
 
+  for (const cplRecord of cplRecords) {
+    const employeeCode = readCplValue(cplRecord.values, [
+      'employee_code',
+      'employeeCode',
+      'employee_id',
+      'employeeId',
+    ]);
+    const employee = employeeByCode.get(canonicalAttendanceKey(employeeCode));
+    if (!employee) {
+      continue;
+    }
+
+    for (const range of readCplDateRanges(cplRecord.values)) {
+      const leaveStart = parseAttendanceDate(range.dateFrom);
+      const leaveEnd = parseAttendanceDate(range.dateTo);
+      if (!leaveStart || !leaveEnd) {
+        continue;
+      }
+
+      const startDay = Math.max(rangeStartDay, Math.min(leaveStart.getTime(), leaveEnd.getTime()) / 86400000);
+      const endDay = Math.min(rangeEndDay, Math.max(leaveStart.getTime(), leaveEnd.getTime()) / 86400000);
+      if (startDay > endDay) {
+        continue;
+      }
+
+      const groupKey = `${employee.employeeKey}|paid`;
+      const intervals = intervalsByEmployeeAndType.get(groupKey) ?? [];
+      intervals.push([startDay, endDay]);
+      intervalsByEmployeeAndType.set(groupKey, intervals);
+    }
+  }
+
   const leaveDatesByEmployee = new Map<string, MatchedLeaveDates>();
   const dayMilliseconds = 86400000;
   for (const employee of employees) {
@@ -222,6 +259,54 @@ export function indexLeaveDatesByType(
   }
 
   return leaveDatesByEmployee;
+}
+
+function readCplValue(source: Record<string, unknown>, keys: string[]): string {
+  const normalizedKeys = new Set(keys.map(normalizeAttendanceKey));
+  const entry = Object.entries(source).find(([key]) =>
+    normalizedKeys.has(normalizeAttendanceKey(key)),
+  );
+  return entry?.[1] === null || entry?.[1] === undefined
+    ? ''
+    : String(entry[1]).trim();
+}
+
+function normalizeAttendanceKey(value: string): string {
+  return value.toLocaleLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function readCplDateRanges(values: Record<string, unknown>): Array<{ dateFrom: string; dateTo: string }> {
+  const directEntry = Object.entries(values).find(([key]) =>
+    normalizeAttendanceKey(key) === 'dateranges',
+  );
+  let ranges: unknown = directEntry?.[1];
+  if (typeof ranges === 'string') {
+    const rawRanges = ranges;
+    try {
+      ranges = JSON.parse(rawRanges);
+    } catch {
+      ranges = [];
+    }
+  } else {
+    const directRanges = Object.entries(values).find(([key]) =>
+      normalizeAttendanceKey(key) === 'dateranges',
+    )?.[1];
+    ranges = directRanges;
+  }
+
+  if (!Array.isArray(ranges)) {
+    return [];
+  }
+
+  return ranges
+    .filter((range): range is Record<string, unknown> =>
+      typeof range === 'object' && range !== null && !Array.isArray(range),
+    )
+    .map((range) => ({
+      dateFrom: readCplValue(range, ['date_from', 'dateFrom', 'from_date', 'fromDate']),
+      dateTo: readCplValue(range, ['date_to', 'dateTo', 'to_date', 'toDate']),
+    }))
+    .filter((range) => range.dateFrom && range.dateTo);
 }
 
 function toApiDateTimeValue(value: string): string {
@@ -280,6 +365,7 @@ export class AttendanceManagmentComponent implements OnInit {
   private readonly layout = inject(PayrollMasterLayoutService);
   private readonly attendanceService = inject(AttendanceManagementService);
   private readonly leaveApplicationService = inject(LeaveApplicationService);
+  private readonly cplForExecutiveService = inject(CplForExecutiveService);
   private readonly alertService = inject(AlertService);
   private readonly shellbarSearch = inject(ShellbarSearchService);
   private readonly destroyRef = inject(DestroyRef);
@@ -1232,15 +1318,31 @@ export class AttendanceManagmentComponent implements OnInit {
           ? this.selectedDate
           : slots[0].date;
 
-    this.leaveSummarySub = this.leaveApplicationService
-      .fetchLeaveApplicationsForDateRange(rangeFromDate, rangeToDate)
-      .subscribe({
-        next: (records) => {
+    this.leaveSummarySub = forkJoin({
+      leaveRecords: this.leaveApplicationService
+        .fetchLeaveApplicationsForDateRange(rangeFromDate, rangeToDate)
+        .pipe(catchError(() => of(null))),
+      cplRecords: this.cplForExecutiveService
+        .fetchCplForExecutiveList()
+        .pipe(catchError(() => of(null))),
+    }).subscribe({
+        next: ({ leaveRecords, cplRecords }) => {
+          if (leaveRecords === null) {
+            employeesWithAbsences.forEach((employee) => this.failedLeaveEmployeeKeys.add(employee.employeeKey));
+            void this.alertService.error(
+              'Leave Summary Failed',
+              `Leave summaries for ${employeesWithAbsences.length} employee(s) could not be loaded. The leave service could not load records for the selected attendance period.`,
+            );
+            this.loadingLeaveSummary.set(false);
+            return;
+          }
+
           const leaveDatesByEmployee = indexLeaveDatesByType(
             employeesWithAbsences,
-            records,
+            leaveRecords,
             rangeFromDate,
             rangeToDate,
+            cplRecords ?? [],
           );
           for (const employee of employeesWithAbsences) {
             const leaveDates = leaveDatesByEmployee.get(employee.employeeKey) ?? {

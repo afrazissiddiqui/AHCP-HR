@@ -78,6 +78,33 @@ describe('calculateLeaveOverlapDays', () => {
 });
 
 describe('indexLeaveDatesByType', () => {
+  it('marks an Executive CPL date as paid only when the employee is absent', () => {
+    const result = indexLeaveDatesByType(
+      [
+        { employeeKey: 'employee-20', employeeCode: 'Emp-00000020', absentDates: ['2026-12-01', '2026-12-03'] },
+        { employeeKey: 'employee-21', employeeCode: 'Emp-00000021', absentDates: ['2026-12-02'] },
+      ],
+      [],
+      '2026-12-01',
+      '2026-12-31',
+      [
+        {
+          id: '12',
+          values: {
+            employee_code: 'Emp-00000020',
+            date_ranges: [
+              { date_from: '2026-12-01', date_to: '2026-12-02', number_of_days: 2 },
+            ],
+          },
+        },
+      ],
+    );
+
+    expect([...result.get('employee-20')?.paidDates ?? []]).toEqual(['2026-12-01']);
+    expect([...result.get('employee-20')?.unpaidDates ?? []]).toEqual([]);
+    expect([...result.get('employee-21')?.paidDates ?? []]).toEqual([]);
+  });
+
   it('marks unannounced leave as unpaid and other requested leave as paid on absent days only', () => {
     const result = indexLeaveDatesByType(
       [
