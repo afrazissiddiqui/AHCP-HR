@@ -37,6 +37,7 @@ export class ReceiptFromProduction implements OnInit {
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly searchText = signal('');
+  readonly selectedBranch = signal('');
   readonly fromDate = signal('2026-10-01');
   readonly toDate = signal(localDateString(new Date()));
   readonly currentPage = signal(1);
@@ -47,6 +48,11 @@ export class ReceiptFromProduction implements OnInit {
   readonly selectedRow = signal<ReceiptFromProductionListItem | null>(null);
   readonly branchNameForDisplay = formatBranchNameForDisplay;
   readonly rows = signal<ReceiptFromProductionListItem[]>([]);
+  readonly branchOptions = computed(() =>
+    [...new Set(this.rows().map((row) => this.branchNameForDisplay(row.branch)).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
+  );
   readonly columns = signal<ReceiptFromProductionColumn[]>([
     { key: 'docNum', label: 'Receipt No', visible: true },
     { key: 'taxDate', label: 'Posting Date', visible: true },
@@ -59,18 +65,19 @@ export class ReceiptFromProduction implements OnInit {
 
   readonly filteredRows = computed(() => {
     const term = this.searchText().trim().toLowerCase();
-    if (!term) {
-      return this.rows();
-    }
+    const branch = this.selectedBranch();
 
-    return this.rows().filter(
-      (row) =>
+    return this.rows().filter((row) => {
+      const matchesBranch = !branch || this.branchNameForDisplay(row.branch) === branch;
+      const matchesSearch =
+        !term ||
         row.docNum.toLowerCase().includes(term) ||
         row.warehouse.toLowerCase().includes(term) ||
         this.batchNumbersForDisplay(row).toLowerCase().includes(term) ||
         row.branch.toLowerCase().includes(term) ||
-        row.status.toLowerCase().includes(term),
-    );
+        row.status.toLowerCase().includes(term);
+      return matchesBranch && matchesSearch;
+    });
   });
 
   readonly pageSize = signal(10);
@@ -94,6 +101,11 @@ export class ReceiptFromProduction implements OnInit {
 
   onSearchChange(value: string): void {
     this.searchText.set(value);
+    this.currentPage.set(1);
+  }
+
+  onBranchChange(value: string): void {
+    this.selectedBranch.set(value);
     this.currentPage.set(1);
   }
 

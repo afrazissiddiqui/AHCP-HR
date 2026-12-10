@@ -155,6 +155,11 @@
   background: #0052cc;
 }
 
+.view-profile-save-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 @media (max-width: 520px) {
   .view-profile-grid {
     grid-template-columns: 1fr;

@@ -47,6 +47,7 @@ describe('CrushedRisenConsumptionService', () => {
           item_name: 'Crushed Resin Material',
           crc_number: 'CRC-000007',
           status: 'Open',
+          branch: '1',
         },
       ],
     });
@@ -59,6 +60,7 @@ describe('CrushedRisenConsumptionService', () => {
         itemNameFromProduction: 'Crushed Resin Material',
         crcNumber: 'CRC-000007',
         status: 'Open',
+        branch: 'AHCP_Peshawar',
       },
     ]);
   });
@@ -148,6 +150,7 @@ describe('CrushedRisenConsumptionService', () => {
         item_code: 'RM-0012',
         item_name: 'Crushed Resin Material',
         crc_number: 'CRC-000001',
+        branch_id: 2,
         series: '24',
         status: 'Open',
         user_signed: 'Admin',
@@ -178,6 +181,7 @@ describe('CrushedRisenConsumptionService', () => {
       itemCodeFromProduction: 'RM-0012',
       itemNameFromProduction: 'Crushed Resin Material',
       status: 'Open',
+      branch: 'AHCP_HO',
       productDocEntry: '542',
       crcNumber: 'CRC-000001',
       series: '24',

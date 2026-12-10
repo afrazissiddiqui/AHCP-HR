@@ -16,6 +16,13 @@ export interface UserSetupPayload {
   authorization: UserAuthorizationModule[];
 }
 
+export interface UserPasswordUpdatePayload {
+  name: string;
+  email: string;
+  password: string;
+  authorization: Record<string, unknown>[];
+}
+
 export type UserListItem = Record<string, unknown>;
 
 const USER_LIST_URL = apiUrl('user-list');
@@ -54,6 +61,11 @@ export class UserSetupService {
   updateUser(id: string | number, payload: UserSetupPayload): Observable<unknown> {
     const identifier = encodeURIComponent(String(id));
     return this.http.post(`${USER_UPDATE_URL}/${identifier}`, this.serializePayload(payload));
+  }
+
+  updatePassword(id: string | number, payload: UserPasswordUpdatePayload): Observable<unknown> {
+    const identifier = encodeURIComponent(String(id));
+    return this.http.post(`${USER_UPDATE_URL}/${identifier}`, payload);
   }
 
   deleteUser(id: string | number): Observable<unknown> {

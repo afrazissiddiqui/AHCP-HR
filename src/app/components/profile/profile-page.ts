@@ -6,6 +6,9 @@ import { ApplicationFormRecord } from '../../services/application-form.service';
 import { AlertService } from '../../services/alert.service';
 import { ApplicationFormService } from '../../services/application-form.service';
 import { AuthService } from '../../services/auth.service';
+import { UserSetupService } from '../../services/user-setup.service';
+import { formatApiErrorMessage, formatSapApiFailureMessage } from '../../utils/api-error.util';
+import { finalize, map, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-profile-page',
@@ -21,6 +24,7 @@ import { AuthService } from '../../services/auth.service';
 export class ProfilePageComponent {
   protected readonly newPassword = signal('');
   protected readonly confirmPassword = signal('');
+  protected readonly isUpdatingPassword = signal(false);
 
   protected readonly profileRecord = computed(() =>
     this.applicationFormService.getSignedInUserRecord(
@@ -65,7 +69,8 @@ export class ProfilePageComponent {
     private readonly router: Router,
     private readonly applicationFormService: ApplicationFormService,
     private readonly authService: AuthService,
-    private readonly alertService: AlertService
+    private readonly alertService: AlertService,
+    private readonly userSetupService: UserSetupService,
   ) {}
 
   protected back(): void {
@@ -91,16 +96,16 @@ export class ProfilePageComponent {
     return (value ?? '').toString().trim() || '—';
   }
 
-  protected async changePassword(): Promise<void> {
-    const next = this.newPassword().trim();
-    const confirm = this.confirmPassword().trim();
-    const userId = this.authService.getSessionUserId();
+  protected changePassword(): void {
+    const next = this.newPassword();
+    const confirm = this.confirmPassword();
+    const sessionUser = this.authService.getSessionUser();
 
-    if (!userId) {
-      void this.alertService.validation('Sign in with your User ID to change your password.');
+    if (!sessionUser?.id || !sessionUser.email) {
+      void this.alertService.validation('Sign in to change your password.');
       return;
     }
-    if (!next || next.length < 6) {
+    if (next.length < 6) {
       void this.alertService.validation('Password must be at least 6 characters.');
       return;
     }
@@ -109,14 +114,89 @@ export class ProfilePageComponent {
       return;
     }
 
-    const ok = this.applicationFormService.updateLoginPassword(userId, next);
-    if (!ok) {
-      void this.alertService.validation('Could not update password for this user.');
-      return;
+    this.isUpdatingPassword.set(true);
+    this.userSetupService
+      .fetchUserDetail(sessionUser.id)
+      .pipe(
+        switchMap((user) => {
+          const name = this.userField(user, 'name', 'Name') || sessionUser.name;
+          const email = this.userField(user, 'email', 'Email') || sessionUser.email;
+          const authorization = this.authorizationModules(
+            user['authorization'] ?? user['Authorization'],
+          );
+
+          if (!name.trim() || !email.trim()) {
+            throw new Error('Could not load the current account details and permissions.');
+          }
+
+          return this.userSetupService.updatePassword(sessionUser.id, {
+            name,
+            email,
+            password: next,
+            authorization,
+          });
+        }),
+        map((response) => {
+          if (
+            response &&
+            typeof response === 'object' &&
+            'status' in response &&
+            response.status === false
+          ) {
+            throw new Error(formatSapApiFailureMessage(response, 'Could not update your password.'));
+          }
+          return response;
+        }),
+        finalize(() => this.isUpdatingPassword.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.newPassword.set('');
+          this.confirmPassword.set('');
+          void this.alertService.successAndWait(
+            'Password updated',
+            'Your password has been changed successfully.',
+          );
+        },
+        error: (error: unknown) => {
+          void this.alertService.error(
+            'Password update failed',
+            formatApiErrorMessage(error, 'Could not update your password. Please try again.'),
+          );
+        },
+      });
+  }
+
+  private userField(user: Record<string, unknown>, ...keys: string[]): string {
+    for (const key of keys) {
+      const value = user[key];
+      if (typeof value === 'string' && value.trim()) {
+        return value;
+      }
+    }
+    return '';
+  }
+
+  private authorizationModules(value: unknown): Record<string, unknown>[] {
+    let authorization = value;
+    if (typeof authorization === 'string') {
+      try {
+        authorization = JSON.parse(authorization) as unknown;
+      } catch {
+        throw new Error('Could not load the current account permissions.');
+      }
     }
 
-    this.newPassword.set('');
-    this.confirmPassword.set('');
-    await this.alertService.successAndWait('Password updated', 'Your password has been changed successfully.');
+    if (
+      !Array.isArray(authorization) ||
+      !authorization.every(
+        (module: unknown): module is Record<string, unknown> =>
+          !!module && typeof module === 'object' && !Array.isArray(module),
+      )
+    ) {
+      throw new Error('Could not load the current account permissions.');
+    }
+
+    return authorization;
   }
 }

@@ -114,7 +114,13 @@
             </div>
             <div class="sir-field-row">
               <label for="crushed-risen-create-date">Create Date:</label>
-              <input id="crushed-risen-create-date" type="date" [ngModel]="headerForm().createDate" readonly />
+              <input
+                id="crushed-risen-create-date"
+                type="date"
+                [ngModel]="headerForm().createDate"
+                [readonly]="isEditing()"
+                (ngModelChange)="updateHeaderField('createDate', $event)"
+              />
             </div>
             <div class="sir-field-row">
               <label for="crushed-risen-create-time">Create Time:</label>

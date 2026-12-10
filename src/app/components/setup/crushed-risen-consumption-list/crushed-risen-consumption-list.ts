@@ -12,7 +12,9 @@ import {
   CrushedRisenConsumptionService,
   CrushedRisenConsumptionUpdatePayload,
 } from '../../../services/crushed-risen-consumption.service';
+import { ReceiptFromProductionService } from '../../miscellaneous/receipt-from-production/receipt-from-production.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
+import { formatBranchNameForDisplay } from '../../../utils/branch-name.util';
 import { displayDateSlash } from '../../../utils/date-format.util';
 import { MiscellaneousLayoutService } from '../../miscellaneous/miscellaneous-layout.service';
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
@@ -25,6 +27,7 @@ import { TablePaginationComponent } from '../../table-pagination/table-paginatio
     '../../miscellaneous/miscellaneous-list.css',
     '../../miscellaneous/miscellaneous-form.css',
     '../../sample-inspection-request/sample-inspection-request.css',
+    './crushed-risen-consumption-list.css',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -33,28 +36,37 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
   private readonly consumptionService = inject(CrushedRisenConsumptionService);
   private readonly alertService = inject(AlertService);
   private readonly oitmItemsService = inject(OitmItemsService);
+  private readonly receiptFromProductionService = inject(ReceiptFromProductionService);
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly records = signal<CrushedRisenConsumptionRecord[]>([]);
   readonly searchText = signal('');
+  readonly selectedBranch = signal('');
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
   readonly pageSizeOptions = [5, 10, 20, 50];
+  readonly branchOptions = computed(() =>
+    [...new Set(this.records().map((record) => formatBranchNameForDisplay(record.branch)).filter(Boolean))].sort(
+      (a, b) => a.localeCompare(b),
+    ),
+  );
   readonly filteredRecords = computed(() => {
     const term = this.searchText().trim().toLowerCase();
-    if (!term) {
-      return this.records();
-    }
+    const branch = this.selectedBranch();
 
-    return this.records().filter((record) =>
-      [
-        record.documentNumberFromProduction,
-        record.itemNameFromProduction,
-        record.itemCodeFromProduction,
-        record.crcNumber,
-        record.status,
-      ].some((value) => value.toLowerCase().includes(term)),
-    );
+    return this.records().filter((record) => {
+      const matchesBranch = !branch || formatBranchNameForDisplay(record.branch) === branch;
+      const matchesSearch =
+        !term ||
+        [
+          record.documentNumberFromProduction,
+          record.itemNameFromProduction,
+          record.itemCodeFromProduction,
+          record.crcNumber,
+          record.status,
+        ].some((value) => value.toLowerCase().includes(term));
+      return matchesBranch && matchesSearch;
+    });
   });
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filteredRecords().length / this.pageSize())));
   readonly paginatedRecords = computed(() => {
@@ -92,6 +104,7 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
       .subscribe({
         next: (records) => {
           this.records.set(records);
+          this.loadMissingBranches(records);
           this.currentPage.set(1);
         },
         error: (error: unknown) => {
@@ -100,6 +113,35 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
           void this.alertService.error(
             'Load Failed',
             formatApiErrorMessage(error, 'Failed to load Crushed Risen Consumption records.'),
+          );
+        },
+      });
+  }
+
+  private loadMissingBranches(records: CrushedRisenConsumptionRecord[]): void {
+      if (!records.some((record) => !record.branch.trim())) {
+        return;
+      }
+
+      this.receiptFromProductionService.listProductionOrders().subscribe({
+        next: (orders) => {
+          const branchesByDocumentNumber = new Map<string, string>(
+            orders.map((order) => [order.docNum.trim().toLowerCase(), order.branch] as const),
+          );
+          this.records.update((currentRecords) =>
+            currentRecords.map((record) => ({
+              ...record,
+              branch:
+                record.branch ||
+                branchesByDocumentNumber.get(record.documentNumberFromProduction.trim().toLowerCase()) ||
+                '',
+            })),
+          );
+        },
+        error: (error: unknown) => {
+          void this.alertService.error(
+            'Load Failed',
+            formatApiErrorMessage(error, 'Failed to load production order branches.'),
           );
         },
       });
@@ -233,6 +275,11 @@ export class CrushedRisenConsumptionListComponent implements OnInit {
 
   onSearchChange(value: string): void {
     this.searchText.set(value);
+    this.currentPage.set(1);
+  }
+
+  onBranchChange(value: string): void {
+    this.selectedBranch.set(value);
     this.currentPage.set(1);
   }
 

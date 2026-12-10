@@ -109,6 +109,42 @@ describe('ReceiptFromProduction', () => {
     expect(alertService.warning).toHaveBeenCalledWith('Invalid Date Range', 'Choose a valid from date and to date.');
   });
 
+  it('filters receipts by branch and resets the current page', () => {
+    const baseRow = {
+      docEntry: '1',
+      docNum: '1001',
+      docDate: '2026-11-03',
+      taxDate: '2026-11-02',
+      docDueDate: '2026-11-04',
+      seriesName: '',
+      warehouse: 'FG',
+      remarks: '',
+      status: 'O',
+      customerCode: '',
+      customerName: '',
+      driverName: '',
+      vehicleNo: '',
+      transporterName: '',
+      shift: '',
+      machineName: '',
+      productionTime: '',
+      items: [],
+      itemCount: 0,
+    };
+    const peshawar = { ...baseRow, branch: '1', docNum: '1001' };
+    const headOffice = { ...baseRow, branch: '2', docNum: '1002' };
+    component.rows.set([peshawar, headOffice]);
+
+    expect(component.branchOptions()).toEqual(['AHCP Peshawar', 'AHCP_HO']);
+    expect(component.filteredRows()).toEqual([peshawar, headOffice]);
+
+    component.currentPage.set(2);
+    component.onBranchChange('AHCP Peshawar');
+
+    expect(component.filteredRows()).toEqual([peshawar]);
+    expect(component.currentPage()).toBe(1);
+  });
+
   it('prints one 4x4-inch sticker with a unique QR code for each receipt line', async () => {
     const row = {
       docEntry: '1',

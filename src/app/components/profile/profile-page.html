@@ -52,13 +52,15 @@
         <div class="view-profile-password-form">
           <label>
             <span>New password</span>
-            <input type="password" [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event)" autocomplete="new-password" />
+            <input type="password" [ngModel]="newPassword()" (ngModelChange)="newPassword.set($event)" autocomplete="new-password" minlength="6" />
           </label>
           <label>
             <span>Confirm password</span>
             <input type="password" [ngModel]="confirmPassword()" (ngModelChange)="confirmPassword.set($event)" autocomplete="new-password" />
           </label>
-          <button type="button" class="view-profile-save-btn" (click)="changePassword()">Update password</button>
+          <button type="button" class="view-profile-save-btn" (click)="changePassword()" [disabled]="isUpdatingPassword()">
+            {{ isUpdatingPassword() ? 'Updating…' : 'Update password' }}
+          </button>
         </div>
       </section>
     </div>

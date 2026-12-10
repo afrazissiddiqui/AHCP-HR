@@ -59,7 +59,18 @@
             <table class="sir-data-table sir-data-table--row-level">
               <thead>
                 <tr>
-                  <th [hidden]="!isColumnVisible('docNum')">Order No</th>
+                  <th
+                    [hidden]="!isColumnVisible('docNum')"
+                    class="sir-sortable-header"
+                    [attr.aria-sort]="orderSortDirection() === 'asc' ? 'ascending' : 'descending'"
+                    tabindex="0"
+                    (click)="toggleOrderSort()"
+                    (keydown.enter)="toggleOrderSort()"
+                    (keydown.space)="$event.preventDefault(); toggleOrderSort()"
+                  >
+                    Order No
+                    <span class="sir-sort-indicator" aria-hidden="true">{{ orderSortDirection() === 'asc' ? '↑' : '↓' }}</span>
+                  </th>
                   <th [hidden]="!isColumnVisible('docDate')">Posting Date</th>
                   <th [hidden]="!isColumnVisible('vendor')">Vendor</th>
                   <th [hidden]="!isColumnVisible('warehouse')">Warehouse</th>

@@ -21,6 +21,19 @@
       <div class="sir-toolbar">
         <div class="sir-toolbar-title">Crushed Risen Consumption ({{ filteredRecords().length }})</div>
         <div class="sir-toolbar-spacer"></div>
+        <label class="crc-branch-filter">
+          <span>Branch</span>
+          <select
+            aria-label="Filter Crushed Risen Consumption by branch"
+            [ngModel]="selectedBranch()"
+            (ngModelChange)="onBranchChange($event)"
+          >
+            <option value="">All branches</option>
+            @for (branch of branchOptions(); track branch) {
+              <option [value]="branch">{{ branch }}</option>
+            }
+          </select>
+        </label>
         <div class="sir-search-field">
           <input
             type="text"
@@ -91,7 +104,7 @@
                 } @else {
                   <tr>
                     <td colspan="6" class="sir-empty-state">
-                      {{ searchText().trim() ? 'No matching Crushed Risen Consumption records found' : 'No Crushed Risen Consumption records found' }}
+                      {{ searchText().trim() || selectedBranch() ? 'No matching Crushed Risen Consumption records found' : 'No Crushed Risen Consumption records found' }}
                     </td>
                   </tr>
                 }

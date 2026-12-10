@@ -1,12 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { of } from 'rxjs';
+import { vi, type Mock } from 'vitest';
 import { AlertService } from '../../services/alert.service';
 import { ApplicationFormRecord, ApplicationFormService } from '../../services/application-form.service';
 import { AuthService } from '../../services/auth.service';
+import { UserSetupService } from '../../services/user-setup.service';
 import { ProfilePageComponent } from './profile-page';
 
 describe('ProfilePageComponent', () => {
   let fixture: ComponentFixture<ProfilePageComponent>;
+  let fetchUserDetail: Mock;
+  let updatePassword: Mock;
 
   beforeEach(async () => {
     const record = {
@@ -21,9 +26,18 @@ describe('ProfilePageComponent', () => {
       EmploymentCategory: '',
       status: '',
       detail: {
+        pastExperience: [],
         loginDetails: { userId: 'employee-user-id' },
       },
-    } as ApplicationFormRecord;
+    } as unknown as ApplicationFormRecord;
+    fetchUserDetail = vi.fn().mockReturnValue(
+      of({
+        name: 'Test Employee',
+        email: 'portal-login@example.com',
+        authorization: [{ job_specification_add: 1, job_specification_view: 0 }],
+      }),
+    );
+    updatePassword = vi.fn().mockReturnValue(of({ status: true }));
 
     await TestBed.configureTestingModule({
       imports: [ProfilePageComponent],
@@ -36,14 +50,20 @@ describe('ProfilePageComponent', () => {
           provide: ApplicationFormService,
           useValue: {
             getSignedInUserRecord: () => record,
-            updateLoginPassword: () => true,
           },
         },
         {
           provide: AuthService,
           useValue: {
             getSessionUserId: () => 'employee@example.com',
-            getSessionUser: () => ({ email: 'portal-login@example.com', name: 'Test Employee' }),
+            getSessionUser: () => ({ id: 30, email: 'portal-login@example.com', name: 'Test Employee' }),
+          },
+        },
+        {
+          provide: UserSetupService,
+          useValue: {
+            fetchUserDetail,
+            updatePassword,
           },
         },
         {
@@ -66,5 +86,34 @@ describe('ProfilePageComponent', () => {
     expect(profileText).toContain('Portal login email');
     expect(profileText).toContain('portal-login@example.com');
     expect(profileText).toContain('employee-user-id');
+  });
+
+  it('updates the signed-in account password without changing its account details', async () => {
+    const inputs = fixture.nativeElement.querySelectorAll(
+      '.view-profile-password-form input',
+    ) as NodeListOf<HTMLInputElement>;
+    inputs[0].value = 'new-password';
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = 'new-password';
+    inputs[1].dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '.view-profile-save-btn',
+    ) as HTMLButtonElement;
+    button.click();
+    await fixture.whenStable();
+
+    expect(fetchUserDetail).toHaveBeenCalledWith(30);
+    expect(updatePassword).toHaveBeenCalledWith(
+      30,
+      {
+        name: 'Test Employee',
+        email: 'portal-login@example.com',
+        password: 'new-password',
+        authorization: [{ job_specification_add: 1, job_specification_view: 0 }],
+      },
+    );
   });
 });

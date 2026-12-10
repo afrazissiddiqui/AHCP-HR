@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { apiUrl } from '../config/api.config';
 import { formatSapApiFailureMessage } from '../utils/api-error.util';
+import { resolveBranchNameFromBplId } from '../utils/branch-name.util';
 
 export interface CrushedRisenConsumptionRecord {
   id: number;
@@ -11,6 +12,7 @@ export interface CrushedRisenConsumptionRecord {
   itemNameFromProduction: string;
   crcNumber: string;
   status: string;
+  branch: string;
 }
 
 export interface CrushedRisenConsumptionDetail extends CrushedRisenConsumptionRecord {
@@ -94,6 +96,11 @@ interface CrushedRisenConsumptionApiRecord {
   item_name: string;
   crc_number?: string | null;
   status: string;
+  branch?: string | number | null;
+  branch_name?: string | number | null;
+  branch_id?: string | number | null;
+  BPLName?: string | number | null;
+  BPLId?: string | number | null;
 }
 
 interface CrushedRisenConsumptionApiDetail extends CrushedRisenConsumptionApiRecord {
@@ -181,6 +188,9 @@ export class CrushedRisenConsumptionService {
             itemNameFromProduction: record.item_name,
             crcNumber: record.crc_number ?? '',
             status: record.status,
+            branch: resolveBranchNameFromBplId(
+              record.branch_name ?? record.branch ?? record.branch_id ?? record.BPLName ?? record.BPLId,
+            ),
           }));
         }),
       );
@@ -206,6 +216,9 @@ export class CrushedRisenConsumptionService {
             itemCodeFromProduction: record.item_code,
             itemNameFromProduction: record.item_name,
             status: record.status,
+            branch: resolveBranchNameFromBplId(
+              record.branch_name ?? record.branch ?? record.branch_id ?? record.BPLName ?? record.BPLId,
+            ),
             productDocEntry: record.doc_entry_po,
             crcNumber: record.crc_number,
             series: record.series,

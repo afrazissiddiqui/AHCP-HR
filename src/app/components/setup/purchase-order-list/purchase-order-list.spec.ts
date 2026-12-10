@@ -1,9 +1,26 @@
 import '@angular/compiler';
+import { signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import { OpenBaseDocumentsService } from '../../gate-pass/open-base-documents.service';
 import { PurchaseOrderListComponent } from './purchase-order-list';
 
 describe('PurchaseOrderListComponent', () => {
+  it('sorts order numbers naturally in ascending and descending order', () => {
+    const component = Object.create(PurchaseOrderListComponent.prototype) as any;
+    component.orderSortDirection = signal<'asc' | 'desc'>('asc');
+    component.currentPage = signal(3);
+    const orders = [{ docNum: 'PR-10' }, { docNum: 'PR-2' }, { docNum: 'PR-1' }] as any[];
+
+    expect(component.sortOrders(orders).map((order: any) => order.docNum)).toEqual(['PR-1', 'PR-2', 'PR-10']);
+
+    component.toggleOrderSort();
+
+    expect(component.orderSortDirection()).toBe('desc');
+    expect(component.currentPage()).toBe(1);
+    expect(component.sortOrders(orders).map((order: any) => order.docNum)).toEqual(['PR-10', 'PR-2', 'PR-1']);
+    expect(orders.map((order: any) => order.docNum)).toEqual(['PR-10', 'PR-2', 'PR-1']);
+  });
+
   it('shows SAP DocNum as the order number when the API response uses uppercase SAP field names', () => {
     const component = Object.create(PurchaseOrderListComponent.prototype) as any;
     component.asString = PurchaseOrderListComponent.prototype['asString'];

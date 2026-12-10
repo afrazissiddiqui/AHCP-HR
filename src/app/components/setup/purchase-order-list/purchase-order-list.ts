@@ -57,6 +57,7 @@ export class PurchaseOrderListComponent implements OnInit {
   readonly displayDateSlash = displayDateSlash;
   readonly searchText = signal('');
   readonly currentPage = signal(1);
+  readonly orderSortDirection = signal<'asc' | 'desc'>('asc');
   readonly showDialog = signal(false);
   readonly showDetailDialog = signal(false);
   readonly selectedRow = signal<PurchaseOrderListItem | null>(null);
@@ -74,16 +75,16 @@ export class PurchaseOrderListComponent implements OnInit {
   readonly filteredOrders = computed(() => {
     const term = this.searchText().trim().toLowerCase();
     if (!term) {
-      return this.orders();
+      return this.sortOrders(this.orders());
     }
 
-    return this.orders().filter(
+    return this.sortOrders(this.orders().filter(
       (row) =>
         row.docNum.toLowerCase().includes(term) ||
         row.vendor.toLowerCase().includes(term) ||
         row.warehouse.toLowerCase().includes(term) ||
         row.status.toLowerCase().includes(term),
-    );
+    ));
   });
 
   readonly pageSize = signal(10);
@@ -254,6 +255,18 @@ export class PurchaseOrderListComponent implements OnInit {
 
   onSearchChange(value: string): void {
     this.searchText.set(value);
+    this.currentPage.set(1);
+  }
+
+  sortOrders(orders: PurchaseOrderListItem[]): PurchaseOrderListItem[] {
+    const direction = this.orderSortDirection() === 'asc' ? 1 : -1;
+    return [...orders].sort(
+      (left, right) => direction * left.docNum.localeCompare(right.docNum, undefined, { numeric: true, sensitivity: 'base' }),
+    );
+  }
+
+  toggleOrderSort(): void {
+    this.orderSortDirection.update((direction) => (direction === 'asc' ? 'desc' : 'asc'));
     this.currentPage.set(1);
   }
 
