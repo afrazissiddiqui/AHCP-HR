@@ -836,13 +836,9 @@ export class UserSetupComponent implements OnInit {
       return '';
     };
 
-    const branchSelection = this.normalizeBranchSelection(model['branch'] ?? model['Branch']);
     const payload: UserSetupPayload = {
       name: read('name', 'Name'),
       email: read('email', 'Email'),
-      employee_code: read('employee_code', 'employeeCode', 'EmployeeCode', 'sap_employee_id', 'sapEmployeeId', 'SAPEmployeeID'),
-      branch: branchSelection.length > 0 ? branchSelection : undefined,
-      department: 25,
       authorization: this.authorization(),
     };
 
@@ -860,12 +856,6 @@ export class UserSetupComponent implements OnInit {
     }
     if (!payload.email.trim()) {
       return 'email';
-    }
-    if (!payload.employee_code?.trim()) {
-      return 'employee_code';
-    }
-    if (!payload.branch?.length) {
-      return 'branch';
     }
     if (this.formMode() === 'add' && !payload.password?.trim()) {
       return 'password';

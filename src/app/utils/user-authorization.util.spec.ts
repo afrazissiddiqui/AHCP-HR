@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getGatePassDefaultRoute } from '../components/gate-pass/gate-pass-access.util';
 import {
   AUTHORIZATION_MODULE_DEFINITIONS,
+  authorizationToApiObject,
   authorizationToApiPayload,
   buildAuthorizationTemplate,
   isPermissionGranted,
@@ -89,6 +90,47 @@ describe('user authorization template', () => {
 
     const template = buildAuthorizationTemplate([]);
     expect(isPermissionGranted(template, 'employee_roster_form', 'list')).toBe(false);
+  });
+
+  it('includes all listed forms and preserves selected custom activity permissions', () => {
+    const template = buildAuthorizationTemplate([
+      {
+        configuration_form_add: 1,
+        sample_inspection_request_list: 1,
+        preform_test_summary_report_activity_general_appearance: 1,
+        preform_test_summary_report_activity_neck_dimension: 1,
+        preform_test_summary_report_activity_dimension: 1,
+        preform_test_summary_report_activity_concentricity: 1,
+      },
+    ]);
+    const authorization = authorizationToApiObject(template);
+
+    for (const key of [
+      'configuration_form_add',
+      'approval_matrix_add',
+      'warehouse_setup_add',
+      'sample_inspection_request_add',
+      'incoming_inspection_add',
+      'defective_material_add',
+      'lot_number_checking_add',
+      'online_preform_inspection_add',
+      'non_conforming_product_add',
+      'blowing_summary_add',
+      'preform_test_summary_report_add',
+      'weight_add',
+      'certificate_of_compliance_add',
+      'sales_return_inspection_add',
+    ]) {
+      expect(authorization).toHaveProperty(key);
+    }
+
+    expect(authorization['configuration_form_add']).toBe(1);
+    expect(authorization['sample_inspection_request_list']).toBe(1);
+    expect(authorization['preform_test_summary_report_activity_general_appearance']).toBe(1);
+    expect(authorization['preform_test_summary_report_activity_neck_dimension']).toBe(1);
+    expect(authorization['preform_test_summary_report_activity_dimension']).toBe(1);
+    expect(authorization['preform_test_summary_report_activity_concentricity']).toBe(1);
+    expect(authorization['approval_matrix_add']).toBe(0);
   });
 
   it('redirects AGP-only users to the AGP route instead of IGP', () => {

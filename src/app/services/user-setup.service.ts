@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, tap } from 'rxjs';
 import { apiUrl } from '../config/api.config';
-import { UserAuthorizationModule, authorizationToApiPayload } from '../utils/user-authorization.util';
+import { UserAuthorizationModule, authorizationToApiObject } from '../utils/user-authorization.util';
 
 export type { UserAuthorizationModule };
 
@@ -10,9 +10,6 @@ export interface UserSetupPayload {
   name: string;
   email: string;
   password?: string;
-  employee_code?: string;
-  branch?: Array<number | string>;
-  department?: number;
   authorization: UserAuthorizationModule[];
 }
 
@@ -136,52 +133,12 @@ export class UserSetupService {
     );
   }
 
-  private normalizeBranchValue(value: number | string): number | null {
-    if (typeof value === 'number' && Number.isInteger(value)) {
-      return value;
-    }
-
-    if (typeof value === 'string') {
-      const trimmed = value.trim().toLowerCase();
-      const branchMap: Record<string, number> = {
-        peshawar: 1,
-        ho: 2,
-        faisalabad: 3,
-        '1': 1,
-        '2': 2,
-        '3': 3,
-      };
-      return branchMap[trimmed] ?? null;
-    }
-
-    return null;
-  }
-
   private serializePayload(payload: UserSetupPayload): Record<string, unknown> {
-    const authorizationModules = authorizationToApiPayload(payload.authorization);
-    const branchValues = Array.isArray(payload.branch) ? payload.branch : [];
-    const normalizedBranch = branchValues
-      .map((value) => this.normalizeBranchValue(value))
-      .filter((value): value is number => value !== null);
-
-    const body: Record<string, unknown> = {
+    return {
       name: payload.name.trim(),
       email: payload.email.trim(),
-      branch: normalizedBranch,
-      department: payload.department ?? 25,
-      authorization: authorizationModules,
+      password: payload.password?.trim() ?? '',
+      authorization: [authorizationToApiObject(payload.authorization)],
     };
-
-    const password = payload.password?.trim();
-    if (password) {
-      body['password'] = password;
-    }
-
-    const employeeCode = payload.employee_code?.trim();
-    if (employeeCode) {
-      body['employee_code'] = employeeCode;
-    }
-
-    return body;
   }
 }

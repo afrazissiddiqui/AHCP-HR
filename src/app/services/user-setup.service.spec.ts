@@ -20,27 +20,36 @@ describe('UserSetupService', () => {
     httpMock.verify();
   });
 
-  it('includes employee code, branch and department in the serialized user payload', () => {
+  it('serializes the user setup payload in the API shape', () => {
     service.addUser({
       name: 'Test-user',
       email: 'testuser@gmail.com',
       password: '123456',
-      employee_code: 'Emp-00003290',
-      branch: [1, 3],
-      department: 25,
-      authorization: [],
+      authorization: [{
+        user_setup_form_add: 1,
+        user_setup_form_view: 1,
+        user_setup_form_list: 1,
+        user_setup_form_delete: 1,
+        user_setup_form_update: 1,
+      }],
     }).subscribe();
 
     const req = httpMock.expectOne((request) => request.url.includes('user-add'));
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual(jasmine.objectContaining({
+    expect(req.request.body).toEqual({
       name: 'Test-user',
       email: 'testuser@gmail.com',
       password: '123456',
-      employee_code: 'Emp-00003290',
-      branch: [1, 3],
-      department: 25,
-    }));
+      authorization: [
+        jasmine.objectContaining({
+          user_setup_form_add: 1,
+          user_setup_form_view: 1,
+          user_setup_form_list: 1,
+          user_setup_form_delete: 1,
+          user_setup_form_update: 1,
+        }),
+      ],
+    });
 
     req.flush({ success: true });
   });

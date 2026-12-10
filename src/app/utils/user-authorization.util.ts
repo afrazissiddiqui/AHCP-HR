@@ -45,8 +45,12 @@ const CRUD_ACTION_MAP: Record<string, CrudBucket> = {
 
 const EXTRA_ACTIONS = new Set(['export', 'import', 'approve', 'reject', 'print', 'download', 'upload']);
 
-/** Known action suffixes — longest first so `list_update` wins over `update`. */
+/** Known action suffixes — longest first so multi-part actions are matched first. */
 const KNOWN_ACTION_SUFFIXES = [
+  'activity_general_appearance',
+  'activity_neck_dimension',
+  'activity_dimension',
+  'activity_concentricity',
   'list_update',
   'add',
   'view',
@@ -122,6 +126,86 @@ function isPlainActionPermissionObject(value: unknown): value is Record<string, 
 }
 
 export const AUTHORIZATION_MODULE_DEFINITIONS = [
+  {
+    slug: 'configuration_form',
+    name: 'Configuration Form',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'approval_matrix',
+    name: 'Approval Matrix',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'warehouse_setup',
+    name: 'Warehouse Setup',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'sample_inspection_request',
+    name: 'Sample Inspection Request',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'incoming_inspection',
+    name: 'Incoming Inspection',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'defective_material',
+    name: 'Defective Material',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'lot_number_checking',
+    name: 'Lot Number Checking',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'online_preform_inspection',
+    name: 'Online Preform Inspection',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'non_conforming_product',
+    name: 'Non-conforming Product',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'blowing_summary',
+    name: 'Blowing Summary',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'preform_test_summary_report',
+    name: 'Preform Test Summary Report',
+    actions: [
+      'add',
+      'view',
+      'list',
+      'update',
+      'delete',
+      'activity_general_appearance',
+      'activity_neck_dimension',
+      'activity_dimension',
+      'activity_concentricity',
+    ] as const,
+  },
+  {
+    slug: 'weight',
+    name: 'Weight',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'certificate_of_compliance',
+    name: 'Certificate of Compliance',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'sales_return_inspection',
+    name: 'Sales Return Inspection',
+    actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
   {
     slug: 'job_specification',
     name: 'Job Specification',
