@@ -33,7 +33,7 @@ export class UserSetupComponent implements OnInit {
   private readonly applicationFormService = inject(ApplicationFormService);
   private readonly departmentService = inject(GatePassDepartmentService);
   private readonly alertService = inject(AlertService);
-  private readonly editableFallbackColumns = ['name', 'email', 'password', 'employee_code'];
+  private readonly editableFallbackColumns = ['name', 'email', 'password', 'employee_code', 'department'];
   readonly branchOptions = [
     { value: '1', label: 'Peshawar' },
     { value: '2', label: 'HO' },
@@ -200,6 +200,7 @@ export class UserSetupComponent implements OnInit {
     this.departmentService.ensureLoaded().subscribe({
       next: (departments) => {
         this.departmentOptions.set(departments.map((department) => department.name));
+        this.syncDepartmentFromEmployeeProfile(this.currentEmployeeCode(), false);
       },
     });
   }
@@ -238,6 +239,9 @@ export class UserSetupComponent implements OnInit {
       .subscribe({
         next: (profiles) => {
           this.employeeProfiles.set(profiles);
+          if (this.formMode() === 'edit') {
+            this.syncDepartmentFromEmployeeProfile(this.currentEmployeeCode(), false);
+          }
         },
         error: (error: unknown) => {
           this.employeeProfiles.set([]);
@@ -501,10 +505,7 @@ export class UserSetupComponent implements OnInit {
     // Update the employee code field
     this.updateField('employee_code', employeeCode);
 
-    // Find the matching employee profile and auto-populate the name
-    const profile = this.employeeProfiles().find(
-      (p) => p.EmployeeCode?.trim().toLowerCase() === employeeCode.trim().toLowerCase(),
-    );
+    const profile = this.findEmployeeProfile(employeeCode);
 
     if (profile && profile.EmployeeName) {
       this.formModel.update((model) => ({
@@ -513,9 +514,61 @@ export class UserSetupComponent implements OnInit {
         Name: profile.EmployeeName.trim(),
       }));
     }
+    this.syncDepartmentFromEmployeeProfile(employeeCode, true);
 
     // Clear the search text
     this.employeeCodeSearchText.set('');
+  }
+
+  private findEmployeeProfile(employeeCode: string): ApplicationFormRecord | undefined {
+    const normalizedCode = employeeCode.trim().toLowerCase();
+    return this.employeeProfiles().find(
+      (profile) => profile.EmployeeCode?.trim().toLowerCase() === normalizedCode,
+    );
+  }
+
+  private currentEmployeeCode(): string {
+    for (const field of this.formFields()) {
+      if (!this.isEmployeeCodeField(field)) {
+        continue;
+      }
+
+      const value = this.resolveTextValue(this.fieldValue(field)).trim();
+      if (value) {
+        return value;
+      }
+    }
+    return '';
+  }
+
+  private syncDepartmentFromEmployeeProfile(employeeCode: string, overwriteExisting: boolean): void {
+    const sourceDepartment = this.findEmployeeProfile(employeeCode)?.Department?.trim();
+    if (!sourceDepartment || sourceDepartment === '—') {
+      return;
+    }
+    const department = this.departmentService.resolveDepartmentName(sourceDepartment);
+
+    this.formModel.update((model) => {
+      let updated = false;
+      const nextModel = { ...model };
+      for (const field of this.formFields()) {
+        if (!this.isDepartmentField(field)) {
+          continue;
+        }
+
+        const existing = this.resolveTextValue(model[field]).trim();
+        if (
+          overwriteExisting ||
+          !existing ||
+          existing === '—' ||
+          existing.toLowerCase() === sourceDepartment.toLowerCase()
+        ) {
+          nextModel[field] = department;
+          updated = true;
+        }
+      }
+      return updated ? nextModel : model;
+    });
   }
 
   onEmployeeCodeInputFocus(): void {
@@ -620,6 +673,7 @@ export class UserSetupComponent implements OnInit {
     this.formMode.set('edit');
     this.editingUserId.set(userId);
     this.formModel.set(nextModel);
+    this.syncDepartmentFromEmployeeProfile(employeeCodeValue, false);
     this.authorization.set(buildAuthorizationTemplate(user['authorization'] ?? user['Authorization'] ?? []));
   }
 

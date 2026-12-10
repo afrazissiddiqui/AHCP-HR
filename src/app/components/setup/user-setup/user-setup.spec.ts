@@ -37,6 +37,14 @@ describe('UserSetupComponent', () => {
               { id: '2', name: 'Information Technology' },
               { id: '3', name: 'Human Resources' },
             ]),
+            resolveDepartmentName: (value: string) => {
+              const names: Record<string, string> = {
+                '1': 'Finance',
+                '2': 'Information Technology',
+                '3': 'Human Resources',
+              };
+              return names[value] ?? value;
+            },
           },
         },
         {
@@ -84,6 +92,42 @@ describe('UserSetupComponent', () => {
     component.selectDepartment('department', 'Information Technology');
     expect(component.fieldValue('department')).toBe('Information Technology');
     expect(component.departmentInputFocused()).toBe(false);
+  });
+
+  it('auto-fills department from the employee profile when editing a user', () => {
+    component.formFields.set(['employee_code', 'department']);
+    component.employeeProfiles.set([
+      {
+        EmployeeCode: 'EMP-00001',
+        EmployeeName: 'Alice Johnson',
+        Department: '2',
+      } as any,
+    ]);
+
+    component.startEdit({
+      id: 1,
+      employee_code: 'EMP-00001',
+      name: 'Alice Johnson',
+      email: 'alice@example.com',
+    });
+
+    expect(component.fieldValue('department')).toBe('Information Technology');
+  });
+
+  it('auto-fills department when an employee code is selected', () => {
+    component.formFields.set(['employee_code', 'department']);
+    component.formModel.set({ department: 'Old Department' });
+    component.employeeProfiles.set([
+      {
+        EmployeeCode: 'EMP-00002',
+        EmployeeName: 'Bob Smith',
+        Department: '3',
+      } as any,
+    ]);
+
+    component.selectEmployeeCode('EMP-00002');
+
+    expect(component.fieldValue('department')).toBe('Human Resources');
   });
 
   it('allows the add-user panel to be widened beyond the default editor width', () => {
