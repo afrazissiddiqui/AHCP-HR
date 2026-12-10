@@ -115,19 +115,48 @@ export class CplForExecutiveComponent implements OnInit {
       return [];
     }
 
-    return Object.keys(firstRecord.values)
+    const columns: Array<{ key: string; label: string }> = [];
+
+    Object.keys(firstRecord.values)
       .filter((key) => {
         const value = firstRecord.values[key];
         return value !== null && typeof value !== 'object';
       })
       .slice(0, 8)
-      .map((key) => ({
-        key,
-        label: this.formatColumnLabel(key),
-      }));
+      .forEach((key) => {
+        if (this.isSyncedDaysColumn(key)) {
+          columns.push(
+            { key: '__from_date', label: 'From date' },
+            { key: '__to_date', label: 'To date' },
+          );
+        } else {
+          columns.push({
+            key,
+            label: this.formatColumnLabel(key),
+          });
+        }
+      });
+
+    return columns;
   }
 
   cplCellValue(record: CplForExecutiveRecord, key: string): string {
+    if (key === '__from_date' || key === '__to_date') {
+      const ranges = this.readDateRanges(record.values);
+      const values = ranges
+        .map((range) => key === '__from_date' ? range.dateFrom : range.dateTo)
+        .filter((value) => value);
+
+      if (values.length > 0) {
+        return values.join(', ');
+      }
+
+      const directKey = key === '__from_date'
+        ? ['date_from', 'dateFrom', 'from_date', 'fromDate']
+        : ['date_to', 'dateTo', 'to_date', 'toDate'];
+      return this.valueAsString(record.values, directKey) || '—';
+    }
+
     const value = record.values[key];
     if (value === null || value === undefined || String(value).trim() === '') {
       return '—';
@@ -484,5 +513,12 @@ export class CplForExecutiveComponent implements OnInit {
       .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
       .replace(/[_-]+/g, ' ')
       .replace(/\b\w/g, (character) => character.toUpperCase());
+  }
+
+  private isSyncedDaysColumn(key: string): boolean {
+    const normalizedKey = this.normalizeKey(key);
+    return normalizedKey === 'synceddays'
+      || normalizedKey === 'syncedday'
+      || normalizedKey === 'numberofdays';
   }
 }

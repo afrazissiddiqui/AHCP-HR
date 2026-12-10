@@ -111,6 +111,7 @@ export interface GrossSalaryPayableAdjustments {
   loanDeduction: number;
   advanceDeduction: number;
   lateAttendanceDeduction: number;
+  downTime: number;
 }
 
 export interface GrossSalaryPayableAmounts extends GrossSalaryPayableAdjustments {
@@ -175,7 +176,8 @@ function computeGrossSalaryPayableFromSalary(
     amounts.eobiEmployee +
     amounts.loanDeduction +
     amounts.advanceDeduction +
-    amounts.lateAttendanceDeduction;
+    amounts.lateAttendanceDeduction +
+    amounts.downTime;
   return Math.max(0, roundPayrollAmount(earnings - deductions));
 }
 

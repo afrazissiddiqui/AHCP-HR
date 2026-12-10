@@ -837,6 +837,7 @@ export class AddPayrollProcessComponent implements OnInit {
       loanDeduction: row.loanAdjustment,
       advanceDeduction: row.loanAdvForm,
       lateAttendanceDeduction: row.lateAttendDeduction,
+      downTime: row.downTime,
     });
   }
 

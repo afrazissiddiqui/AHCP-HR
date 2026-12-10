@@ -1133,6 +1133,10 @@ export class EmployeeRosterComponent implements OnInit {
     new Date().getMonth() + 1,
     0,
   )));
+  readonly unpaidLeaveAppliedDateRange = signal({
+    fromDate: this.unpaidLeaveFromDate(),
+    toDate: this.unpaidLeaveToDate(),
+  });
   readonly unpaidLeaveDepartmentFilter = signal('');
   readonly unpaidLeaveEmployeeFilter = signal('');
   readonly unpaidLeaveTypeFilter = signal('');
@@ -1543,7 +1547,7 @@ export class EmployeeRosterComponent implements OnInit {
     this.loadUnpaidLeaveReportAttendance();
   }
 
-  applyUnpaidLeaveFilters(): void {
+  applyUnpaidLeaveFilters(forceRefresh = false): void {
     const fromDate = this.unpaidLeaveFromDate();
     const toDate = this.unpaidLeaveToDate();
     if (!fromDate || !toDate || fromDate > toDate) {
@@ -1554,7 +1558,7 @@ export class EmployeeRosterComponent implements OnInit {
     this.unpaidLeavePage.set(1);
     this.selectedUnpaidLeaveEmployees.set(new Set());
     this.preloadUnpaidLeavePublicHolidays();
-    this.loadUnpaidLeaveReportAttendance();
+    this.loadUnpaidLeaveReportAttendance(forceRefresh);
   }
 
   clearUnpaidLeaveFilters(): void {
@@ -1611,8 +1615,7 @@ export class EmployeeRosterComponent implements OnInit {
   }
 
   private unpaidLeaveReportDates(): string[] {
-    const fromDate = this.unpaidLeaveFromDate();
-    const toDate = this.unpaidLeaveToDate();
+    const { fromDate, toDate } = this.unpaidLeaveAppliedDateRange();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate) || !/^\d{4}-\d{2}-\d{2}$/.test(toDate) || fromDate > toDate) {
       return [];
     }
@@ -1704,21 +1707,31 @@ export class EmployeeRosterComponent implements OnInit {
     });
   }
 
-  private loadUnpaidLeaveReportAttendance(): void {
+  private loadUnpaidLeaveReportAttendance(forceRefresh = false): void {
+    const fromDate = this.unpaidLeaveFromDate();
+    const toDate = this.unpaidLeaveToDate();
+    const appliedRange = this.unpaidLeaveAppliedDateRange();
+    if (
+      !forceRefresh &&
+      this.unpaidLeaveReportLoaded() &&
+      appliedRange.fromDate === fromDate &&
+      appliedRange.toDate === toDate
+    ) {
+      return;
+    }
+
     this.unpaidLeaveReportRequest?.unsubscribe();
     const requestId = ++this.unpaidLeaveReportRequestId;
-    this.unpaidLeaveReportAttendance.set(new Map());
-    this.unpaidLeaveReportLoaded.set(false);
     this.unpaidLeaveReportError.set('');
     const employees = this.unpaidLeaveReportEmployees();
     if (!employees.length) {
+      this.unpaidLeaveAppliedDateRange.set({ fromDate, toDate });
+      this.unpaidLeaveReportAttendance.set(new Map());
       this.unpaidLeaveReportLoaded.set(true);
       this.unpaidLeaveReportLoading.set(false);
       return;
     }
 
-    const fromDate = this.unpaidLeaveFromDate();
-    const toDate = this.unpaidLeaveToDate();
     if (!fromDate || !toDate || fromDate > toDate) {
       this.unpaidLeaveReportLoading.set(false);
       this.unpaidLeaveReportError.set('Choose a valid date range before loading attendance.');
@@ -1737,6 +1750,7 @@ export class EmployeeRosterComponent implements OnInit {
           if (requestId !== this.unpaidLeaveReportRequestId) {
             return;
           }
+          this.unpaidLeaveAppliedDateRange.set({ fromDate, toDate });
           this.unpaidLeaveReportAttendance.set(attendance);
           this.unpaidLeaveReportLoaded.set(true);
         },

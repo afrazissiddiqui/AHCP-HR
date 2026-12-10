@@ -73,7 +73,7 @@
               <ui5-icon name="search" aria-hidden="true"></ui5-icon>
               <input type="search" placeholder="Search table..." [ngModel]="unpaidLeaveReportSearch()" (ngModelChange)="unpaidLeaveReportSearch.set($event); unpaidLeavePage.set(1)" />
             </label>
-            <button type="button" class="unpaid-leave-icon-button" aria-label="Refresh records" title="Refresh records" (click)="applyUnpaidLeaveFilters()" [disabled]="unpaidLeaveReportLoading()">
+            <button type="button" class="unpaid-leave-icon-button" aria-label="Refresh records" title="Refresh records" (click)="applyUnpaidLeaveFilters(true)" [disabled]="unpaidLeaveReportLoading()">
               <ui5-icon name="refresh" aria-hidden="true"></ui5-icon>
             </button>
             <button type="button" class="unpaid-leave-button unpaid-leave-button--primary unpaid-leave-post-button" (click)="postSelectedUnpaidLeaveReportEmployees()" [disabled]="!selectedUnpaidLeaveEmployees().size || unpaidLeaveReportPosting() || unpaidLeaveReportLoading()">

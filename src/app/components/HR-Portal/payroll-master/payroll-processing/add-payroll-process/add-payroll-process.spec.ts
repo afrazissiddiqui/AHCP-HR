@@ -438,8 +438,9 @@ describe('computeGrossSalaryPayable', () => {
         loanDeduction: 3000,
         advanceDeduction: 1500,
         lateAttendanceDeduction: 500,
+        downTime: 2500,
       }),
-    ).toBe(114000);
+    ).toBe(111500);
   });
 
   it('rounds to two decimals and does not return a negative payable', () => {
@@ -457,6 +458,7 @@ describe('computeGrossSalaryPayable', () => {
       loanDeduction: 0,
       advanceDeduction: 0,
       lateAttendanceDeduction: 0,
+      downTime: 0,
     };
     expect(computeGrossSalaryPayable(amounts)).toBe(100.13);
     expect(computeGrossSalaryPayable({ ...amounts, providentFund: 200 })).toBe(0);
@@ -477,6 +479,7 @@ describe('computeGrossSalaryPayables', () => {
     loanDeduction: 3000,
     advanceDeduction: 1500,
     lateAttendanceDeduction: 500,
+    downTime: 2000,
   };
 
   it('calculates only bank payable when the employee has both bank and cash salary', () => {
@@ -486,7 +489,7 @@ describe('computeGrossSalaryPayables', () => {
         grossSalaryInBank: 100000,
         grossSalaryInCash: 50000,
       }),
-    ).toEqual({ grossPayableBank: 114000, grossPayableCash: 0 });
+    ).toEqual({ grossPayableBank: 112000, grossPayableCash: 0 });
   });
 
   it('sets hybrid cash payable to gross salary in cash', () => {
@@ -497,7 +500,7 @@ describe('computeGrossSalaryPayables', () => {
         grossSalaryInCash: 50000,
         paymentMode: 'Hybrid',
       }),
-    ).toEqual({ grossPayableBank: 114000, grossPayableCash: 50000 });
+    ).toEqual({ grossPayableBank: 112000, grossPayableCash: 50000 });
   });
 
   it('calculates only cash payable when the employee has cash salary and no bank salary', () => {
@@ -507,7 +510,7 @@ describe('computeGrossSalaryPayables', () => {
         grossSalaryInBank: 0,
         grossSalaryInCash: 100000,
       }),
-    ).toEqual({ grossPayableBank: 0, grossPayableCash: 114000 });
+    ).toEqual({ grossPayableBank: 0, grossPayableCash: 112000 });
   });
 
   it('calculates only bank payable when the employee has bank salary and no cash salary', () => {
@@ -517,6 +520,6 @@ describe('computeGrossSalaryPayables', () => {
         grossSalaryInBank: 100000,
         grossSalaryInCash: 0,
       }),
-    ).toEqual({ grossPayableBank: 114000, grossPayableCash: 0 });
+    ).toEqual({ grossPayableBank: 112000, grossPayableCash: 0 });
   });
 });

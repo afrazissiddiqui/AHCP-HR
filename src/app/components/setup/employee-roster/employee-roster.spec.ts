@@ -1,5 +1,6 @@
 import '@angular/compiler';
-import { describe, expect, it } from 'vitest';
+import { signal } from '@angular/core';
+import { describe, expect, it, vi } from 'vitest';
 import { ApplicationFormDetail, ApplicationFormRecord, EmployeeRosterListRecord } from '../../../services/application-form.service';
 import {
   EmployeeRosterComponent,
@@ -556,6 +557,35 @@ describe('employee roster unpaid leave payload', () => {
 
     expect(payload.headerInfo.type).toBe('02');
     expect(payload.leaveRequest.leaveType).toBe('Unannounced Leave');
+  });
+});
+
+describe('unpaid leave report date range', () => {
+  it('keeps the applied report range and avoids refetching when draft dates are unchanged', () => {
+    const component = Object.create(EmployeeRosterComponent.prototype) as EmployeeRosterComponent;
+    const fetchRosterAttendance = vi.fn();
+    Object.assign(component, {
+      unpaidLeaveFromDate: signal('2026-10-01'),
+      unpaidLeaveToDate: signal('2026-10-31'),
+      unpaidLeaveAppliedDateRange: signal({ fromDate: '2026-10-01', toDate: '2026-10-31' }),
+      unpaidLeaveReportLoaded: signal(true),
+      unpaidLeaveReportError: signal(''),
+      unpaidLeaveReportRequest: undefined,
+      unpaidLeaveReportRequestId: 0,
+      attendanceService: { fetchRosterAttendance },
+    });
+
+    (component as any).loadUnpaidLeaveReportAttendance();
+
+    const reportDates = (component as any).unpaidLeaveReportDates() as string[];
+    expect(fetchRosterAttendance).not.toHaveBeenCalled();
+    expect(reportDates).toHaveLength(31);
+    expect(reportDates[0]).toBe('2026-10-01');
+    expect(reportDates[30]).toBe('2026-10-31');
+
+    component.unpaidLeaveFromDate.set('2026-11-01');
+    component.unpaidLeaveToDate.set('2026-11-30');
+    expect((component as any).unpaidLeaveReportDates()).toEqual(reportDates);
   });
 });
 

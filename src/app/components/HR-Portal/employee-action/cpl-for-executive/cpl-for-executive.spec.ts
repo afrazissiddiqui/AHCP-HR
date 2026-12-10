@@ -179,6 +179,10 @@ describe('CplForExecutiveComponent', () => {
         values: {
           employee_code: 'EMP-001',
           employee_name: 'Alex Executive',
+          synced_days: 2,
+          date_ranges: [
+            { date_from: '2026-12-01', date_to: '2026-12-02', number_of_days: 2 },
+          ],
           work_done: 'Reviewed operations',
         },
       },
@@ -190,9 +194,13 @@ describe('CplForExecutiveComponent', () => {
     expect(component.cplListColumns().map((column) => column.key)).toEqual([
       'employee_code',
       'employee_name',
+      '__from_date',
+      '__to_date',
       'work_done',
     ]);
     expect(component.cplCellValue(component.cplRecords()[0], 'employee_code')).toBe('EMP-001');
+    expect(component.cplCellValue(component.cplRecords()[0], '__from_date')).toBe('2026-12-01');
+    expect(component.cplCellValue(component.cplRecords()[0], '__to_date')).toBe('2026-12-02');
   });
 });
 
