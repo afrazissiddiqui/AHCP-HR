@@ -30,7 +30,12 @@
               @for (field of formFields(); track trackByColumn($index, field)) {
                 @if (field.toLowerCase() !== 'authorization' && field.toLowerCase() !== 'is_admin' && field.toLowerCase() !== 'isadmin') {
                   <label class="field-block">
-                    <span class="field-label">{{ columnLabel(field) }}<span class="field-required">*</span></span>
+                    <span class="field-label">
+                      {{ columnLabel(field) }}
+                      @if (!isPasswordField(field) || formMode() === 'add') {
+                        <span class="field-required">*</span>
+                      }
+                    </span>
                     @if (isBranchField(field)) {
                       <div class="branch-picker" role="group" [attr.aria-label]="columnLabel(field)">
                         <p class="field-hint">Select one or more branches</p>
@@ -119,7 +124,7 @@
                           [ngModel]="fieldValue(field)"
                           (ngModelChange)="updateField(field, $event)"
                           [name]="'user-field-' + field"
-                          [placeholder]="columnLabel(field)"
+                          [placeholder]="isPasswordField(field) && formMode() === 'edit' ? 'Leave blank to keep current password' : columnLabel(field)"
                         />
                         @if (field.toLowerCase() === 'name') {
                           <datalist id="name-suggestions">

@@ -457,6 +457,10 @@ export class UserSetupComponent implements OnInit {
     return field.toLowerCase().replace(/[_\s-]/g, '') === 'department';
   }
 
+  isPasswordField(field: string): boolean {
+    return field.toLowerCase() === 'password';
+  }
+
   departmentSuggestions(field: string): GatePassDepartment[] {
     const query = this.resolveTextValue(this.fieldValue(field)).trim().toLowerCase();
     return this.departmentOptions()
@@ -510,8 +514,18 @@ export class UserSetupComponent implements OnInit {
   }
 
   selectEmployeeCode(employeeCode: string): void {
-    // Update the employee code field
-    this.updateField('employee_code', employeeCode);
+    this.formModel.update((model) => {
+      const nextModel: Record<string, string | string[]> = {
+        ...model,
+        employee_code: employeeCode,
+      };
+      for (const field of this.formFields()) {
+        if (this.isEmployeeCodeField(field)) {
+          nextModel[field] = employeeCode;
+        }
+      }
+      return nextModel;
+    });
 
     const profile = this.findEmployeeProfile(employeeCode);
 
@@ -660,7 +674,9 @@ export class UserSetupComponent implements OnInit {
     const nextModel: Record<string, string | string[]> = {};
     for (const field of this.formFields()) {
       const value = this.valueToInput(user[field], field);
-      nextModel[field] = this.isDepartmentField(field)
+      nextModel[field] = this.isPasswordField(field)
+        ? ''
+        : this.isDepartmentField(field)
         ? this.departmentDisplayValue(value)
         : value;
     }
@@ -912,6 +928,16 @@ export class UserSetupComponent implements OnInit {
       ),
       authorization: this.authorization(),
     };
+
+    const branchSelection = this.normalizeBranchSelection(model['branch'] ?? model['Branch']);
+    if (branchSelection.length > 0) {
+      payload.branch = branchSelection;
+    }
+
+    const employeeCode = this.currentEmployeeCode();
+    if (employeeCode) {
+      payload.employee_code = employeeCode;
+    }
 
     const password = read('password');
     if (password || this.formMode() === 'add') {

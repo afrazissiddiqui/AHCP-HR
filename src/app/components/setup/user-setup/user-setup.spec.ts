@@ -99,21 +99,45 @@ describe('UserSetupComponent', () => {
     expect(component.departmentInputFocused()).toBe(false);
   });
 
-  it('saves the selected department API ID in the user payload', () => {
-    component.formFields.set(['name', 'email', 'password', 'department']);
+  it('saves the selected department API ID and employee code in the user payload', () => {
+    component.formFields.set(['name', 'email', 'password', 'employee_code', 'department', 'branch']);
     component.formModel.set({
       name: 'Taylor User',
       email: 'taylor@example.com',
       password: 'secret',
+      employee_code: 'Emp-00000061',
       department: '',
+      branch: ['1', '2', '3'],
     });
     component.selectDepartment('department', { id: '2', name: 'Information Technology' });
 
     component.submitUser();
 
     expect(userSetupService.addUser).toHaveBeenCalledWith(
-      jasmine.objectContaining({ department: 2 }),
+      jasmine.objectContaining({
+        department: 2,
+        employee_code: 'Emp-00000061',
+        branch: [1, 2, 3],
+      }),
     );
+  });
+
+  it('does not require or send the existing password when updating a user', () => {
+    component.formFields.set(['name', 'email', 'password', 'department']);
+    component.startEdit({
+      id: 1,
+      name: 'Taylor User',
+      email: 'taylor@example.com',
+      password: 'stored-password-value',
+      department: '2',
+    });
+
+    expect(component.fieldValue('password')).toBe('');
+
+    component.submitUser();
+
+    expect(userSetupService.updateUser).toHaveBeenCalled();
+    expect(userSetupService.updateUser.calls.mostRecent().args[1].password).toBeUndefined();
   });
 
   it('auto-fills department from the employee profile when editing a user', () => {

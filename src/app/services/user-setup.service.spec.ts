@@ -25,6 +25,8 @@ describe('UserSetupService', () => {
       name: 'Test-user',
       email: 'testuser@gmail.com',
       password: '123456',
+      branch: [1, 2, 3],
+      employee_code: 'Emp-00000061',
       department: 2,
       authorization: [{
         user_setup_form_add: 1,
@@ -41,6 +43,8 @@ describe('UserSetupService', () => {
       name: 'Test-user',
       email: 'testuser@gmail.com',
       password: '123456',
+      branch: [1, 2, 3],
+      employee_code: 'Emp-00000061',
       department: 2,
       authorization: [
         jasmine.objectContaining({
@@ -52,6 +56,29 @@ describe('UserSetupService', () => {
         }),
       ],
     });
+
+    req.flush({ success: true });
+  });
+
+  it('omits a blank password when updating a user', () => {
+    service.updateUser(61, {
+      name: 'Test-user',
+      email: 'testuser@gmail.com',
+      department: 2,
+      branch: [1],
+      employee_code: 'Emp-00000061',
+      authorization: [{
+        user_setup_form_add: 1,
+        user_setup_form_view: 1,
+        user_setup_form_list: 1,
+        user_setup_form_delete: 1,
+        user_setup_form_update: 1,
+      }],
+    }).subscribe();
+
+    const req = httpMock.expectOne((request) => request.url.includes('user-update/61'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body['password']).toBeUndefined();
 
     req.flush({ success: true });
   });
