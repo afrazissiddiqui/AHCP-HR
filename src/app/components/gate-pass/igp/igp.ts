@@ -15,6 +15,7 @@ import { connectShellbarSearch } from '../../../utils/shellbar-search-connect.ut
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
 
 type IgpSortableKey = Exclude<keyof IgpRecord, 'lines' | 'selected'> | 'docQuantity';
+type BaseDocumentTypeFilter = '' | 'po' | 'sales-return' | 'stand-alone';
 
 interface ColumnConfig {
   key: IgpSortableKey;
@@ -128,6 +129,8 @@ export class IgpComponent implements OnInit {
   }
 
   searchText = '';
+  baseDocumentTypeFilter: BaseDocumentTypeFilter = '';
+  baseDocumentNumberFilter = '';
   sortColumn: IgpSortableKey = 'Id';
   sortDirection: 'asc' | 'desc' = 'desc';
   currentPage = 1;
@@ -393,6 +396,15 @@ export class IgpComponent implements OnInit {
   get filteredList(): IgpRecord[] {
     let list = [...this.rows];
 
+    if (this.baseDocumentTypeFilter) {
+      list = list.filter((item) => this.getBaseDocumentType(item.type) === this.baseDocumentTypeFilter);
+    }
+
+    const baseDocumentNumber = this.baseDocumentNumberFilter.trim().toLowerCase();
+    if (baseDocumentNumber && this.baseDocumentTypeFilter !== 'stand-alone') {
+      list = list.filter((item) => item.baseDocNo.trim().toLowerCase() === baseDocumentNumber);
+    }
+
     if (this.searchText) {
       const search = this.searchText.toLowerCase();
       list = list.filter((item) => {
@@ -427,6 +439,24 @@ export class IgpComponent implements OnInit {
     }
 
     return list;
+  }
+
+  private getBaseDocumentType(type: string): Exclude<BaseDocumentTypeFilter, ''> | null {
+    const normalizedType = type.toLowerCase().replace(/[^a-z]/g, '');
+    if (normalizedType === 'po' || normalizedType === 'purchaseorder') {
+      return 'po';
+    }
+    if (normalizedType === 'salesreturn' || normalizedType === 'salesreturnrequest') {
+      return 'sales-return';
+    }
+    if (normalizedType === 'standalone' || normalizedType === 'standalonedocuments') {
+      return 'stand-alone';
+    }
+    return null;
+  }
+
+  onBaseDocumentFilterChange(): void {
+    this.currentPage = 1;
   }
 
   get paginatedList(): IgpRecord[] {

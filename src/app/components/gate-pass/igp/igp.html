@@ -17,6 +17,28 @@
 
       <div class="sapMTBSpacer"></div>
 
+      <div class="igp-base-document-filter">
+        <label for="igp-base-document-type">Base document type</label>
+        <select
+          id="igp-base-document-type"
+          [(ngModel)]="baseDocumentTypeFilter"
+          (ngModelChange)="onBaseDocumentFilterChange()"
+        >
+          <option value="">All types</option>
+          <option value="po">PO</option>
+          <option value="sales-return">Sales Return</option>
+          <option value="stand-alone">Stand Alone</option>
+        </select>
+        <input
+          type="text"
+          aria-label="Base document number"
+          [(ngModel)]="baseDocumentNumberFilter"
+          (ngModelChange)="onBaseDocumentFilterChange()"
+          [disabled]="!baseDocumentTypeFilter || baseDocumentTypeFilter === 'stand-alone'"
+          placeholder="Base doc. no."
+        />
+      </div>
+
       <div class="sapMSearchField">
         <input
           type="text"

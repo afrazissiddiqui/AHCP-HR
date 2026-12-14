@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DestroyRef, signal } from '@angular/core';
+import { DestroyRef, signal, type WritableSignal } from '@angular/core';
 import { of } from 'rxjs';
 import { IgpComponent } from './igp';
 import { IgpService, type IgpRecord } from './igp.service';
@@ -12,16 +12,18 @@ describe('IgpComponent', () => {
   let component: IgpComponent;
   let fixture: ComponentFixture<IgpComponent>;
   let router: Router;
+  let records: WritableSignal<IgpRecord[]>;
   let navigatedRoute: unknown[] | null = null;
 
   beforeEach(async () => {
+    records = signal<IgpRecord[]>([]);
     await TestBed.configureTestingModule({
       imports: [IgpComponent],
       providers: [
         {
           provide: IgpService,
           useValue: {
-            records: signal<IgpRecord[]>([]),
+            records,
             fetchInwardGatePasses: () => of([]),
             fetchInwardGatePassDetail: () => of({} as IgpRecord),
             deleteInwardGatePass: () => of({}),
@@ -157,6 +159,28 @@ describe('IgpComponent', () => {
     expect(component.formatCell(record, 'docQuantity')).toBe('150');
   });
 
+  it('filters base document numbers exactly within the selected document type', () => {
+    records.set([
+      createIgpRecord(1, 'Purchase Order', '363'),
+      createIgpRecord(2, 'Purchase Order', '1363'),
+      createIgpRecord(3, 'Sales Return Request', '363'),
+    ]);
+    component.baseDocumentTypeFilter = 'po';
+    component.baseDocumentNumberFilter = '363';
+
+    expect(component.filteredList.map((record) => record.Id)).toEqual([1]);
+  });
+
+  it('filters standalone IGPs by type without requiring a base document number', () => {
+    records.set([
+      createIgpRecord(1, 'Purchase Order', '363'),
+      createIgpRecord(2, 'Stand Alone Documents', '—'),
+    ]);
+    component.baseDocumentTypeFilter = 'stand-alone';
+
+    expect(component.filteredList.map((record) => record.Id)).toEqual([2]);
+  });
+
   it('displays Null when no line Quantity values are provided', () => {
     const record = {
       lines: [{ quantity: null }],
@@ -176,3 +200,32 @@ describe('IgpComponent', () => {
     expect(navigatedRoute).toEqual(['/gate-pass/igp/edit', 101]);
   });
 });
+
+function createIgpRecord(Id: number, type: string, baseDocNo: string): IgpRecord {
+  return {
+    Id,
+    referenceNo: `IGP-${Id}`,
+    title: '',
+    department: '',
+    status: '',
+    submittedDate: '',
+    type,
+    businessPartnerCode: '',
+    baseDocNo,
+    poNumber: baseDocNo,
+    businessPartnerName: '',
+    vehicleNo: '',
+    fromUnit: '',
+    kantaSlip: '',
+    biltyNo: '',
+    store: '',
+    driverName: '',
+    driverCnic: '',
+    driverPhone: '',
+    weight: '',
+    location: '',
+    employee: '',
+    lines: [],
+    totalQty: 0,
+  };
+}
