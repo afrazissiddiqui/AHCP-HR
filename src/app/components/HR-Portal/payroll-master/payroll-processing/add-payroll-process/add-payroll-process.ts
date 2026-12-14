@@ -19,6 +19,7 @@ import {
   catchError,
   concatMap,
   from,
+  last,
   map,
   of,
   retry,
@@ -29,6 +30,7 @@ import {
   toArray,
 } from 'rxjs';
 import { finalize } from 'rxjs/operators';
+import * as XLSX from 'xlsx';
 import {
   ApplicationFormRecord,
   ApplicationFormService,
@@ -249,6 +251,7 @@ export class AddPayrollProcessComponent implements OnInit {
   readonly loadingOvertimeRecords = signal(true);
   readonly loadingLeaveDays = signal(false);
   readonly leaveDaysLoadFailed = signal(false);
+  readonly exporting = signal(false);
   readonly saving = signal(false);
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
@@ -418,6 +421,15 @@ export class AddPayrollProcessComponent implements OnInit {
   readonly skeletonRows = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
   );
+
+  get isExcelExportDisabled(): boolean {
+    return this.loading() ||
+      this.loadingPageDetails() ||
+      this.loadingOvertimeRecords() ||
+      this.loadingLeaveDays() ||
+      this.filteredEmployeeSummaries().length === 0 ||
+      this.exporting();
+  }
 
   readonly groupTotals = computed(() => {
     const totals = {
@@ -786,6 +798,190 @@ export class AddPayrollProcessComponent implements OnInit {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
+  }
+
+  exportToExcel(): void {
+    if (this.isExcelExportDisabled) {
+      return;
+    }
+
+    const summaries = this.filteredEmployeeSummaries();
+    const rowsByEmployee = new Map<string, PayrollProcessRow>();
+    const summariesToLoad = summaries.filter((summary) => {
+      const employeeKey = this.resolveEmployeeKey(summary);
+      const cachedRow = this.rowCache().get(employeeKey);
+      if (cachedRow && (summary.detail || this.payrollDetailsLoaded.has(employeeKey))) {
+        rowsByEmployee.set(employeeKey, cachedRow);
+        return false;
+      }
+      if (summary.detail) {
+        rowsByEmployee.set(employeeKey, this.mapRecordToRow(summary));
+        return false;
+      }
+      return true;
+    });
+
+    this.exporting.set(true);
+    const profiles$ = summariesToLoad.length
+      ? this.applicationFormService.fetchEmployeeProfileDetailsInBatches(summariesToLoad, 8).pipe(last())
+      : of([]);
+
+    profiles$
+      .pipe(
+        switchMap((profiles) => {
+          for (const profile of profiles) {
+            if (profile.detail) {
+              const row = this.mapRecordToRow(profile);
+              rowsByEmployee.set(this.resolveEmployeeKey(profile), row);
+              this.payrollDetailsLoaded.add(row.apiId);
+            }
+          }
+
+          const missingNames = summaries
+            .filter((summary) => !rowsByEmployee.has(this.resolveEmployeeKey(summary)))
+            .map((summary) => summary.EmployeeName || summary.EmployeeCode);
+          if (missingNames.length > 0) {
+            return throwError(
+              () => new Error(`Employee details could not be loaded for: ${missingNames.slice(0, 3).join(', ')}.`),
+            );
+          }
+
+          return this.loadMissingPayrollLeaveDays(summaries).pipe(
+            map(() =>
+              summaries.map((summary) => {
+                const row = rowsByEmployee.get(this.resolveEmployeeKey(summary))!;
+                const leaveDays = this.getLeaveDays(row.employeeCode);
+                return this.recalculateRow({
+                  ...row,
+                  paidLeaveDays: leaveDays.paid,
+                  unpaidLeaveDays: leaveDays.unpaid,
+                });
+              }),
+            ),
+          );
+        }),
+        finalize(() => this.exporting.set(false)),
+      )
+      .subscribe({
+        next: (rows) => {
+          this.rowCache.update((cache) => new Map([...cache, ...rows.map((row) => [row.apiId, row] as const)]));
+          try {
+            this.downloadPayrollWorkbook(rows);
+          } catch (error) {
+            void this.alertService.error(
+              'Export Failed',
+              formatApiErrorMessage(error, 'Failed to generate the payroll Excel workbook.'),
+            );
+          }
+        },
+        error: (error: unknown) => {
+          void this.alertService.error(
+            'Export Failed',
+            formatApiErrorMessage(error, 'Failed to load all payroll data for Excel export.'),
+          );
+        },
+      });
+  }
+
+  private loadMissingPayrollLeaveDays(summaries: ApplicationFormRecord[]) {
+    const missing = summaries.filter((summary) => {
+      const employeeCode = summary.EmployeeCode || summary.detail?.loginDetails.employeeCode || '';
+      return !this.leaveDaysByEmployee.has(canonicalAttendanceKey(employeeCode));
+    });
+    if (missing.length === 0) {
+      return of(undefined);
+    }
+
+    const payrollMonth = this.getSelectedPayrollMonth();
+    const [year, month] = payrollMonth.split('-').map(Number);
+    const fromDate = `${payrollMonth}-01`;
+    const toDate = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+
+    return from(missing).pipe(
+      concatMap((employee) => {
+        const employeeCode = employee.EmployeeCode || employee.detail?.loginDetails.employeeCode || '';
+        return this.leaveApplicationService
+          .fetchLeaveApplicationsForEmployee(
+            payrollLeaveSearchEmployeeCode(employeeCode),
+            fromDate,
+            toDate,
+          )
+          .pipe(
+            map((records): PayrollEmployeeLeaveResult => ({ employeeCode, records })),
+            catchError((error: unknown) =>
+              of<PayrollEmployeeLeaveResult>({ employeeCode, records: [], error }),
+            ),
+          );
+      }),
+      toArray(),
+      tap((results) => {
+        const failed = results.filter((result) => 'error' in result);
+        for (const result of results) {
+          if (!('error' in result)) {
+            this.applyPayrollLeaveDays(result.employeeCode, result.records, payrollMonth);
+          }
+        }
+        if (failed.length > 0) {
+          throw new Error(
+            `Leave data could not be loaded for ${failed.length} employee(s); no workbook was downloaded.`,
+          );
+        }
+      }),
+      map(() => undefined),
+    );
+  }
+
+  private downloadPayrollWorkbook(rows: PayrollProcessRow[]): void {
+    const monthLabel =
+      this.monthOptions.find((option) => option.value === this.selectedMonth())?.label ??
+      String(this.selectedMonth());
+    const groups = this.columnGroups
+      .map((group) => ({
+        ...group,
+        columns: this.payrollColumns.filter(
+          (column) => column.groupId === group.id && column.key !== 'paySlip',
+        ),
+      }))
+      .filter((group) => group.columns.length > 0);
+    const groupHeaders: string[] = [];
+    const subHeaders: string[] = [];
+    const groupMerges: XLSX.Range[] = [];
+
+    for (const group of groups) {
+      const start = subHeaders.length;
+      for (const column of group.columns) {
+        groupHeaders.push('');
+        subHeaders.push(
+          column.key === 'approved'
+            ? 'Accept / Reject'
+            : column.label,
+        );
+      }
+      groupHeaders[start] = group.label;
+      if (group.columns.length > 1) {
+        groupMerges.push({
+          s: { r: 0, c: start },
+          e: { r: 0, c: start + group.columns.length - 1 },
+        });
+      }
+    }
+
+    const data = rows.map((row) =>
+      groups.flatMap((group) =>
+        group.columns.map((column) =>
+          column.key === 'approved'
+            ? row.approved ? 'Accept' : 'Reject'
+            : this.getColumnValue(row, column),
+        ),
+      ),
+    );
+
+    const worksheet = XLSX.utils.aoa_to_sheet([groupHeaders, subHeaders, ...data]);
+    worksheet['!merges'] = groupMerges;
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Payroll Processing');
+    const filename = `payroll_${monthLabel}_${this.selectedYear()}.xlsx`;
+    XLSX.writeFile(workbook, filename);
   }
 
   back(): void {

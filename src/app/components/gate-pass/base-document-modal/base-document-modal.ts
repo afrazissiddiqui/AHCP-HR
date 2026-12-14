@@ -46,6 +46,8 @@ export class BaseDocumentModalComponent implements OnChanges, OnDestroy {
     return docs.filter((doc) => {
       const hay = [
         doc.number,
+        doc.DocNum,
+        doc.docNum,
         doc.title,
         doc.businessPartnerName,
         doc.partner,
@@ -127,6 +129,14 @@ export class BaseDocumentModalComponent implements OnChanges, OnDestroy {
 
   getBplLabel(bplId?: string): string {
     return resolveGatePassLocationFromBplId(bplId) || bplId?.trim() || '—';
+  }
+
+  getDocumentNumber(doc: OpenBaseDocument): string {
+    if (this.gatePassModule !== 'ogp') {
+      return doc.number;
+    }
+
+    return doc.DocNum?.trim() || doc.docNum?.trim() || doc.number;
   }
 
   private cancelLoad(): void {

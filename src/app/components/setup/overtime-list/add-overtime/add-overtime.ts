@@ -395,6 +395,46 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     this.dailyDetailsError.set('');
   }
 
+  saveDailyDetails(employee: OvertimeEmployee): void {
+    const employeePrefix = `${this.employeeKey(employee)}|`;
+    const pendingPayloads: OvertimeDailyDetailSavePayload[] = [];
+
+    for (const [key, payload] of this.pendingDailySavePayloads) {
+      if (!key.startsWith(employeePrefix)) {
+        continue;
+      }
+
+      const timer = this.dailySaveTimers.get(key);
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        this.dailySaveTimers.delete(key);
+      }
+      this.pendingDailySavePayloads.delete(key);
+      pendingPayloads.push(payload);
+    }
+
+    if (!pendingPayloads.length) {
+      this.alertService.success(
+        'Daily Overtime Details Saved',
+        'Daily overtime details are up to date.',
+      );
+      return;
+    }
+
+    forkJoin(pendingPayloads.map((payload) =>
+      this.overtimeListService.saveOvertimeDailyDetail(payload),
+    )).subscribe({
+      next: () => this.alertService.success(
+        'Daily Overtime Details Saved',
+        'Daily overtime details have been saved successfully.',
+      ),
+      error: (error: unknown) => this.alertService.error(
+        'Daily Overtime Details Not Saved',
+        formatApiErrorMessage(error, 'Daily overtime details could not be saved.'),
+      ),
+    });
+  }
+
   retryDailyDetails(employee: OvertimeEmployee): void {
     this.loadDailyDetails(employee);
   }

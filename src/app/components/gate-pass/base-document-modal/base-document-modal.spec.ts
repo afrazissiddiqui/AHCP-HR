@@ -15,6 +15,9 @@ describe('BaseDocumentModalComponent', () => {
     { number: 'PO-S', title: 'Service PO', docType: 'S' },
     { number: 'PO-UNKNOWN', title: 'Unspecified PO' },
   ];
+  const deliveries: OpenBaseDocument[] = [
+    { number: 'DEL-001', DocNum: '1172', title: 'Delivery', status: 'O' },
+  ];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -23,6 +26,7 @@ describe('BaseDocumentModalComponent', () => {
         {
           provide: OpenBaseDocumentsService,
           useValue: {
+            fetchDeliveries: () => of(deliveries),
             fetchPurchaseOrders: () => of(purchaseOrders),
             listOpenByType: () => [],
           },
@@ -67,5 +71,16 @@ describe('BaseDocumentModalComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.documents()).toEqual(purchaseOrders);
+  });
+
+  it('shows DocNum in the OGP Document no. column', () => {
+    fixture = TestBed.createComponent(BaseDocumentModalComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('gatePassModule', 'ogp');
+    fixture.componentRef.setInput('documentType', 'Delivery');
+    fixture.detectChanges();
+
+    const documentNumberCell = fixture.nativeElement.querySelector('.gp-bdm-table tbody tr td');
+    expect(documentNumberCell.textContent.trim()).toBe('1172');
   });
 });

@@ -25,6 +25,14 @@
       </button>
       <button
         type="button"
+        class="comp-btn comp-btn--secondary"
+        (click)="exportToExcel()"
+        [disabled]="isExcelExportDisabled"
+      >
+        {{ exporting() ? 'Preparing Excel…' : 'Import to Excel' }}
+      </button>
+      <button
+        type="button"
         class="comp-btn comp-btn--primary"
         (click)="save()"
         [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || saving() || filteredEmployeeSummaries().length === 0"

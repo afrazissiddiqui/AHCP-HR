@@ -74,7 +74,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let doc of paginatedDocuments()">
-            <td>{{ doc.number }}</td>
+            <td>{{ getDocumentNumber(doc) }}</td>
             <td>{{ getBplLabel(doc.bplId) }}</td>
             <td>{{ displayDateSlash(doc.date) }}</td>
             <td>{{ displayDateSlash(doc.docDate || doc.date) }}</td>

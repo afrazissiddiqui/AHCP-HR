@@ -23,6 +23,7 @@ describe('AddOvertimeComponent', () => {
   let overtimeListService: jasmine.SpyObj<OvertimeListService>;
   let attendanceService: jasmine.SpyObj<AttendanceManagementService>;
   let workstationService: jasmine.SpyObj<WorkstationService>;
+  let alertService: jasmine.SpyObj<AlertService>;
   let router: jasmine.SpyObj<Router>;
 
   beforeEach(async () => {
@@ -112,6 +113,10 @@ describe('AddOvertimeComponent', () => {
       ['fetchWorkstations'],
     );
     workstationService.fetchWorkstations.and.returnValue(of([]));
+    alertService = jasmine.createSpyObj<AlertService>(
+      'AlertService',
+      ['error', 'success'],
+    );
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
     await TestBed.configureTestingModule({
@@ -122,7 +127,7 @@ describe('AddOvertimeComponent', () => {
         { provide: OvertimeListService, useValue: overtimeListService },
         { provide: AttendanceManagementService, useValue: attendanceService },
         { provide: WorkstationService, useValue: workstationService },
-        { provide: AlertService, useValue: { error: jasmine.createSpy('error') } },
+        { provide: AlertService, useValue: alertService },
         { provide: Router, useValue: router },
       ],
     }).compileComponents();
@@ -137,6 +142,24 @@ describe('AddOvertimeComponent', () => {
     expect(attendanceService.fetchEmployeeRosterAttendance).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Ayesha Khan');
     expect(fixture.nativeElement.textContent).toContain('Hours Beyond Shift');
+  });
+
+  it('shows a success alert when saving daily overtime details', () => {
+    const component = fixture.componentInstance;
+    const employee = component.employees()[0];
+    component.dailyDetailsEmployeeKey.set(component.employeeKey(employee));
+    fixture.detectChanges();
+
+    const saveButton = fixture.nativeElement.querySelector(
+      '.add-overtime-daily-modal__save',
+    ) as HTMLButtonElement;
+    expect(saveButton).not.toBeNull();
+    saveButton.click();
+
+    expect(alertService.success).toHaveBeenCalledWith(
+      'Daily Overtime Details Saved',
+      'Daily overtime details are up to date.',
+    );
     expect(fixture.nativeElement.textContent).not.toContain('Bilal Ahmed');
     expect(fixture.nativeElement.textContent).not.toContain('Sara Ali');
     expect(fixture.nativeElement.querySelectorAll('tbody input[type="checkbox"]').length).toBe(1);

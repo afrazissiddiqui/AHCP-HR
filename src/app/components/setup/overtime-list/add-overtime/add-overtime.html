@@ -374,6 +374,16 @@
             </div>
           }
         </div>
+        <footer class="add-overtime-daily-modal__footer">
+          <button
+            type="button"
+            class="add-overtime-daily-modal__save"
+            [disabled]="dailyDetailsLoading() || !!dailyDetailsError()"
+            (click)="saveDailyDetails(employee)"
+          >
+            Save
+          </button>
+        </footer>
       </section>
     </div>
   }
