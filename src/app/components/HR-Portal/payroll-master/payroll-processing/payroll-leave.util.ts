@@ -21,8 +21,9 @@ export function computePayrollLeaveDeduction(
 }
 
 export function payrollLeaveSearchEmployeeCode(employeeCode: string): string {
-  const normalized = canonicalAttendanceKey(employeeCode);
-  return /^\d+$/.test(normalized) ? `emp-${normalized}` : employeeCode.trim().toLowerCase();
+  const trimmed = employeeCode.trim();
+  const normalized = canonicalAttendanceKey(trimmed);
+  return /^\d+$/.test(normalized) ? `Emp-${normalized}` : trimmed;
 }
 
 export function countPayrollLeaveDays(
@@ -58,9 +59,8 @@ export function countPayrollLeaveDays(
     const leaveType = record.LeaveType.trim();
     const normalizedLeaveType = leaveType.toLowerCase().replace(/[^a-z0-9]/g, '');
     const typeCode = String(record.LeaveTypeCode ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-    const isUnpaid = typeCode ? typeCode === '02' : (
-      normalizedLeaveType === '02' || normalizedLeaveType === 'unannouncedleave'
-    );
+    const isUnpaid =
+      typeCode === '02' || normalizedLeaveType === '02' || normalizedLeaveType === 'unannouncedleave';
     const target = isUnpaid ? dates.unpaid : dates.paid;
     for (let day = start; day <= end; day += 1) {
       target.add(day);

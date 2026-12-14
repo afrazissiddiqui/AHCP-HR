@@ -893,18 +893,15 @@ export class AddPayrollProcessComponent implements OnInit {
     }
 
     const payrollMonth = this.getSelectedPayrollMonth();
-    const [year, month] = payrollMonth.split('-').map(Number);
-    const fromDate = `${payrollMonth}-01`;
-    const toDate = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-
     return from(missing).pipe(
       concatMap((employee) => {
         const employeeCode = employee.EmployeeCode || employee.detail?.loginDetails.employeeCode || '';
         return this.leaveApplicationService
           .fetchLeaveApplicationsForEmployee(
             payrollLeaveSearchEmployeeCode(employeeCode),
-            fromDate,
-            toDate,
+            '',
+            '',
+            '',
           )
           .pipe(
             map((records): PayrollEmployeeLeaveResult => ({ employeeCode, records })),
@@ -1830,9 +1827,6 @@ export class AddPayrollProcessComponent implements OnInit {
     }
 
     this.loadingLeaveDays.set(true);
-    const [year, month] = payrollMonth.split('-').map(Number);
-    const fromDate = `${payrollMonth}-01`;
-    const toDate = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
     const failedEmployees: Array<{ employeeCode: string; error: unknown }> = [];
     this.leaveDaysSub = from(employeesToLoad).pipe(
       concatMap((employee) => {
@@ -1840,8 +1834,9 @@ export class AddPayrollProcessComponent implements OnInit {
         return this.leaveApplicationService
           .fetchLeaveApplicationsForEmployee(
             payrollLeaveSearchEmployeeCode(employeeCode),
-            fromDate,
-            toDate,
+            '',
+            '',
+            '',
           )
           .pipe(
             map((records): PayrollEmployeeLeaveResult => ({ employeeCode, records })),

@@ -169,7 +169,7 @@ export class LeaveApplicationService {
       .set('search', employeeCode)
       .set('from_date', fromDate)
       .set('to_date', toDate);
-    if (leaveType?.trim()) {
+    if (leaveType !== undefined) {
       params = params.set('leave_type', leaveType.trim());
     }
 

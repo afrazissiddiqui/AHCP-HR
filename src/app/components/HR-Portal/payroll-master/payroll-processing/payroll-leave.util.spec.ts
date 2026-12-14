@@ -7,9 +7,10 @@ import {
 } from './payroll-leave.util';
 
 describe('payrollLeaveSearchEmployeeCode', () => {
-  it('formats numeric employee codes for the leave search API', () => {
-    expect(payrollLeaveSearchEmployeeCode('EMP-00000033')).toBe('emp-00000033');
-    expect(payrollLeaveSearchEmployeeCode('Emp-00000115')).toBe('emp-00000115');
+  it('formats employee codes for the leave search API without changing the Emp prefix casing', () => {
+    expect(payrollLeaveSearchEmployeeCode('EMP-00000033')).toBe('Emp-00000033');
+    expect(payrollLeaveSearchEmployeeCode('Emp-00000115')).toBe('Emp-00000115');
+    expect(payrollLeaveSearchEmployeeCode('00000055')).toBe('Emp-00000055');
   });
 });
 
@@ -119,6 +120,44 @@ describe('countPayrollLeaveDays', () => {
     );
 
     expect(result.get('00000011')).toEqual({ paid: 0, unpaid: 3 });
+  });
+
+  it('counts Unannounced Leave as unpaid when the API includes a different type field', () => {
+    const result = countPayrollLeaveDays(
+      [{
+        EmployeeId: 'Emp-00000055',
+        FromDate: '2026-11-03',
+        ToDate: '2026-11-03',
+        LeaveType: 'Unannounced Leave',
+        LeaveTypeCode: 'Leave',
+      }],
+      '2026-11',
+    );
+
+    expect(result.get('00000055')).toEqual({ paid: 0, unpaid: 1 });
+  });
+
+  it('counts the employee leave-list response dates within the selected payroll month', () => {
+    const result = countPayrollLeaveDays(
+      [
+        ['2026-11-27 00:00:00', '2026-11-28 00:00:00'],
+        ['2026-11-30 00:00:00', '2026-11-30 00:00:00'],
+        ['2026-11-16 00:00:00', '2026-11-16 00:00:00'],
+        ['2026-11-20 00:00:00', '2026-11-21 00:00:00'],
+        ['2026-11-03 00:00:00', '2026-11-04 00:00:00'],
+        ['2026-11-07 00:00:00', '2026-11-07 00:00:00'],
+        ['2026-11-14 00:00:00', '2026-11-14 00:00:00'],
+      ].map(([fromDate, toDate]) => ({
+        EmployeeId: 'Emp-00000055',
+        FromDate: fromDate,
+        ToDate: toDate,
+        LeaveType: 'Unannounced Leave',
+        LeaveTypeCode: '02',
+      })),
+      '2026-11',
+    );
+
+    expect(result.get('00000055')).toEqual({ paid: 0, unpaid: 10 });
   });
 
   it('counts OD, LWP, and 01 Test as unpaid whenever their leave type code is 02', () => {

@@ -275,6 +275,16 @@ describe('AddOvertimeComponent', () => {
     ) as HTMLTableRowElement;
     expect(dailyTotal.cells[0].textContent?.trim()).toBe('Total Overtime');
     expect(dailyTotal.cells[1].textContent?.trim()).toBe('288.46');
+    const dailyHoursTotal = fixture.nativeElement.querySelector(
+      '.add-overtime-daily-hours-total',
+    ) as HTMLTableRowElement;
+    expect(dailyHoursTotal).not.toBeNull();
+    expect(dailyHoursTotal.cells[2].textContent?.trim()).toBe('16h');
+    expect(dailyHoursTotal.cells[5].textContent?.trim()).toBe('17h');
+    expect(dailyHoursTotal.cells[7].textContent?.trim()).toBe('2h');
+    expect(dailyHoursTotal.cells[8].textContent?.trim()).toBe('2h');
+    expect(dailyHoursTotal.cells[9].textContent?.trim()).toBe('1h');
+    expect(dailyHoursTotal.cells[10].textContent?.trim()).toBe('1h');
 
     component.onApprovedDowntimeHoursChange(employee, '2026-10-13', '0.5');
     fixture.detectChanges();
@@ -629,8 +639,8 @@ describe('AddOvertimeComponent', () => {
       EmployeeId: 'EMP-001',
       EmployeeName: 'Ayesha Khan',
       AttendanceDate: date,
-      PunchIn: '',
-      PunchOut: '',
+      PunchIn: workingMinutes > 0 ? `${date}T09:00:00` : '',
+      PunchOut: workingMinutes > 0 ? `${date}T18:00:00` : '',
       PunchInDevice: '',
       PunchOutDevice: '',
       WorkingMinutes: workingMinutes,
@@ -789,6 +799,75 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.componentInstance.fixedOtHours()).toBe(0);
     expect(fixture.componentInstance.hoursBeyondShift(overtimeEmployee)).toBe(0);
     expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(200);
+  });
+
+  it('shows totals for the daily modal hour fields', () => {
+    const component = fixture.componentInstance;
+    component.dailyDetails.set([
+      {
+        date: '2026-10-12',
+        shift: 'Day',
+        shiftHours: '8h',
+        punchIn: '9:00 AM',
+        punchOut: '7:00 PM',
+        workingHours: '10h',
+        cplChecked: false,
+        overtimeHours: '2h',
+        approvedHours: '1.5',
+        downtimeHours: '0h',
+        approvedDowntimeHours: '0.5',
+        regularRate: 144.23,
+        specialRate: '',
+        downtimeRate: 144.23,
+      },
+      {
+        date: '2026-10-13',
+        shift: 'Day',
+        shiftHours: '8h',
+        punchIn: '9:00 AM',
+        punchOut: '5:00 PM',
+        workingHours: '7h',
+        cplChecked: false,
+        overtimeHours: '0h',
+        approvedHours: '',
+        downtimeHours: '1h',
+        approvedDowntimeHours: '',
+        regularRate: 144.23,
+        specialRate: '',
+        downtimeRate: 144.23,
+      },
+    ]);
+
+    expect(component.totalDailyShiftHours()).toBe('16h');
+    expect(component.totalDailyWorkingHours()).toBe('17h');
+    expect(component.totalDailyOvertimeHours()).toBe('2h');
+    expect(component.totalDailyApprovedHours()).toBe('1h 30m');
+    expect(component.totalDailyDowntimeHours()).toBe('1h');
+    expect(component.totalDailyApprovedDowntimeHours()).toBe('1h 30m');
+  });
+
+  it('shows zero downtime when both punches are missing', () => {
+    const component = fixture.componentInstance;
+    const detail = {
+      date: `${component.selectedMonth()}-01`,
+      shift: 'Day',
+      shiftHours: '8h',
+      punchIn: '—',
+      punchOut: '—',
+      workingHours: '0h',
+      cplChecked: false,
+      overtimeHours: '0h',
+      approvedHours: '',
+      downtimeHours: '0h',
+      approvedDowntimeHours: '3',
+      regularRate: 144.23,
+      specialRate: '',
+      downtimeRate: 144.23,
+    };
+
+    expect(component.effectiveDowntimeMinutes(detail)).toBe(0);
+    expect(component.effectiveDowntimeHours(detail)).toBe('0h');
+    expect(component.dailyDowntimeTotal(detail)).toBe('0.00');
   });
 
   it('subtracts 8 CPL hours per checked day and adds negative working hours to downtime', () => {

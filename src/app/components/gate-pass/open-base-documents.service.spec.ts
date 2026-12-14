@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
-import { BrowserDynamicTestingModule, platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
+//
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { beforeAll, describe, expect, it, beforeEach, afterEach } from 'vitest';
@@ -11,9 +11,7 @@ describe('OpenBaseDocumentsService', () => {
   let service: OpenBaseDocumentsService;
   let httpMock: HttpTestingController;
 
-  beforeAll(() => {
-    TestBed.initTestEnvironment(BrowserDynamicTestingModule, platformBrowserDynamicTesting());
-  });
+//
 
   beforeEach(() => {
     TestBed.configureTestingModule({

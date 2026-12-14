@@ -207,6 +207,41 @@ describe('LeaveApplicationService', () => {
     expect(records).toEqual([]);
   });
 
+  it('supports fetching all employee leave requests with empty API filters', () => {
+    let records: LeaveApplicationRecord[] | undefined;
+    service.fetchLeaveApplicationsForEmployee('Emp-00000055', '', '', '').subscribe((result) => {
+      records = result;
+    });
+
+    const request = httpMock.expectOne((req) =>
+      req.url.endsWith('/leave-application-list') &&
+      req.params.get('search') === 'Emp-00000055' &&
+      req.params.get('from_date') === '' &&
+      req.params.get('to_date') === '' &&
+      req.params.get('leave_type') === '',
+    );
+    request.flush({
+      status: true,
+      data: [{
+        id: 776,
+        type: '02',
+        employee_id: 'Emp-00000055',
+        leave_type: 'Unannounced Leave',
+        from_date: '2026-11-27 00:00:00',
+        to_date: '2026-11-28 00:00:00',
+        request_status: 'Submitted',
+      }],
+    });
+
+    expect(records).toMatchObject([{
+      EmployeeId: 'Emp-00000055',
+      LeaveType: 'Unannounced Leave',
+      LeaveTypeCode: '02',
+      FromDate: '2026-11-27 00:00:00',
+      ToDate: '2026-11-28 00:00:00',
+    }]);
+  });
+
   it('loads leave applications for a date range without per-employee requests', () => {
     let records: LeaveApplicationRecord[] | undefined;
     service.fetchLeaveApplicationsForDateRange('2026-10-01', '2026-10-31').subscribe((result) => {
