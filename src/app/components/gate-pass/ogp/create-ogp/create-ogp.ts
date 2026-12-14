@@ -645,7 +645,7 @@ export class CreateOgpComponent implements OnInit {
   }
 
   private applyBaseDocument(doc: OpenBaseDocument): void {
-    this.baseDocNo = doc.number;
+    this.baseDocNo = doc.DocNum?.trim() || doc.docNum?.trim() || doc.number;
     if (doc.date?.trim()) {
       this.documentDate = doc.date.trim();
     }

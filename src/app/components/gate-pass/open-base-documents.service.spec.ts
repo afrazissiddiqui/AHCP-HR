@@ -104,4 +104,26 @@ describe('OpenBaseDocumentsService', () => {
       },
     });
   });
+
+  it('preserves SAP DocNum when it differs from the displayed number fields', () => {
+    service.fetchDeliveries().subscribe((documents) => {
+      expect(documents).toHaveLength(1);
+      expect(documents[0].number).toBe('118');
+      expect(documents[0].DocNum).toBe('166');
+      expect(documents[0].docNum).toBe('166');
+    });
+
+    const req = httpMock.expectOne(apiUrl('delivery'));
+    req.flush({
+      delivery: {
+        data: [
+          {
+            number: '118',
+            NumAtCard: '118',
+            Document: { DocNum: '166' },
+          },
+        ],
+      },
+    });
+  });
 });

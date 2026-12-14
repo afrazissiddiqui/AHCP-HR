@@ -968,10 +968,12 @@ export class OpenBaseDocumentsService {
       'documentNo',
       'document_no',
     ]);
+    const sapDocNum = this.pickString(sources, ['DocNum']);
 
     return {
       number,
-      docNum: docNum || number,
+      docNum: sapDocNum || docNum || number,
+      DocNum: sapDocNum || undefined,
       docType: this.pickString(sources, ['DocType', 'docType']),
       title,
       partner: businessPartnerName,
