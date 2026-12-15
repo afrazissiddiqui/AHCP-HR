@@ -75,7 +75,24 @@ describe('WorkstationComponent', () => {
         description: 'Used for regular office attendance policy.',
         shift: 'Morning',
         status: 'Active',
+        working_hours: 0,
+        working_hours_checkbox: 0,
       },
+    );
+  });
+
+  it('sends zero working hours fields when the checkbox is unchecked', () => {
+    component.formName.set('Head Office');
+    component.formOfficeInTime.set('09:00');
+    component.formOfficeOutTime.set('18:00');
+
+    component.submitWorkstation();
+
+    expect(workstationService.addWorkstation).toHaveBeenCalledWith(
+      jasmine.objectContaining({
+        working_hours: 0,
+        working_hours_checkbox: 0,
+      }),
     );
   });
 

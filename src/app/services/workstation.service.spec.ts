@@ -44,4 +44,28 @@ describe('WorkstationService', () => {
 
     request.flush({ status: true });
   });
+
+  it('sends required working-hours fields when the checkbox is unchecked', () => {
+    service.updateWorkstation({
+      id: 26,
+      name: 'AHCP_Peshawar',
+      office_in_time: '14:30',
+      office_out_time: '21:30',
+      in_grace_minutes: 0,
+      out_grace_minutes: 0,
+      shift: 'ABC',
+      description: 'ABC',
+      status: 'Active',
+      working_hours: 0,
+      working_hours_checkbox: 0,
+    }).subscribe();
+
+    const request = httpMock.expectOne((req) => req.url.includes('workstation-update/26'));
+    expect(request.request.body).toEqual(jasmine.objectContaining({
+      working_hours: 0,
+      working_hours_checkbox: 0,
+    }));
+
+    request.flush({ status: true });
+  });
 });

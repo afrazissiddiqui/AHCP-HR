@@ -258,6 +258,8 @@ export class WorkstationComponent implements OnInit {
       description: this.formDescription().trim(),
       shift: this.formShift().trim(),
       status: 'Active',
+      working_hours: 0,
+      working_hours_checkbox: this.formZeroWorkingHours() ? 1 : 0,
     };
 
     if (this.formMode() === 'edit' && this.editingId() !== null) {
@@ -267,11 +269,6 @@ export class WorkstationComponent implements OnInit {
       payload.workstation_id = editId;
       payload.code = name;
     }
-    if (this.formZeroWorkingHours()) {
-      payload.working_hours = 0;
-      payload.working_hours_checkbox = 1;
-    }
-
     return payload;
   }
 

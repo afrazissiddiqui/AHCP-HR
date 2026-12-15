@@ -965,10 +965,12 @@ describe('AddOvertimeComponent', () => {
       ...component.employees()[0],
       cplAvailedDays: 0,
       detail: {
-        ...component.employees()[0].detail,
+        ...component.employees()[0].detail!,
         leaveManagement: [{
           leaveType: 'CPL',
+          leavesAllocated: '4',
           leavesAvailed: '4',
+          remainingLeave: '0',
         }],
       },
     };
