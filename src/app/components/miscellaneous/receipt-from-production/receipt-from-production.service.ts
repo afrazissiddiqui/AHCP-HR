@@ -113,6 +113,7 @@ export interface CreateReceiptFromProductionPayload {
   branch: string;
   expiryDate: string;
   U_MachineID: string;
+  U_MachineName: string;
   U_Shift: string;
   U_MoldNo: string;
   U_Cavity_NUM: string;
@@ -218,6 +219,7 @@ export interface ReceiptFromProductionListItem {
   vehicleNo: string;
   transporterName: string;
   shift: string;
+  machineId: string;
   machineName: string;
   productionTime: string;
   items: ReceiptFromProductionListLineItem[];
@@ -252,6 +254,7 @@ export function buildCreateReceiptFromProductionPayload(
     branch: normalizeBranchCode(header.branchId ?? ''),
     expiryDate: ((line?.expiryDate ?? '') as string).trim(),
     U_MachineID: (header.machineId ?? '').trim(),
+    U_MachineName: (header.machineName ?? '').trim(),
     U_Shift: normalizeShift(header.shift),
     U_MoldNo: (header.moldNumber ?? '').trim(),
     U_Cavity_NUM: (header.cavityNumber ?? '').trim(),
@@ -575,7 +578,14 @@ export class ReceiptFromProductionService {
           vehicleNo: this.pickString(item, ['U_VehicleNo', 'vehicleNo']),
           transporterName: this.pickString(item, ['U_TransporterName', 'transporterName']),
           shift: this.pickString(item, ['U_Shift', 'U_EmployeeShift', 'Shift', 'shift']),
-          machineName: this.pickString(item, ['U_MachineName', 'U_MAC_Name', 'U_Machine', 'machineName', 'MachineName', 'Machine']),
+          machineId: this.pickString(item, [
+            'U_MachineID', 'U_MachineId', 'U_MAC_ID', 'machineId', 'machine_id', 'MachineID',
+            'MachineId', 'MachineNo', 'MachineCode',
+          ]),
+          machineName: this.pickString(item, [
+            'U_MachineName', 'U_MAC_Name', 'U_MAC_NAME', 'U_Machine', 'machineName', 'machine_name',
+            'MachineName', 'Machine',
+          ]),
           productionTime: this.pickString(item, ['ProductionTime', 'U_ProductionTime', 'productionTime', 'production_time']),
           items: lines,
           itemCount: lines.length,

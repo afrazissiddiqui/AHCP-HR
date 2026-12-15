@@ -306,6 +306,7 @@ describe('AddReceiptFromProduction', () => {
       branch: '3',
       expiryDate: '2026-11-17',
       U_MachineID: 'FA-00000428',
+      U_MachineName: 'Toll Flint - Preform 45 Gram',
       U_Shift: '01',
       U_MoldNo: '47g-1881-PTK-15118',
       U_Cavity_NUM: '96',

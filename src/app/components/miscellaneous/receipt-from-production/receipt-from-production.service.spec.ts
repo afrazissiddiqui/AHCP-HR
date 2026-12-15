@@ -194,7 +194,8 @@ describe('ReceiptFromProductionService', () => {
           DocNum: 'P-10726',
           DocDate: '2026-07-01',
           ProductionTime: '09:30',
-          U_MachineName: 'H-1',
+          machine_id: 'M-100',
+          machine_name: 'H-1',
           U_EmployeeShift: 'A',
           items: [
             {
@@ -216,6 +217,7 @@ describe('ReceiptFromProductionService', () => {
 
     service.list('2026-10-01', '2026-10-31').subscribe((rows) => {
       expect(rows[0].productionTime).toBe('09:30');
+      expect(rows[0].machineId).toBe('M-100');
       expect(rows[0].machineName).toBe('H-1');
       expect(rows[0].shift).toBe('A');
       expect(rows[0].items[0]).toEqual(jasmine.objectContaining({

@@ -53,7 +53,8 @@ describe('ReceiptFromProduction', () => {
       vehicleNo: '',
       transporterName: '',
       shift: '',
-      machineName: '',
+      machineId: 'M-100',
+      machineName: 'Blow Molding',
       productionTime: '',
       items: [
         { lineNum: '0', itemCode: 'P-100', itemDescription: '', quantity: 1, unitPrice: 1, warehouse: 'FG', lineTotal: 1, batchNumber: 'BATCH-1', itemColor: '', material: '', manufacturingDate: '', expiryDate: '' },
@@ -91,6 +92,10 @@ describe('ReceiptFromProduction', () => {
     expect(detailText).not.toContain('2026-11-02');
     expect(detailText).toContain('Due Date');
     expect(detailText).toContain('2026-11-04');
+    expect(detailText).toContain('Machine ID');
+    expect(detailText).toContain('M-100');
+    expect(detailText).toContain('Machine Name');
+    expect(detailText).toContain('Blow Molding');
   });
 
   it('loads records with the selected date range and rejects reversed ranges', () => {
@@ -126,6 +131,7 @@ describe('ReceiptFromProduction', () => {
       vehicleNo: '',
       transporterName: '',
       shift: '',
+      machineId: '',
       machineName: '',
       productionTime: '',
       items: [],
@@ -163,6 +169,7 @@ describe('ReceiptFromProduction', () => {
       vehicleNo: '',
       transporterName: '',
       shift: '',
+      machineId: '',
       machineName: 'H-1',
       productionTime: '09:30',
       items: [

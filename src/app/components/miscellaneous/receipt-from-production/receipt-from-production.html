@@ -167,6 +167,8 @@
         <div class="misc-detail-field"><label>Status</label><div><span class="status-badge" [class.status-open]="!isClosed(row.status)" [class.status-close]="isClosed(row.status)">{{ statusLabel(row.status) }}</span></div></div>
         <div class="misc-detail-field"><label>Warehouse</label><div>{{ row.warehouse || '—' }}</div></div>
         <div class="misc-detail-field"><label>Branch</label><div>{{ branchNameForDisplay(row.branch) || '—' }}</div></div>
+        <div class="misc-detail-field"><label>Machine ID</label><div>{{ row.machineId || '—' }}</div></div>
+        <div class="misc-detail-field"><label>Machine Name</label><div>{{ row.machineName || '—' }}</div></div>
         <div class="misc-detail-field misc-detail-field--full"><label>Remarks</label><div>{{ row.remarks || '—' }}</div></div>
       </div>
 
