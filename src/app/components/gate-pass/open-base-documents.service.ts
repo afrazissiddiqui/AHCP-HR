@@ -738,7 +738,7 @@ const OPEN_BY_MODULE: Record<GatePassModule, Record<string, OpenBaseDocument[]>>
 const GET_PO_RECORDS_URL = apiUrl('get_po_records');
 const SALES_RETURN_REQUESTS_URL = apiUrl('sales_return_requests');
 const PURCHASE_REQUESTS_URL = apiUrl('purchase_requests');
-const DELIVERY_URL = apiUrl('delivery');
+const DELIVERY_URL = apiUrl('delivery_all');
 
 @Injectable({ providedIn: 'root' })
 export class OpenBaseDocumentsService {

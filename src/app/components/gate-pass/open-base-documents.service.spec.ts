@@ -84,7 +84,7 @@ describe('OpenBaseDocumentsService', () => {
       expect(documents[0].status).toBe('O');
     });
 
-    const req = httpMock.expectOne(apiUrl('delivery'));
+    const req = httpMock.expectOne(apiUrl('delivery_all'));
     req.flush({
       status: true,
       delivery: {
@@ -111,7 +111,7 @@ describe('OpenBaseDocumentsService', () => {
       expect(documents[0].docNum).toBe('166');
     });
 
-    const req = httpMock.expectOne(apiUrl('delivery'));
+    const req = httpMock.expectOne(apiUrl('delivery_all'));
     req.flush({
       delivery: {
         data: [

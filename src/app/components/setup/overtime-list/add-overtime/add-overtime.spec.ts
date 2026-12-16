@@ -798,7 +798,54 @@ describe('AddOvertimeComponent', () => {
 
     expect(fixture.componentInstance.fixedOtHours()).toBe(0);
     expect(fixture.componentInstance.hoursBeyondShift(overtimeEmployee)).toBe(0);
-    expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(200);
+    expect(fixture.componentInstance.additionalOvertimeHours(overtimeEmployee)).toBe(0);
+  });
+
+  it('uses Approved hours from daily details for Additional Hours to Cash', () => {
+    const component = fixture.componentInstance;
+    const employee = component.employees()[0];
+
+    component.dailyDetailsEmployeeKey.set(component.employeeKey(employee));
+    component.dailyDetails.set([
+      {
+        date: '2026-10-12',
+        shift: 'Day',
+        shiftHours: '8h',
+        punchIn: '9:00 AM',
+        punchOut: '7:00 PM',
+        workingHours: '10h',
+        cplChecked: false,
+        overtimeHours: '10h',
+        approvedHours: '4.25',
+        downtimeHours: '0h',
+        approvedDowntimeHours: '',
+        regularRate: 144.23,
+        specialRate: '',
+        downtimeRate: 144.23,
+      },
+      {
+        date: '2026-10-13',
+        shift: 'Day',
+        shiftHours: '8h',
+        punchIn: '9:00 AM',
+        punchOut: '6:00 PM',
+        workingHours: '9h',
+        cplChecked: false,
+        overtimeHours: '1h',
+        approvedHours: '1.75',
+        downtimeHours: '0h',
+        approvedDowntimeHours: '',
+        regularRate: 144.23,
+        specialRate: '',
+        downtimeRate: 144.23,
+      },
+    ]);
+
+    expect(component.additionalOvertimeHours(employee)).toBe(6);
+    expect(component.cplHoursToCash(employee)).toBe(6);
+
+    component.dailyDetails.set([]);
+    expect(component.cplHoursToCash(employee)).toBe(0);
   });
 
   it('shows totals for the daily modal hour fields', () => {
@@ -1006,8 +1053,8 @@ describe('AddOvertimeComponent', () => {
       downtimeRate: null,
     }]);
 
-    expect(component.additionalOvertimeHours(overtimeEmployee)).toBe(6);
-    expect(component.cplHoursToCash(overtimeEmployee)).toBe(6);
+    expect(component.additionalOvertimeHours(overtimeEmployee)).toBe(0);
+    expect(component.cplHoursToCash(overtimeEmployee)).toBe(0);
   });
 
   it('subtracts 8 hours from additional overtime for each CPL Days Off', () => {
@@ -1020,8 +1067,8 @@ describe('AddOvertimeComponent', () => {
       cplDaysOff: 1,
     };
 
-    expect(fixture.componentInstance.cplHoursToCash(overtimeEmployee)).toBe(88);
-    expect(fixture.componentInstance.cumulativeOTHours(overtimeEmployee)).toBe(192);
+    expect(fixture.componentInstance.cplHoursToCash(overtimeEmployee)).toBe(0);
+    expect(fixture.componentInstance.cumulativeOTHours(overtimeEmployee)).toBe(0);
 
     fixture.componentInstance.onCplDaysOffChange(overtimeEmployee, '20');
     expect(fixture.componentInstance.cplHoursToCash({
@@ -1040,7 +1087,7 @@ describe('AddOvertimeComponent', () => {
       cplDaysOff: 0,
     };
 
-    expect(component.cplHoursToCash(employee)).toBe(6);
+    expect(component.cplHoursToCash(employee)).toBe(0);
     expect(component.maxCplDaysOff(employee)).toBe(0);
 
     component.onCplDaysOffChange(employee, '1');
@@ -1051,13 +1098,13 @@ describe('AddOvertimeComponent', () => {
       workingHours: '115h 41m',
       calculatedOvertimeHours: '115h 41m',
     };
-    expect(component.maxCplDaysOff(maximumCplDaysOffEmployee)).toBe(1);
+    expect(component.maxCplDaysOff(maximumCplDaysOffEmployee)).toBe(0);
     component.onCplDaysOffChange(maximumCplDaysOffEmployee, 1);
-    expect(component.employees()[0].cplDaysOff).toBe(1);
+    expect(component.employees()[0].cplDaysOff).toBe(0);
     expect(component.cplHoursToCash({
       ...maximumCplDaysOffEmployee,
       cplDaysOff: component.employees()[0].cplDaysOff,
-    })).toBeCloseTo(3.68, 2);
+    })).toBe(0);
   });
 
   it('posts selected employees with hidden posted flag and marks successes Approved', () => {

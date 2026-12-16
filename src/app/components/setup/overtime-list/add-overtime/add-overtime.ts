@@ -602,14 +602,19 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   }
 
   additionalOvertimeHours(employee: OvertimeEmployee): number {
-    const overtimeMinutes = this.durationToMinutes(this.overtimeHours(employee));
-    if (overtimeMinutes === null) {
+    const details = this.dailyDetailsForEmployee(employee);
+    if (!details?.length) {
       return 0;
     }
+
+    const approvedMinutes = details.reduce(
+      (total, detail) => total + this.approvedHoursForDetail(detail) * 60,
+      0,
+    );
     const specialRateMinutes = this.specialRateOvertimeMinutes(employee);
     return Math.max(
       0,
-      overtimeMinutes / 60 - this.fixedOtHours() - specialRateMinutes / 60,
+      approvedMinutes / 60 - this.fixedOtHours() - specialRateMinutes / 60,
     );
   }
 
