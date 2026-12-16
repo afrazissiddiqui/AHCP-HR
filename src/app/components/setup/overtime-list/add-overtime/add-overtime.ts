@@ -571,13 +571,16 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
 
   totalOrdinaryOvertimeAmount(employee: OvertimeEmployee): string {
     const details = this.dailyDetailsForEmployee(employee);
-    if (!details?.length) {
-      return employee.calculatedOrdinaryOvertimeAmount === null
-        ? '—'
-        : employee.calculatedOrdinaryOvertimeAmount.toFixed(2);
+    const ordinaryHours = this.ordinaryHoursAfterCpl(employee);
+    if (ordinaryHours === null) {
+      return (employee.cplDaysOff ?? 0) === 0 && employee.calculatedOrdinaryOvertimeAmount !== null
+        ? employee.calculatedOrdinaryOvertimeAmount.toFixed(2)
+        : '—';
     }
 
-    return this.sumDailyOvertimeAmounts(details, (detail) => this.dailyOrdinaryOvertimeTotal(detail));
+    const regularRate = details?.find((detail) => detail.regularRate !== null)?.regularRate ??
+      this.overtimeRate(employee);
+    return this.overtimeAmount(ordinaryHours, regularRate);
   }
 
   totalSpecialOvertimeAmount(employee: OvertimeEmployee): string {
@@ -599,25 +602,54 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     return Math.min(overtimeMinutes / 60, this.fixedOtHours());
   }
 
-  additionalOvertimeHours(employee: OvertimeEmployee): number {
-    const details = this.dailyDetailsForEmployee(employee);
-    if (!details?.length) {
-      return 0;
-    }
+  totalOrdinaryHours(employee: OvertimeEmployee): string {
+    const ordinaryHours = this.ordinaryHoursAfterCpl(employee);
+    return ordinaryHours === null
+      ? '—'
+      : this.formatDuration(Math.round(ordinaryHours * 60));
+  }
 
-    const approvedMinutes = details.reduce(
-      (total, detail) => total + this.approvedHoursForDetail(detail) * 60,
-      0,
-    );
-    const specialRateMinutes = this.specialRateOvertimeMinutes(employee);
-    return Math.max(
-      0,
-      approvedMinutes / 60 - this.fixedOtHours() - specialRateMinutes / 60,
-    );
+  additionalOvertimeHours(employee: OvertimeEmployee): number {
+    const ordinaryHours = this.ordinaryOvertimeHours(employee) ?? 0;
+    return Math.max(0, ordinaryHours - this.fixedOtHours());
   }
 
   cplHoursToCash(employee: OvertimeEmployee): number {
-    return Math.max(0, this.additionalOvertimeHours(employee) - ((employee.cplDaysOff ?? 0) * 8));
+    const ordinaryHours = this.ordinaryHoursAfterCpl(employee) ?? 0;
+    return Math.max(0, ordinaryHours - this.fixedOtHours());
+  }
+
+  private ordinaryHoursAfterCpl(employee: OvertimeEmployee): number | null {
+    const ordinaryHours = this.ordinaryOvertimeHours(employee);
+    return ordinaryHours === null
+      ? null
+      : Math.max(0, ordinaryHours - ((employee.cplDaysOff ?? 0) * 8));
+  }
+
+  private ordinaryOvertimeHours(employee: OvertimeEmployee): number | null {
+    const details = this.dailyDetailsForEmployee(employee);
+    if (details?.length) {
+      return details.reduce(
+        (total, detail) => total + this.approvedOrdinaryHoursForDetail(detail),
+        0,
+      );
+    }
+
+    const ordinaryMinutes = this.durationToMinutes(employee.calculatedOrdinaryOvertimeHours);
+    return ordinaryMinutes === null ? null : ordinaryMinutes / 60;
+  }
+
+  private specialOvertimeHours(employee: OvertimeEmployee): number | null {
+    const details = this.dailyDetailsForEmployee(employee);
+    if (details?.length) {
+      return details.reduce(
+        (total, detail) => total + this.approvedSpecialHoursForDetail(detail),
+        0,
+      );
+    }
+
+    const specialMinutes = this.durationToMinutes(employee.calculatedSpecialOvertimeHours);
+    return specialMinutes === null ? null : specialMinutes / 60;
   }
 
   cplAvailed(employee: OvertimeEmployee): string {
@@ -647,7 +679,8 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   }
 
   cumulativeOTHours(employee: OvertimeEmployee): number {
-    return this.hoursBeyondShift(employee) + this.cplHoursToCash(employee);
+    return (this.ordinaryHoursAfterCpl(employee) ?? 0) +
+      (this.specialOvertimeHours(employee) ?? 0);
   }
 
   onCplDaysOffChange(employee: OvertimeEmployee, value: string | number): void {
@@ -1728,23 +1761,6 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       return activeDetails;
     }
     return undefined;
-  }
-
-  private specialRateOvertimeMinutes(employee: OvertimeEmployee): number {
-    const details = this.dailyDetailsForEmployee(employee);
-    if (!details?.length) {
-      return 0;
-    }
-    return details.reduce((total, detail) => {
-      if (!detail.specialRate.trim()) {
-        return total;
-      }
-      const specialRate = Number(detail.specialRate);
-      if (!Number.isFinite(specialRate) || specialRate < 0) {
-        return total;
-      }
-      return total + this.approvedHoursForDetail(detail) * 60;
-    }, 0);
   }
 
   private approvedDowntimeMinutesForDetail(detail: DailyOvertimeDetail): number | null {

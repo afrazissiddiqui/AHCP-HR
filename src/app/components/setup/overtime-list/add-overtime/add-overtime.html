@@ -159,7 +159,7 @@
                 <td>{{ cplAvailed(employee) }}</td>
                 <td>{{ employee.shiftHours || '—' }}</td>
                 <td>{{ overtimeHours(employee) }}</td>
-                <td>{{ employee.calculatedOrdinaryOvertimeHours || '—' }}</td>
+                <td>{{ totalOrdinaryHours(employee) }}</td>
                 <td>{{ employee.calculatedSpecialOvertimeHours || '—' }}</td>
                 <td>{{ totalDowntimeAmount(employee) }}</td>
                 <td>{{ totalOrdinaryOvertimeAmount(employee) }}</td>

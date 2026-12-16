@@ -944,6 +944,58 @@ describe('AddOvertimeComponent', () => {
     expect(component.cplHoursToCash(employee)).toBe(0);
   });
 
+  it('subtracts CPL claimable hours from Total Ordinary Hours and Hours to Cash', () => {
+    const component = fixture.componentInstance;
+    const employee = {
+      ...component.employees()[0],
+      calculatedOvertimeHours: '15h',
+      calculatedOrdinaryOvertimeHours: '10h',
+      cplDaysOff: 1,
+    };
+    component.selectedMonth.set('2020-01');
+    component.fixedOtHours.set(2);
+    component.dailyDetailsEmployeeKey.set(component.employeeKey(employee));
+    component.dailyDetails.set([{
+      date: '2020-01-01',
+      shift: 'Day',
+      shiftHours: '8h',
+      punchIn: '9:00 AM',
+      punchOut: '7:00 PM',
+      workingHours: '10h',
+      overtimeHours: '2h',
+      approvedHours: '10',
+      downtimeHours: '0h',
+      approvedDowntimeHours: '',
+      regularRate: 100,
+      specialRate: '',
+      downtimeRate: 100,
+    }, {
+      date: '2020-01-02',
+      shift: 'Day',
+      shiftHours: '8h',
+      punchIn: '9:00 AM',
+      punchOut: '10:00 PM',
+      workingHours: '13h',
+      overtimeHours: '5h',
+      approvedHours: '5',
+      downtimeHours: '0h',
+      approvedDowntimeHours: '',
+      regularRate: 100,
+      specialRate: '200',
+      downtimeRate: 100,
+    }]);
+
+    expect(component.additionalOvertimeHours(employee)).toBe(8);
+    expect(component.totalOrdinaryHours(employee)).toBe('2h');
+    expect(component.totalOrdinaryOvertimeAmount(employee)).toBe('200.00');
+    expect(component.cumulativeOTHours(employee)).toBe(7);
+    expect(component.cplHoursToCash(employee)).toBe(0);
+    expect(component.totalOrdinaryHours({ ...employee, cplDaysOff: 0 })).toBe('10h');
+    expect(component.totalOrdinaryOvertimeAmount({ ...employee, cplDaysOff: 0 })).toBe('1000.00');
+    expect(component.cplHoursToCash({ ...employee, cplDaysOff: 0 })).toBe(8);
+    expect(component.totalOrdinaryHours({ ...employee, cplDaysOff: 2 })).toBe('0h');
+  });
+
   it('shows totals for the daily modal hour fields', () => {
     const component = fixture.componentInstance;
     component.dailyDetails.set([
