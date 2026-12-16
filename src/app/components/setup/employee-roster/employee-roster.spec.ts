@@ -40,6 +40,7 @@ import {
   rosterPeriodForDate,
   rosterDaysForMonthHalf,
   rosterShiftInitial,
+  rosterDescriptionHue,
   rosterShiftsForEmployeeMonth,
   rosterShiftOptions,
 } from './employee-roster';
@@ -370,49 +371,67 @@ describe('rosterShiftInitial', () => {
     { id: 3, name: 'Night South', code: 'NS', officeInTime: '', officeOutTime: '', inGraceMinutes: 0, outGraceMinutes: 0, shift: 'N', description: '', status: 1 },
   ];
 
-  it('shows a stable alphabetic label for each workstation ID and preserves special roster values', () => {
-    expect(rosterShiftInitial('ME', workstations)).toBe('A');
-    expect(rosterShiftInitial('EW', workstations)).toBe('B');
-    expect(rosterShiftInitial('E', workstations)).toBe('B');
-    expect(rosterShiftInitial('NS', workstations)).toBe('C');
-    expect(rosterShiftInitial('N', workstations)).toBe('C');
+  it('uses the workstation code and preserves special roster values', () => {
+    expect(rosterShiftInitial('ME', workstations)).toBe('ME');
+    expect(rosterShiftInitial('EW', workstations)).toBe('EW');
+    expect(rosterShiftInitial('E', workstations)).toBe('EW');
+    expect(rosterShiftInitial('NS', workstations)).toBe('NS');
+    expect(rosterShiftInitial('N', workstations)).toBe('NS');
     expect(rosterShiftInitial('OFF', workstations)).toBe('OFF');
     expect(rosterShiftInitial('HOL', workstations)).toBe('HOL');
   });
 
-  it('keeps workstation labels when another workstation is added or deleted', () => {
+  it('derives labels from shift names without depending on workstation order', () => {
     const withInsertedWorkstation = [
       workstations[0],
-      { ...workstations[1], id: 4, code: 'NW', shift: 'W' },
-      workstations[1],
-      workstations[2],
+      { ...workstations[1], id: 4, code: '', shift: 'Shift W' },
+      { ...workstations[2], code: '', shift: 'Shift-C' },
+      { ...workstations[1], code: '', shift: 'Shift B' },
     ];
     const afterDeletion = withInsertedWorkstation.filter((workstation) => workstation.id !== 2);
 
-    expect(rosterShiftInitial('EW', withInsertedWorkstation)).toBe('B');
-    expect(rosterShiftInitial('NS', withInsertedWorkstation)).toBe('C');
-    expect(rosterShiftInitial('NW', withInsertedWorkstation)).toBe('D');
-    expect(rosterShiftInitial('NS', afterDeletion)).toBe('C');
-    expect(rosterShiftInitial('NW', afterDeletion)).toBe('D');
+    expect(rosterShiftInitial('Shift B', withInsertedWorkstation)).toBe('B');
+    expect(rosterShiftInitial('Shift-C', withInsertedWorkstation)).toBe('C');
+    expect(rosterShiftInitial('Shift W', withInsertedWorkstation)).toBe('W');
+    expect(rosterShiftInitial('Shift-C', afterDeletion)).toBe('C');
+    expect(rosterShiftInitial('Shift W', afterDeletion)).toBe('W');
   });
 
-  it('continues alphabetically past Z for larger workstation lists', () => {
-    const manyWorkstations: WorkstationRecord[] = Array.from({ length: 28 }, (_, index) => ({
-      id: index + 1,
-      name: `Shift ${index + 1}`,
-      code: `S${index + 1}`,
-      officeInTime: '',
-      officeOutTime: '',
-      inGraceMinutes: 0,
-      outGraceMinutes: 0,
-      shift: `Shift ${index + 1}`,
-      description: '',
-      status: 1,
-    }));
+  it('uses stable fallback labels when codes and explicit Shift labels are absent', () => {
+    const workstationsWithoutCodes: WorkstationRecord[] = [
+      {
+        ...workstations[0],
+        code: '',
+        shift: 'Morning Shift',
+      },
+      {
+        ...workstations[1],
+        code: '',
+        shift: '',
+        name: 'Night South',
+      },
+    ];
 
-    expect(rosterShiftInitial('S26', manyWorkstations)).toBe('Z');
-    expect(rosterShiftInitial('S27', manyWorkstations)).toBe('AA');
-    expect(rosterShiftInitial('S28', manyWorkstations)).toBe('AB');
+    expect(rosterShiftInitial('Morning Shift', workstationsWithoutCodes)).toBe('MS');
+    expect(rosterShiftInitial('Night South', workstationsWithoutCodes)).toBe('NS');
+  });
+});
+
+describe('rosterDescriptionHue', () => {
+  it('keeps colors independent of workstation ordering and retains named colors', () => {
+    const descriptions = ['Morning East', 'Evening West', 'Night South'];
+    const reorderedDescriptions = ['Night South', 'New Shift', 'Morning East', 'Evening West'];
+    const colorsBefore = new Map(descriptions.map((description) => [description, rosterDescriptionHue(description)]));
+    const colorsAfter = new Map(reorderedDescriptions.map((description) => [description, rosterDescriptionHue(description)]));
+
+    for (const description of descriptions) {
+      expect(colorsAfter.get(description)).toBe(colorsBefore.get(description));
+      expect(colorsAfter.get(description)).toBeGreaterThanOrEqual(0);
+      expect(colorsAfter.get(description)).toBeLessThan(360);
+    }
+    expect(rosterDescriptionHue('Morning')).toBe(45);
+    expect(rosterDescriptionHue('Holiday')).toBe(145);
+    expect(rosterDescriptionHue('Scheduled Day Off')).toBe(145);
   });
 });
 

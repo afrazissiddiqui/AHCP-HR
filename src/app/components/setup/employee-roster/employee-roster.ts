@@ -1074,28 +1074,51 @@ export function rosterShiftInitial(shift: ShiftCode, workstations: WorkstationRe
     return normalizedShift;
   }
 
-  const workstationId = String(workstations[workstationIndex].id).trim();
-  if (!/^\d+$/.test(workstationId)) {
-    return normalizedShift;
+  const workstation = workstations[workstationIndex];
+  const code = workstation.code.trim();
+  if (code) {
+    return code;
   }
 
-  const id = Number(workstationId);
-  return Number.isSafeInteger(id) && id > 0
-    ? rosterShiftLetter(id - 1)
-    : normalizedShift;
+  const workstationShift = workstation.shift.trim();
+  const namedShift = workstationShift.match(/^shift[\s_-]+([a-z0-9]+)/i);
+  if (namedShift) {
+    return namedShift[1].toUpperCase();
+  }
+
+  const labelSource = workstationShift || workstation.name.trim() || workstation.description.trim();
+  const labelParts = labelSource.match(/[a-z0-9]+/gi);
+  if (labelParts?.length) {
+    return labelParts.length === 1
+      ? labelParts[0].toUpperCase()
+      : labelParts.slice(0, 2).map((part) => part[0].toUpperCase()).join('');
+  }
+
+  return String(workstation.id).trim() || normalizedShift;
 }
 
-function rosterShiftLetter(index: number): string {
-  let value = index + 1;
-  let label = '';
-
-  while (value > 0) {
-    value--;
-    label = String.fromCharCode(65 + (value % 26)) + label;
-    value = Math.floor(value / 26);
+export function rosterDescriptionHue(description: string): number {
+  const normalizedDescription = description.trim().toLowerCase();
+  if (!normalizedDescription) {
+    return 215;
   }
 
-  return label;
+  if (normalizedDescription === 'morning') {
+    return 45;
+  }
+  if (
+    normalizedDescription === 'holiday' ||
+    normalizedDescription === 'scheduled day off' ||
+    normalizedDescription === 'day off'
+  ) {
+    return 145;
+  }
+
+  let hash = 2166136261;
+  for (let index = 0; index < normalizedDescription.length; index++) {
+    hash = Math.imul(hash ^ normalizedDescription.charCodeAt(index), 16777619);
+  }
+  return (hash >>> 0) % 360;
 }
 
 @Component({
@@ -3114,24 +3137,7 @@ export class EmployeeRosterComponent implements OnInit {
   }
 
   private descriptionHue(description: string): number {
-    const normalizedDescription = description.trim().toLowerCase();
-    if (normalizedDescription === 'morning') {
-      return 45;
-    }
-    if (normalizedDescription === 'holiday') {
-      return 145;
-    }
-    if (normalizedDescription === 'scheduled day off' || normalizedDescription === 'day off') {
-      return 145;
-    }
-
-    const descriptions = this.workstationService
-      .workstations()
-      .map((workstation) => workstation.description.trim() || workstation.name.trim() || workstation.shift.trim())
-      .filter(Boolean)
-      .filter((value, index, values) => values.findIndex((item) => item.toLowerCase() === value.toLowerCase()) === index);
-    const index = descriptions.findIndex((value) => value.trim().toLowerCase() === normalizedDescription);
-    return index >= 0 ? (28 + index * 137.508) % 360 : 215;
+    return rosterDescriptionHue(description);
   }
 
   selectCell(employee: RosterEmployee, dayIndex: number): void {
