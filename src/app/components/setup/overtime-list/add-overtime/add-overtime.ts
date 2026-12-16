@@ -1698,6 +1698,11 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     return this.approvedHoursForDetail(detail);
   }
 
+  private totalSpecialOvertimeSaveValue(detail: DailyOvertimeDetail): number | null {
+    const amount = this.dailySpecialOvertimeTotal(detail);
+    return amount === '—' ? null : Number(amount);
+  }
+
   private scheduleDailyDetailSave(employee: OvertimeEmployee, detail: DailyOvertimeDetail): void {
     const key = `${this.employeeKey(employee)}|${detail.date}`;
     const existingTimer = this.dailySaveTimers.get(key);
@@ -1714,6 +1719,10 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       approved_hours: this.approvedHoursForDetail(detail),
       approved_ordinary_hours: this.approvedOrdinaryHoursSaveValue(detail),
       approved_special_hours: this.approvedSpecialHoursForDetail(detail),
+      total_ordinary_hours: this.approvedOrdinaryHoursForDetail(detail),
+      total_special_hours: this.approvedSpecialHoursForDetail(detail),
+      total_overtime_hours: this.approvedHoursForDetail(detail),
+      total_special_overtime: this.totalSpecialOvertimeSaveValue(detail),
       approved_downtime_hours: (approvedDowntimeMinutes ?? 0) / 60,
       special_rate: specialRate !== null && Number.isFinite(specialRate) ? specialRate : null,
     };

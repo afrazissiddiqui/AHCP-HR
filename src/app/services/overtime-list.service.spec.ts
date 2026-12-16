@@ -121,7 +121,11 @@ describe('OvertimeListService', () => {
       cpl_check: true,
       approved_hours: 4.033333,
       approved_ordinary_hours: null,
-      approved_special_hours: null,
+      approved_special_hours: 4.033333,
+      total_ordinary_hours: 0,
+      total_special_hours: 4.033333,
+      total_overtime_hours: 4.033333,
+      total_special_overtime: 1008.33,
       approved_downtime_hours: 0,
       special_rate: 250,
     };

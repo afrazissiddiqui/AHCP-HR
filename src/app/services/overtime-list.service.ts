@@ -36,6 +36,10 @@ export interface OvertimeDailyDetailSavePayload {
   approved_hours: number;
   approved_ordinary_hours: number | null;
   approved_special_hours: number | null;
+  total_ordinary_hours: number;
+  total_special_hours: number;
+  total_overtime_hours: number;
+  total_special_overtime: number | null;
   approved_downtime_hours: number;
   special_rate: number | null;
 }

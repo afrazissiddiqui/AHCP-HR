@@ -467,6 +467,10 @@ describe('AddOvertimeComponent', () => {
         approved_hours: 2.5,
         approved_ordinary_hours: null,
         approved_special_hours: 2.5,
+        total_ordinary_hours: 0,
+        total_special_hours: 2.5,
+        total_overtime_hours: 2.5,
+        total_special_overtime: 687.5,
         approved_downtime_hours: 0,
         special_rate: 275,
       });
@@ -476,6 +480,10 @@ describe('AddOvertimeComponent', () => {
       expect(overtimeListService.saveOvertimeDailyDetail).toHaveBeenCalledTimes(2);
       expect(overtimeListService.saveOvertimeDailyDetail.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
         approved_hours: 3,
+        total_ordinary_hours: 0,
+        total_special_hours: 3,
+        total_overtime_hours: 3,
+        total_special_overtime: 825,
       }));
     } finally {
       jasmine.clock().uninstall();
