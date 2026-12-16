@@ -40,13 +40,22 @@ const ADD_OVERTIME_DETAIL_FIELDS: ReadonlyArray<{
   { key: 'employee_name', label: 'Employee Name', aliases: ['employeename'] },
   { key: 'department', label: 'Department', aliases: ['department'] },
   { key: 'designation', label: 'Designation', aliases: ['designation'] },
+  { key: 'overtime_date', label: 'Overtime Date', aliases: ['overtimedate', 'otdate'] },
+  { key: 'shift_id', label: 'Shift ID', aliases: ['shiftid'] },
+  { key: 'total_overtime_amount', label: 'Total Overtime Amount', aliases: ['totalovertimeamount'] },
+  { key: 'total_down_time_hours', label: 'Total Down Time Hours', aliases: ['totaldowntimehours'] },
+  { key: 'total_down_time_amount', label: 'Total Down Time Amount', aliases: ['totaldowntimeamount'] },
   { key: 'working_hours', label: 'Working Hours', aliases: ['workinghours'] },
-  { key: 'shift_hours', label: 'Shift Hours', aliases: ['shifthours'] },
   { key: 'hours_beyond_shift', label: 'Hours Beyond Shift', aliases: ['hoursbeyondshift'] },
   { key: 'fixed_ot_hours', label: 'Fixed OT Hours', aliases: ['fixedothours'] },
   { key: 'cumulative_ot_hours', label: 'Cumulative OT Hours', aliases: ['cumulativeothours'] },
   { key: 'cpl_hours_to_cash', label: 'CPL Hours to Cash', aliases: ['cplhourstocash'] },
   { key: 'cpl_days_off', label: 'CPL Days Off', aliases: ['cpldaysoff'] },
+  { key: 'shift_hours', label: 'Shift Hours', aliases: ['shifthours'] },
+  { key: 'overtime_hours', label: 'Overtime Hours', aliases: ['overtimehours'] },
+  { key: 'overtime_rate', label: 'Overtime Rate', aliases: ['overtimerate'] },
+  { key: 'exceptional_ot', label: 'Exceptional OT', aliases: ['exceptionalot'] },
+  { key: 'flag', label: 'Flag', aliases: ['flag'] },
   { key: 'shift_applicable', label: 'Shift Applicable', aliases: ['shiftapplicable', 'employeeshiftapplicable'] },
   { key: 'overtime_applicable', label: 'Overtime Applicable', aliases: ['overtimeapplicable'] },
   { key: 'status', label: 'Status', aliases: ['status'] },
@@ -214,7 +223,7 @@ export class OvertimeListComponent implements OnInit {
             this.employeeValue(record, ['employeecode', 'employeeid']),
           );
           const grossSalary = salaryByEmployeeCode.get(employeeCode);
-          if (grossSalary === undefined) {
+          if (grossSalary === undefined || this.hasSubmittedOvertimeRate(record)) {
             return record;
           }
 
@@ -254,10 +263,7 @@ export class OvertimeListComponent implements OnInit {
   ): ApplicationFormRecord[] {
     const neededEmployeeKeys = new Set(
       records
-        .filter((record) => {
-          const rate = Number(this.fieldValue(record, ['overtimerate']));
-          return !Number.isFinite(rate) || rate <= 0;
-        })
+        .filter((record) => !this.hasSubmittedOvertimeRate(record))
         .map((record) => this.normalizeEmployeeIdentifier(
           this.employeeValue(record, ['employeecode', 'employeeid']),
         ))
@@ -280,6 +286,15 @@ export class OvertimeListComponent implements OnInit {
       }
     }
     return [...selectedProfiles.values()];
+  }
+
+  private hasSubmittedOvertimeRate(record: OvertimeListRecord): boolean {
+    const value = this.fieldValue(record, ['overtimerate']);
+    if (value === undefined || value === null || String(value).trim() === '') {
+      return false;
+    }
+    const rate = Number(value);
+    return Number.isFinite(rate) && rate >= 0;
   }
 
   private grossSalaryByEmployeeCode(employees: ApplicationFormRecord[]): Map<string, number> {

@@ -25,6 +25,10 @@ describe('OvertimeListComponent', () => {
           employee_name: 'Ayesha Khan',
           department: 'Finance',
           overtime_date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
+          shift_id: '7',
+          total_overtime_amount: 216.35,
+          total_down_time_hours: 0,
+          total_down_time_amount: 0,
           working_hours: 8,
           hours_beyond_shift: 1.5,
           fixed_ot_hours: 1.5,
@@ -33,8 +37,10 @@ describe('OvertimeListComponent', () => {
           cpl_days_off: 0,
           shift_hours: 8,
           overtime_hours: 1.5,
+          overtime_rate: 144.23,
+          exceptional_ot: 1.5,
           status: 'Pending',
-          overtime_rate: 0,
+          flag: 1,
         },
       },
     ]));
@@ -115,11 +121,15 @@ describe('OvertimeListComponent', () => {
       .toEqual(['EMP-001', 'Ayesha Khan', '8', '1.5', '1.5', '1.5', '0', '0', '8', 'Approved', '1h 30m']);
     expect(fixture.nativeElement.querySelector('.employee-detail-panel__body').textContent).toContain('Department');
     expect(fixture.nativeElement.querySelector('.employee-detail-panel__body').textContent).toContain('Finance');
+    const submittedFields = fixture.componentInstance.detailFields(fixture.componentInstance.records()[0]);
+    expect(submittedFields.find((field) => field.key === 'total_overtime_amount')?.value).toBe('216.35');
+    expect(submittedFields.find((field) => field.key === 'shift_id')?.value).toBe('7');
+    expect(submittedFields.find((field) => field.key === 'flag')?.value).toBe('1');
     expect(fixture.componentInstance.formatRecordCell('overtime_rate', fixture.componentInstance.records()[0]))
       .toBe('144.23');
   });
 
-  it('recalculates a previously stored overtime rate from the employee gross salary', () => {
+  it('preserves the overtime rate submitted with the record', () => {
     service.fetchOvertimeList.and.returnValue(of([{
       id: 'old-rate',
       values: {
@@ -134,7 +144,7 @@ describe('OvertimeListComponent', () => {
     expect(fixture.componentInstance.formatRecordCell(
       'overtime_rate',
       fixture.componentInstance.records()[0],
-    )).toBe('144.23');
+    )).toBe('1000');
   });
 
   it('shows every Add Overtime field in the employee detail panel', () => {
@@ -142,6 +152,11 @@ describe('OvertimeListComponent', () => {
     [
     'Employee Code',
     'Employee Name',
+    'Overtime Date',
+    'Shift ID',
+    'Total Overtime Amount',
+    'Total Down Time Hours',
+    'Total Down Time Amount',
     'Department',
     'Designation',
     'Working Hours',
@@ -151,6 +166,10 @@ describe('OvertimeListComponent', () => {
     'Cumulative OT Hours',
     'CPL Hours to Cash',
     'CPL Days Off',
+    'Overtime Hours',
+    'Overtime Rate',
+    'Exceptional OT',
+    'Flag',
     'Shift Applicable',
     'Overtime Applicable',
     'Status',
