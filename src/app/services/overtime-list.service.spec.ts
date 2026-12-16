@@ -120,6 +120,8 @@ describe('OvertimeListService', () => {
       attendance_date: '2026-11-02',
       cpl_check: true,
       approved_hours: 4.033333,
+      approved_ordinary_hours: null,
+      approved_special_hours: null,
       approved_downtime_hours: 0,
       special_rate: 250,
     };

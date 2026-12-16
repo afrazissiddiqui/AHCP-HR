@@ -45,6 +45,10 @@ interface OvertimeEmployee extends ApplicationFormRecord {
   shiftHours: string | null;
   calculatedOvertimeHours: string | null;
   calculatedOvertimeAmount: number | null;
+  calculatedOrdinaryOvertimeAmount: number | null;
+  calculatedOrdinaryOvertimeHours: string | null;
+  calculatedSpecialOvertimeHours: string | null;
+  calculatedSpecialOvertimeAmount: number | null;
   calculatedDowntimeHours: string | null;
   calculatedDowntimeAmount: number | null;
   cplAvailedDays?: number;
@@ -133,6 +137,11 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   readonly pageSize = signal(25);
   readonly pageSizeOptions = [10, 25, 50, 100];
   private rosterRecords: EmployeeRosterListRecord[] = [];
+  private indexedRosterRecords: EmployeeRosterListRecord[] | null = null;
+  private readonly rosterAssignmentsByEmployeeDate = new Map<
+    string,
+    Map<string, EmployeeRosterListRecord>
+  >();
   private shiftAllocations: EmployeeShiftAllocationRecord[] = [];
   private workstations: WorkstationRecord[] = [];
   private overtimeRecords: OvertimeListRecord[] = [];
@@ -326,6 +335,10 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       shiftHours: null,
       calculatedOvertimeHours: null,
       calculatedOvertimeAmount: null,
+      calculatedOrdinaryOvertimeAmount: null,
+      calculatedOrdinaryOvertimeHours: null,
+      calculatedSpecialOvertimeHours: null,
+      calculatedSpecialOvertimeAmount: null,
       calculatedDowntimeHours: null,
       calculatedDowntimeAmount: null,
       cplAvailedDays: 0,
@@ -493,6 +506,22 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     return this.formatDuration(Math.round(totalMinutes));
   }
 
+  totalDailyApprovedOrdinaryHours(): string {
+    const totalMinutes = this.dailyDetails().reduce(
+      (total, detail) => total + this.approvedOrdinaryHoursForDetail(detail) * 60,
+      0,
+    );
+    return this.formatDuration(Math.round(totalMinutes));
+  }
+
+  totalDailyApprovedSpecialHours(): string {
+    const totalMinutes = this.dailyDetails().reduce(
+      (total, detail) => total + this.approvedSpecialHoursForDetail(detail) * 60,
+      0,
+    );
+    return this.formatDuration(Math.round(totalMinutes));
+  }
+
   totalDailyDowntimeHours(): string {
     const totalMinutes = this.dailyDetails().reduce(
       (total, detail) => total + (this.effectiveDowntimeMinutes(detail) ?? 0),
@@ -529,26 +558,37 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       return;
     }
     this.updateDailyDetail(employee, date, { cplChecked: checked });
-    this.adjustCplAvailed(employee, checked && !detail.cplChecked ? 1 : !checked && detail.cplChecked ? -1 : 0);
   }
 
   totalOvertimeAmount(employee: OvertimeEmployee): string {
+    const ordinaryAmount = this.totalOrdinaryOvertimeAmount(employee);
+    const specialAmount = this.totalSpecialOvertimeAmount(employee);
+    if (ordinaryAmount === '—' || specialAmount === '—') {
+      return '—';
+    }
+    return (Number(ordinaryAmount) + Number(specialAmount)).toFixed(2);
+  }
+
+  totalOrdinaryOvertimeAmount(employee: OvertimeEmployee): string {
     const details = this.dailyDetailsForEmployee(employee);
     if (!details?.length) {
-      return employee.calculatedOvertimeAmount === null
+      return employee.calculatedOrdinaryOvertimeAmount === null
         ? '—'
-        : employee.calculatedOvertimeAmount.toFixed(2);
+        : employee.calculatedOrdinaryOvertimeAmount.toFixed(2);
     }
 
-    let total = 0;
-    for (const detail of details) {
-      const dailyTotal = this.dailyOvertimeTotal(detail);
-      if (dailyTotal === '—') {
-        return '—';
-      }
-      total += Number(dailyTotal);
+    return this.sumDailyOvertimeAmounts(details, (detail) => this.dailyOrdinaryOvertimeTotal(detail));
+  }
+
+  totalSpecialOvertimeAmount(employee: OvertimeEmployee): string {
+    const details = this.dailyDetailsForEmployee(employee);
+    if (!details?.length) {
+      return employee.calculatedSpecialOvertimeAmount === null
+        ? '—'
+        : employee.calculatedSpecialOvertimeAmount.toFixed(2);
     }
-    return total.toFixed(2);
+
+    return this.sumDailyOvertimeAmounts(details, (detail) => this.dailySpecialOvertimeTotal(detail));
   }
 
   hoursBeyondShift(employee: OvertimeEmployee): number {
@@ -583,20 +623,6 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   cplAvailed(employee: OvertimeEmployee): string {
     const availedDays = employee.cplAvailedDays ?? 0;
     return availedDays ? String(availedDays) : '—';
-  }
-
-  private adjustCplAvailed(employee: OvertimeEmployee, adjustment: number): void {
-    if (adjustment === 0) {
-      return;
-    }
-    this.employees.update((employees) => employees.map((item) =>
-      this.employeeKey(item) === this.employeeKey(employee)
-        ? {
-            ...item,
-            cplAvailedDays: Math.max(0, (item.cplAvailedDays ?? 0) + adjustment),
-          }
-        : item,
-    ));
   }
 
   maxCplDaysOff(employee: OvertimeEmployee): number {
@@ -714,15 +740,101 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     return this.effectiveOvertimeMinutes(detail) / 60;
   }
 
+  approvedOrdinaryHoursValue(detail: DailyOvertimeDetail): string {
+    if (detail.specialRate.trim()) {
+      return '';
+    }
+    return detail.approvedHours.trim()
+      ? detail.approvedHours
+      : this.approvedHoursPlaceholder(detail);
+  }
+
+  approvedSpecialHoursValue(detail: DailyOvertimeDetail): string {
+    if (!detail.specialRate.trim()) {
+      return '0';
+    }
+    return detail.approvedHours.trim()
+      ? detail.approvedHours
+      : this.approvedHoursPlaceholder(detail);
+  }
+
+  totalDailyOrdinaryOvertimeAmount(): string {
+    return this.sumDailyOvertimeAmounts(
+      this.dailyDetails(),
+      (detail) => this.dailyOrdinaryOvertimeTotal(detail),
+    );
+  }
+
+  totalDailySpecialOvertimeAmount(): string {
+    return this.sumDailyOvertimeAmounts(
+      this.dailyDetails(),
+      (detail) => this.dailySpecialOvertimeTotal(detail),
+    );
+  }
+
+  dailyOrdinaryOvertimeTotal(detail: DailyOvertimeDetail): string {
+    return this.overtimeAmount(
+      this.approvedOrdinaryHoursForDetail(detail),
+      detail.regularRate,
+    );
+  }
+
+  dailySpecialOvertimeTotal(detail: DailyOvertimeDetail): string {
+    const specialRate = detail.specialRate.trim() ? Number(detail.specialRate) : null;
+    return this.overtimeAmount(
+      this.approvedSpecialHoursForDetail(detail),
+      specialRate,
+    );
+  }
+
   dailyOvertimeTotal(detail: DailyOvertimeDetail): string {
-    const rate = detail.specialRate.trim()
-      ? Number(detail.specialRate)
-      : detail.regularRate;
-    const approvedHours = this.approvedHoursForDetail(detail);
+    const ordinaryTotal = this.dailyOrdinaryOvertimeTotal(detail);
+    const specialTotal = this.dailySpecialOvertimeTotal(detail);
+    if (ordinaryTotal === '—' || specialTotal === '—') {
+      return '—';
+    }
+    return (Number(ordinaryTotal) + Number(specialTotal)).toFixed(2);
+  }
+
+  private approvedOrdinaryHoursForDetail(detail: DailyOvertimeDetail): number {
+    if (detail.specialRate.trim()) {
+      return 0;
+    }
+    if (detail.approvedHours.trim()) {
+      return this.nonNegativeHours(detail.approvedHours);
+    }
+    return this.approvedHoursForDetail(detail);
+  }
+
+  private approvedSpecialHoursForDetail(detail: DailyOvertimeDetail): number {
+    return detail.specialRate.trim() ? this.approvedHoursForDetail(detail) : 0;
+  }
+
+  private nonNegativeHours(value: string): number {
+    const hours = Number(value);
+    return Number.isFinite(hours) && hours >= 0 ? hours : 0;
+  }
+
+  private overtimeAmount(approvedHours: number, rate: number | null): string {
     if (rate === null || !Number.isFinite(rate) || rate < 0) {
       return approvedHours === 0 ? '0.00' : '—';
     }
     return (approvedHours * rate).toFixed(2);
+  }
+
+  private sumDailyOvertimeAmounts(
+    details: DailyOvertimeDetail[],
+    getAmount: (detail: DailyOvertimeDetail) => string,
+  ): string {
+    let total = 0;
+    for (const detail of details) {
+      const amount = getAmount(detail);
+      if (amount === '—') {
+        return '—';
+      }
+      total += Number(amount);
+    }
+    return total.toFixed(2);
   }
 
   dailyDowntimeTotal(detail: DailyOvertimeDetail): string {
@@ -755,9 +867,6 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       specialRate,
       cplChecked: specialRate ? false : detail?.cplChecked,
     });
-    if (specialRate && detail?.cplChecked) {
-      this.adjustCplAvailed(employee, -1);
-    }
   }
 
   hasOvertimeHours(employee: OvertimeEmployee): boolean {
@@ -1092,6 +1201,10 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
             shiftHours: null,
             calculatedOvertimeHours: null,
             calculatedOvertimeAmount: null,
+            calculatedOrdinaryOvertimeAmount: null,
+            calculatedOrdinaryOvertimeHours: null,
+            calculatedSpecialOvertimeHours: null,
+            calculatedSpecialOvertimeAmount: null,
             calculatedDowntimeHours: null,
             calculatedDowntimeAmount: null,
             cplAvailedDays: 0,
@@ -1220,6 +1333,7 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       ),
     }).pipe(
       map(({ attendance, savedDetails }) => {
+        const attendanceByEmployeeDate = this.indexAttendanceByEmployeeDate(attendance);
         const savedDetailsByEmployee = new Map<string, Record<string, unknown>[]>();
         for (const savedDetail of savedDetails) {
           const employeeCode = this.savedDailyDetailValue(savedDetail, 'employee_code', 'employeecode');
@@ -1233,15 +1347,17 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
         }
 
         return employees.map((employee) => {
-          const details = this.calculateDailyDetails(employee, attendance, fromDate, toDate)
-            .map((detail) => this.mergeSavedDailyDetail(
-              detail,
-              savedDetailsByEmployee.get(this.normalizeEmployeeKey(employee.EmployeeCode)) ?? [],
-            ));
+          const employeeAttendance = attendanceByEmployeeDate.get(
+            employee.EmployeeCode.trim().toLocaleLowerCase(),
+          ) ?? new Map<string, AttendanceDailyRecord>();
+          const details = this.mergeSavedDailyDetails(
+            this.calculateDailyDetails(employee, employeeAttendance, fromDate, toDate),
+            savedDetailsByEmployee.get(this.normalizeEmployeeKey(employee.EmployeeCode)) ?? [],
+          );
           this.dailyDetailsCache.set(`${month}|${this.employeeKey(employee)}`, details);
           return {
             employee,
-            ...this.calculateMonthlyHours(employee, attendance, fromDate, toDate),
+            ...this.calculateMonthlyHours(employee, employeeAttendance, fromDate, toDate),
             ...(details.length ? this.calculateDailyOverrideMetrics(details) : {}),
           };
         });
@@ -1257,6 +1373,10 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
           shiftHours: null,
           calculatedOvertimeHours: null,
           calculatedOvertimeAmount: null,
+          calculatedOrdinaryOvertimeAmount: null,
+          calculatedOrdinaryOvertimeHours: null,
+          calculatedSpecialOvertimeHours: null,
+          calculatedSpecialOvertimeAmount: null,
           calculatedDowntimeHours: null,
           calculatedDowntimeAmount: null,
           cplAvailedDays: 0,
@@ -1304,14 +1424,18 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       fromDate,
       toDate,
     ).pipe(
-      map((attendance) => this.calculateDailyDetails(employee, attendance, fromDate, toDate)),
+      map((attendance) => {
+        const attendanceByEmployeeDate = this.indexAttendanceByEmployeeDate(attendance);
+        const employeeAttendance = attendanceByEmployeeDate.get(
+          employee.EmployeeCode.trim().toLocaleLowerCase(),
+        ) ?? new Map<string, AttendanceDailyRecord>();
+        return this.calculateDailyDetails(employee, employeeAttendance, fromDate, toDate);
+      }),
       switchMap((details) => this.overtimeListService.fetchOvertimeDailyDetailList({
         month,
         employee_code: employee.EmployeeCode,
       }).pipe(
-        map((savedDetails) => details
-          .map((detail) => this.mergeSavedDailyDetail(detail, savedDetails))
-          .sort((left, right) => left.date.localeCompare(right.date))),
+        map((savedDetails) => this.mergeSavedDailyDetails(details, savedDetails)),
       )),
       finalize(() => {
         if (requestId === this.dailyDetailsRequestId) {
@@ -1350,7 +1474,10 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   private updateDailyDetail(
     employee: OvertimeEmployee,
     date: string,
-    changes: Partial<Pick<DailyOvertimeDetail, 'approvedHours' | 'approvedDowntimeHours' | 'specialRate' | 'cplChecked'>>,
+    changes: Partial<Pick<DailyOvertimeDetail,
+      'approvedHours' |
+      'approvedDowntimeHours' | 'specialRate' | 'cplChecked'
+    >>,
   ): void {
     const employeeKey = this.employeeKey(employee);
     const cacheKey = `${this.selectedMonth()}|${employeeKey}`;
@@ -1367,24 +1494,40 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       this.dailyDetails.set(updatedDetails);
     }
     if (updatedDetail) {
+      this.updateDailyOverrideMetrics(employee, updatedDetails);
       this.scheduleDailyDetailSave(employee, updatedDetail);
     }
     this.scheduleDraftSave();
   }
 
+  private mergeSavedDailyDetails(
+    details: DailyOvertimeDetail[],
+    savedDetails: Record<string, unknown>[],
+  ): DailyOvertimeDetail[] {
+    const savedByDate = new Map<string, Record<string, unknown>>();
+    let hasDatedDetails = false;
+    for (const saved of savedDetails) {
+      const savedDate = this.savedDailyDetailValue(saved, 'attendance_date', 'attendancedate');
+      if (savedDate === undefined) {
+        continue;
+      }
+      hasDatedDetails = true;
+      const date = this.apiInputValue(savedDate).slice(0, 10);
+      if (!savedByDate.has(date)) {
+        savedByDate.set(date, saved);
+      }
+    }
+
+    const fallback = hasDatedDetails ? undefined : savedDetails[0];
+    return details.map((detail) =>
+      this.mergeSavedDailyDetail(detail, savedByDate.get(detail.date) ?? fallback),
+    );
+  }
+
   private mergeSavedDailyDetail(
     detail: DailyOvertimeDetail,
-    savedDetails: Record<string, unknown>[],
+    saved: Record<string, unknown> | undefined,
   ): DailyOvertimeDetail {
-    const datedDetails = savedDetails.filter((row) =>
-      this.savedDailyDetailValue(row, 'attendance_date', 'attendancedate') !== undefined,
-    );
-    const saved = datedDetails.length
-      ? datedDetails.find((row) => {
-          const savedDate = this.savedDailyDetailValue(row, 'attendance_date', 'attendancedate');
-          return this.apiInputValue(savedDate).slice(0, 10) === detail.date;
-        })
-      : savedDetails[0];
     if (!saved) {
       return detail;
     }
@@ -1413,23 +1556,43 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   ): Pick<
     OvertimeEmployee,
     'calculatedOvertimeHours' | 'calculatedOvertimeAmount' |
+    'calculatedOrdinaryOvertimeAmount' |
+    'calculatedOrdinaryOvertimeHours' | 'calculatedSpecialOvertimeHours' |
+    'calculatedSpecialOvertimeAmount' |
     'calculatedDowntimeHours' | 'calculatedDowntimeAmount' | 'cplAvailedDays'
   > {
     let overtimeMinutes = 0;
-    let overtimeAmount = 0;
+    let ordinaryOvertimeMinutes = 0;
+    let specialOvertimeMinutes = 0;
+    let ordinaryOvertimeAmount = 0;
+    let specialOvertimeAmount = 0;
     let downtimeMinutes = 0;
     let downtimeAmount = 0;
-    let overtimeAmountAvailable = true;
+    let ordinaryOvertimeAmountAvailable = true;
+    let specialOvertimeAmountAvailable = true;
     let downtimeAmountAvailable = true;
     let downtimeHoursAvailable = true;
 
     for (const detail of details) {
-      overtimeMinutes += this.approvedHoursForDetail(detail) * 60;
-      const dailyOvertimeAmount = this.dailyOvertimeTotal(detail);
-      if (dailyOvertimeAmount === '—') {
-        overtimeAmountAvailable = false;
+      const approvedMinutes = this.approvedHoursForDetail(detail) * 60;
+      overtimeMinutes += approvedMinutes;
+      if (detail.specialRate.trim()) {
+        specialOvertimeMinutes += approvedMinutes;
       } else {
-        overtimeAmount += Number(dailyOvertimeAmount);
+        ordinaryOvertimeMinutes += approvedMinutes;
+      }
+
+      const dailyOrdinaryOvertimeAmount = this.dailyOrdinaryOvertimeTotal(detail);
+      if (dailyOrdinaryOvertimeAmount === '—') {
+        ordinaryOvertimeAmountAvailable = false;
+      } else {
+        ordinaryOvertimeAmount += Number(dailyOrdinaryOvertimeAmount);
+      }
+      const dailySpecialOvertimeAmount = this.dailySpecialOvertimeTotal(detail);
+      if (dailySpecialOvertimeAmount === '—') {
+        specialOvertimeAmountAvailable = false;
+      } else {
+        specialOvertimeAmount += Number(dailySpecialOvertimeAmount);
       }
 
       const approvedDowntimeMinutes = this.approvedDowntimeMinutesForDetail(detail);
@@ -1448,7 +1611,17 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
 
     return {
       calculatedOvertimeHours: this.formatDuration(Math.round(overtimeMinutes)),
-      calculatedOvertimeAmount: overtimeAmountAvailable ? roundPayrollAmount(overtimeAmount) : null,
+      calculatedOvertimeAmount: ordinaryOvertimeAmountAvailable && specialOvertimeAmountAvailable
+        ? roundPayrollAmount(ordinaryOvertimeAmount + specialOvertimeAmount)
+        : null,
+      calculatedOrdinaryOvertimeAmount: ordinaryOvertimeAmountAvailable
+        ? roundPayrollAmount(ordinaryOvertimeAmount)
+        : null,
+      calculatedOrdinaryOvertimeHours: this.formatDuration(Math.round(ordinaryOvertimeMinutes)),
+      calculatedSpecialOvertimeHours: this.formatDuration(Math.round(specialOvertimeMinutes)),
+      calculatedSpecialOvertimeAmount: specialOvertimeAmountAvailable
+        ? roundPayrollAmount(specialOvertimeAmount)
+        : null,
       calculatedDowntimeHours: downtimeHoursAvailable
         ? this.formatDuration(Math.round(downtimeMinutes))
         : null,
@@ -1485,6 +1658,13 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       (typeof value === 'string' && ['1', 'true', 'yes'].includes(value.trim().toLocaleLowerCase()));
   }
 
+  private approvedOrdinaryHoursSaveValue(detail: DailyOvertimeDetail): number | null {
+    if (detail.specialRate.trim()) {
+      return null;
+    }
+    return this.approvedHoursForDetail(detail);
+  }
+
   private scheduleDailyDetailSave(employee: OvertimeEmployee, detail: DailyOvertimeDetail): void {
     const key = `${this.employeeKey(employee)}|${detail.date}`;
     const existingTimer = this.dailySaveTimers.get(key);
@@ -1499,6 +1679,8 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       attendance_date: detail.date,
       cpl_check: !!detail.cplChecked,
       approved_hours: this.approvedHoursForDetail(detail),
+      approved_ordinary_hours: this.approvedOrdinaryHoursSaveValue(detail),
+      approved_special_hours: this.approvedSpecialHoursForDetail(detail),
       approved_downtime_hours: (approvedDowntimeMinutes ?? 0) / 60,
       special_rate: specialRate !== null && Number.isFinite(specialRate) ? specialRate : null,
     };
@@ -1617,23 +1799,16 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
 
   private calculateDailyDetails(
     employee: OvertimeEmployee,
-    attendanceByEmployeeDay: Map<string, AttendanceDailyRecord>,
+    employeeAttendance: Map<string, AttendanceDailyRecord>,
     fromDate: string,
     toDate: string,
   ): DailyOvertimeDetail[] {
     const employeeCode = this.normalizeEmployeeKey(employee.EmployeeCode);
     const shiftsByDate = this.rosterShiftsByDate(employeeCode, fromDate, toDate);
 
-    const attendanceByDate = new Map<string, AttendanceDailyRecord>();
-    const attendanceKey = `${employee.EmployeeCode.trim().toLocaleLowerCase()}|`;
-    for (const [key, attendance] of attendanceByEmployeeDay) {
-      if (key.startsWith(attendanceKey)) {
-        const date = this.dateValue(attendance.AttendanceDate);
-        if (date >= fromDate && date <= toDate && date) {
-          attendanceByDate.set(date, attendance);
-        }
-      }
-    }
+    const attendanceByDate = new Map([...employeeAttendance].filter(([date]) =>
+      date >= fromDate && date <= toDate,
+    ));
 
     const dates = [...new Set([...shiftsByDate.keys(), ...attendanceByDate.keys()])].sort();
     const daysInMonth = Number(toDate.slice(-2));
@@ -1669,6 +1844,32 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     });
   }
 
+  private indexAttendanceByEmployeeDate(
+    attendanceByEmployeeDay: Map<string, AttendanceDailyRecord>,
+  ): Map<string, Map<string, AttendanceDailyRecord>> {
+    const indexedAttendance = new Map<string, Map<string, AttendanceDailyRecord>>();
+    for (const [key, attendance] of attendanceByEmployeeDay) {
+      const separatorIndex = key.lastIndexOf('|');
+      if (separatorIndex < 1) {
+        continue;
+      }
+
+      const employeeKey = key.slice(0, separatorIndex).trim().toLocaleLowerCase();
+      const date = this.dateValue(attendance.AttendanceDate);
+      if (!employeeKey || !date) {
+        continue;
+      }
+
+      let employeeAttendance = indexedAttendance.get(employeeKey);
+      if (!employeeAttendance) {
+        employeeAttendance = new Map<string, AttendanceDailyRecord>();
+        indexedAttendance.set(employeeKey, employeeAttendance);
+      }
+      employeeAttendance.set(date, attendance);
+    }
+    return indexedAttendance;
+  }
+
   private optionalNonNegativeValue(value: string | number | null): string {
     if (value === null || String(value).trim() === '') {
       return '';
@@ -1699,13 +1900,15 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
 
   private calculateMonthlyHours(
     employee: OvertimeEmployee,
-    attendanceByEmployeeDay: Map<string, AttendanceDailyRecord>,
+    employeeAttendance: Map<string, AttendanceDailyRecord>,
     fromDate: string,
     toDate: string,
   ): Pick<
     OvertimeEmployee,
     'workingHours' | 'shiftHours' | 'calculatedOvertimeHours' | 'calculatedOvertimeAmount' |
-    'calculatedDowntimeHours' | 'calculatedDowntimeAmount'
+    'calculatedOrdinaryOvertimeAmount' |
+    'calculatedOrdinaryOvertimeHours' | 'calculatedSpecialOvertimeHours' |
+    'calculatedSpecialOvertimeAmount' | 'calculatedDowntimeHours' | 'calculatedDowntimeAmount'
   > {
     let totalWorkingMinutes = 0;
     let totalShiftMinutes = 0;
@@ -1717,17 +1920,11 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     let hasShiftHours = false;
     let overtimeAmountAvailable = true;
     let downtimeAmountAvailable = true;
-    const employeeAttendanceKey = `${employee.EmployeeCode.trim().toLocaleLowerCase()}|`;
-
     const employeeCode = this.normalizeEmployeeKey(employee.EmployeeCode);
     const daysInMonth = Number(toDate.slice(-2));
     const shiftsByDate = this.rosterShiftsByDate(employeeCode, fromDate, toDate);
 
-    for (const [key, attendance] of attendanceByEmployeeDay) {
-      if (!key.startsWith(employeeAttendanceKey)) {
-        continue;
-      }
-      const date = attendance.AttendanceDate;
+    for (const [date, attendance] of employeeAttendance) {
       if (date < fromDate || date > toDate) {
         continue;
       }
@@ -1780,6 +1977,16 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       calculatedOvertimeAmount: hasAttendance && hasShiftHours && overtimeAmountAvailable
         ? roundPayrollAmount(totalOvertimeAmount)
         : null,
+      calculatedOrdinaryOvertimeAmount: hasAttendance && hasShiftHours && overtimeAmountAvailable
+        ? roundPayrollAmount(totalOvertimeAmount)
+        : null,
+      calculatedOrdinaryOvertimeHours: hasAttendance && hasShiftHours
+        ? this.formatDuration(totalOvertimeMinutes)
+        : null,
+      calculatedSpecialOvertimeHours: hasAttendance && hasShiftHours
+        ? this.formatDuration(0)
+        : null,
+      calculatedSpecialOvertimeAmount: hasAttendance && hasShiftHours ? 0 : null,
       calculatedDowntimeHours: hasAttendance && hasShiftHours
         ? this.formatDuration(totalDowntimeMinutes)
         : null,
@@ -1867,26 +2074,41 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     fromDate: string,
     toDate: string,
   ): Map<string, string> {
-    const latestAssignments = new Map<string, EmployeeRosterListRecord>();
-    for (const assignment of this.rosterRecords) {
-      if (this.normalizeEmployeeKey(assignment.employee_id) !== employeeCode) {
-        continue;
-      }
+    if (this.indexedRosterRecords !== this.rosterRecords) {
+      this.rosterAssignmentsByEmployeeDate.clear();
+      for (const assignment of this.rosterRecords) {
+        const employeeKey = this.normalizeEmployeeKey(assignment.employee_id);
+        const date = this.dateValue(assignment.shift_date);
+        if (!employeeKey || !date) {
+          continue;
+        }
 
-      const date = this.dateValue(assignment.shift_date);
-      if (!date || date < fromDate || date > toDate) {
-        continue;
-      }
+        let assignmentsByDate = this.rosterAssignmentsByEmployeeDate.get(employeeKey);
+        if (!assignmentsByDate) {
+          assignmentsByDate = new Map<string, EmployeeRosterListRecord>();
+          this.rosterAssignmentsByEmployeeDate.set(employeeKey, assignmentsByDate);
+        }
 
-      const current = latestAssignments.get(date);
-      if (!current || this.compareRosterRecordVersion(current, assignment) <= 0) {
-        latestAssignments.set(date, assignment);
+        const current = assignmentsByDate.get(date);
+        if (!current || this.compareRosterRecordVersion(current, assignment) <= 0) {
+          assignmentsByDate.set(date, assignment);
+        }
       }
+      this.indexedRosterRecords = this.rosterRecords;
     }
 
-    return new Map(
-      Array.from(latestAssignments, ([date, assignment]) => [date, assignment.shift]),
-    );
+    const assignmentsByDate = this.rosterAssignmentsByEmployeeDate.get(employeeCode);
+    if (!assignmentsByDate) {
+      return new Map<string, string>();
+    }
+
+    const shiftsByDate = new Map<string, string>();
+    for (const [date, assignment] of assignmentsByDate) {
+      if (date >= fromDate && date <= toDate) {
+        shiftsByDate.set(date, assignment.shift);
+      }
+    }
+    return shiftsByDate;
   }
 
   private compareRosterRecordVersion(

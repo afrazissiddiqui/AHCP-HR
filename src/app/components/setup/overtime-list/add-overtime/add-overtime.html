@@ -100,8 +100,12 @@
             <th scope="col">CPL Availed</th>
             <th scope="col">Shift Hours</th>
             <th scope="col">Hours Beyond Shift</th>
+            <th scope="col">Total Ordinary Hours</th>
+            <th scope="col">Total Special Hours</th>
             <th scope="col">Total Downtime</th>
-            <th scope="col">Total Overtime</th>
+            <th scope="col">Total Ordinary Overtime</th>
+            <th scope="col">Total Special Overtime</th>
+            <th scope="col">Total Overtime Amount</th>
             <th scope="col">Fixed OT Hours</th>
             <th scope="col" class="add-overtime-additional-heading">Cumulative OT Hours</th>
             <th scope="col" class="add-overtime-cpl-heading">
@@ -119,11 +123,11 @@
         <tbody>
           @if (loading()) {
             <tr>
-              <td colspan="17" class="add-overtime-empty">Loading eligible employees...</td>
+              <td colspan="21" class="add-overtime-empty">Loading eligible employees...</td>
             </tr>
           } @else if (!filteredEmployees().length) {
             <tr>
-              <td colspan="17" class="add-overtime-empty">
+              <td colspan="21" class="add-overtime-empty">
                 {{ searchText().trim() || selectedDepartment() ? 'No employees match your filters.' : 'No eligible employees to display.' }}
               </td>
             </tr>
@@ -155,7 +159,11 @@
                 <td>{{ cplAvailed(employee) }}</td>
                 <td>{{ employee.shiftHours || '—' }}</td>
                 <td>{{ overtimeHours(employee) }}</td>
+                <td>{{ employee.calculatedOrdinaryOvertimeHours || '—' }}</td>
+                <td>{{ employee.calculatedSpecialOvertimeHours || '—' }}</td>
                 <td>{{ totalDowntimeAmount(employee) }}</td>
+                <td>{{ totalOrdinaryOvertimeAmount(employee) }}</td>
+                <td>{{ totalSpecialOvertimeAmount(employee) }}</td>
                 <td>{{ totalOvertimeAmount(employee) }}</td>
                 <td class="add-overtime-calculated-value">{{ formatOvertimeValue(hoursBeyondShift(employee)) }}</td>
                 <td class="add-overtime-calculated-value add-overtime-additional-value">{{ formatOvertimeValue(cumulativeOTHours(employee)) }}</td>
@@ -286,12 +294,15 @@
                     <th scope="col">CPL Check</th>
                     <th scope="col">Overtime</th>
                     <th scope="col">Approved hours</th>
+                    <th scope="col">Approved Ordinary Hours</th>
+                    <th scope="col">Approved Special Hours</th>
                     <th scope="col">Downtime</th>
                     <th scope="col">Approved down time Hours</th>
                     <th scope="col">Downtime Rate</th>
                     <th scope="col">Regular Rate</th>
                     <th scope="col">Special Rate</th>
-                    <th scope="col">Total Overtime</th>
+                    <th scope="col">Total Ordinary Overtime</th>
+                    <th scope="col">Total Special Overtime</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -332,6 +343,30 @@
                           name="approved-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
                         />
                       </td>
+                      <td>
+                        <input
+                          class="add-overtime-daily-input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="approvedOrdinaryHoursValue(detail)"
+                          readonly
+                          [attr.aria-label]="'Approved Ordinary Hours for ' + employee.EmployeeName + ' on ' + detail.date"
+                          name="approved-ordinary-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          class="add-overtime-daily-input"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          [ngModel]="approvedSpecialHoursValue(detail)"
+                          readonly
+                          [attr.aria-label]="'Approved Special Hours for ' + employee.EmployeeName + ' on ' + detail.date"
+                          name="approved-special-hours-{{ employeeKey(employee) }}-{{ detail.date }}"
+                        />
+                      </td>
                       <td>{{ effectiveDowntimeHours(detail) }}</td>
                       <td>
                         <input
@@ -360,14 +395,21 @@
                           name="special-rate-{{ employeeKey(employee) }}-{{ detail.date }}"
                         />
                       </td>
-                      <td>{{ dailyOvertimeTotal(detail) }}</td>
+                      <td>{{ dailyOrdinaryOvertimeTotal(detail) }}</td>
+                      <td>{{ dailySpecialOvertimeTotal(detail) }}</td>
                     </tr>
                   }
                 </tbody>
                 <tfoot>
                   <tr class="add-overtime-daily-total">
-                    <th scope="row" colspan="14">Total Overtime</th>
-                    <td>{{ totalOvertimeAmount(employee) }}</td>
+                    <th scope="row" colspan="16">Total Ordinary Overtime</th>
+                    <td>{{ totalDailyOrdinaryOvertimeAmount() }}</td>
+                    <td></td>
+                  </tr>
+                  <tr class="add-overtime-daily-total">
+                    <th scope="row" colspan="16">Total Special Overtime</th>
+                    <td></td>
+                    <td>{{ totalDailySpecialOvertimeAmount() }}</td>
                   </tr>
                   <tr class="add-overtime-daily-hours-total">
                     <th scope="row">Total</th>
@@ -379,12 +421,15 @@
                     <td></td>
                     <td>{{ totalDailyOvertimeHours() }}</td>
                     <td>{{ totalDailyApprovedHours() }}</td>
+                    <td>{{ totalDailyApprovedOrdinaryHours() }}</td>
+                    <td>{{ totalDailyApprovedSpecialHours() }}</td>
                     <td>{{ totalDailyDowntimeHours() }}</td>
                     <td>{{ totalDailyApprovedDowntimeHours() }}</td>
                     <td></td>
                     <td></td>
                     <td></td>
                     <td></td>
+                    <td>{{ totalDailySpecialOvertimeAmount() }}</td>
                   </tr>
                 </tfoot>
               </table>

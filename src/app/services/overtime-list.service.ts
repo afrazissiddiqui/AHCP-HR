@@ -34,6 +34,8 @@ export interface OvertimeDailyDetailSavePayload {
   attendance_date: string;
   cpl_check: boolean;
   approved_hours: number;
+  approved_ordinary_hours: number | null;
+  approved_special_hours: number | null;
   approved_downtime_hours: number;
   special_rate: number | null;
 }

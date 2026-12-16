@@ -142,6 +142,10 @@ describe('AddOvertimeComponent', () => {
     expect(attendanceService.fetchEmployeeRosterAttendance).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Ayesha Khan');
     expect(fixture.nativeElement.textContent).toContain('Hours Beyond Shift');
+    expect(fixture.nativeElement.textContent).toContain('Total Ordinary Hours');
+    expect(fixture.nativeElement.textContent).toContain('Total Special Hours');
+    expect(fixture.nativeElement.textContent).toContain('Total Overtime Amount');
+    expect(fixture.nativeElement.textContent).toContain('Total Special Overtime');
   });
 
   it('shows a success alert when saving daily overtime details', () => {
@@ -259,12 +263,15 @@ describe('AddOvertimeComponent', () => {
     expect(component.totalDowntimeAmount(employee)).toBe('144.23');
     expect(component.totalOvertimeAmount(employee)).toBe('288.46');
     expect(fixture.nativeElement.textContent).toContain('Approved hours');
+    expect(fixture.nativeElement.textContent).toContain('Approved Ordinary Hours');
+    expect(fixture.nativeElement.textContent).toContain('Approved Special Hours');
     expect(fixture.nativeElement.textContent).toContain('Downtime');
     expect(fixture.nativeElement.textContent).toContain('Approved down time Hours');
     expect(fixture.nativeElement.textContent).toContain('Downtime Rate');
     expect(fixture.nativeElement.textContent).toContain('Regular Rate');
     expect(fixture.nativeElement.textContent).toContain('Special Rate');
-    expect(fixture.nativeElement.textContent).toContain('Total Overtime');
+    expect(fixture.nativeElement.textContent).toContain('Total Ordinary Overtime');
+    expect(fixture.nativeElement.textContent).toContain('Total Special Overtime');
     expect(fixture.nativeElement.textContent).toContain('144.23');
     expect(fixture.nativeElement.textContent).toContain('144.23');
     expect(fixture.nativeElement.textContent).toContain('288.46');
@@ -274,12 +281,15 @@ describe('AddOvertimeComponent', () => {
     expect(dailyRows).toHaveSize(2);
     expect(dailyRows[1].cells[6].textContent?.trim()).toBe('0h');
     expect(dailyRows[1].cells[8].textContent?.trim()).toBe('1h');
-    expect(dailyRows[1].cells[10].textContent?.trim()).toBe('144.23');
-    const dailyTotal = fixture.nativeElement.querySelector(
-      '.add-overtime-daily-details tfoot tr',
-    ) as HTMLTableRowElement;
-    expect(dailyTotal.cells[0].textContent?.trim()).toBe('Total Overtime');
-    expect(dailyTotal.cells[1].textContent?.trim()).toBe('288.46');
+    expect(dailyRows[1].cells[16].textContent?.trim()).toBe('144.23');
+    expect(dailyRows[1].cells[17].textContent?.trim()).toBe('0.00');
+    const dailyTotals = fixture.nativeElement.querySelectorAll(
+      '.add-overtime-daily-details tfoot tr.add-overtime-daily-total',
+    ) as NodeListOf<HTMLTableRowElement>;
+    expect(dailyTotals[0].cells[0].textContent?.trim()).toBe('Total Ordinary Overtime');
+    expect(dailyTotals[0].cells[1].textContent?.trim()).toBe('288.46');
+    expect(dailyTotals[1].cells[0].textContent?.trim()).toBe('Total Special Overtime');
+    expect(dailyTotals[1].cells[2].textContent?.trim()).toBe('0.00');
     const dailyHoursTotal = fixture.nativeElement.querySelector(
       '.add-overtime-daily-hours-total',
     ) as HTMLTableRowElement;
@@ -288,8 +298,25 @@ describe('AddOvertimeComponent', () => {
     expect(dailyHoursTotal.cells[5].textContent?.trim()).toBe('17h');
     expect(dailyHoursTotal.cells[7].textContent?.trim()).toBe('2h');
     expect(dailyHoursTotal.cells[8].textContent?.trim()).toBe('2h');
-    expect(dailyHoursTotal.cells[9].textContent?.trim()).toBe('1h');
-    expect(dailyHoursTotal.cells[10].textContent?.trim()).toBe('1h');
+    expect(dailyHoursTotal.cells[9].textContent?.trim()).toBe('2h');
+    expect(dailyHoursTotal.cells[10].textContent?.trim()).toBe('0h');
+    expect(dailyHoursTotal.cells[11].textContent?.trim()).toBe('1h');
+    expect(dailyHoursTotal.cells[12].textContent?.trim()).toBe('1h');
+    expect(dailyHoursTotal.cells[17].textContent?.trim()).toBe('0.00');
+
+    const approvedHoursInput = fixture.nativeElement.querySelector(
+      '[name="approved-hours-EMP-001-2026-10-12"]',
+    ) as HTMLInputElement;
+    const approvedOrdinaryInput = fixture.nativeElement.querySelector(
+      '[name="approved-ordinary-hours-EMP-001-2026-10-12"]',
+    ) as HTMLInputElement;
+    const approvedSpecialInput = fixture.nativeElement.querySelector(
+      '[name="approved-special-hours-EMP-001-2026-10-12"]',
+    ) as HTMLInputElement;
+    expect(approvedOrdinaryInput.readOnly).toBeTrue();
+    expect(approvedOrdinaryInput.value).toBe(approvedHoursInput.placeholder);
+    expect(approvedSpecialInput.readOnly).toBeTrue();
+    expect(approvedSpecialInput.value).toBe('0');
 
     component.onApprovedDowntimeHoursChange(employee, '2026-10-13', '0.5');
     fixture.detectChanges();
@@ -300,9 +327,13 @@ describe('AddOvertimeComponent', () => {
     expect(approvedDowntimeInput.value).toBe('0.5');
 
     component.onApprovedHoursChange(employee, '2026-10-12', '3.5');
+    fixture.detectChanges();
+    expect(approvedOrdinaryInput.value).toBe('3.5');
     component.onSpecialRateChange(employee, '2026-10-12', '200');
     fixture.detectChanges();
 
+    expect(approvedOrdinaryInput.value).toBe('');
+    expect(approvedSpecialInput.value).toBe('3.5');
     expect(component.overtimeHours(employee)).toBe('3h 30m');
     expect(component.totalOvertimeAmount(employee)).toBe('700.00');
     expect(fixture.nativeElement.textContent).toContain('700.00');
@@ -311,6 +342,7 @@ describe('AddOvertimeComponent', () => {
     expect(component.overtimeHours(employee)).toBe('2h');
     component.onSpecialRateChange(employee, '2026-10-12', null);
     fixture.detectChanges();
+    expect(approvedSpecialInput.value).toBe('0');
     expect(component.totalOvertimeAmount(employee)).toBe('288.46');
     expect(fixture.nativeElement.textContent).toContain('288.46');
 
@@ -376,6 +408,7 @@ describe('AddOvertimeComponent', () => {
         attendance_date: '2026-10-12',
         cpl_check: false,
         approved_hours: 1.25,
+        approved_special_hours: 0.5,
         approved_downtime_hours: 0.5,
         special_rate: 250,
       }]));
@@ -383,6 +416,17 @@ describe('AddOvertimeComponent', () => {
       component.onMonthChange('2026-10');
       expect(component.overtimeHours(employee)).toBe('1h 15m');
       expect(component.totalOvertimeAmount(employee)).toBe('312.50');
+      expect(component.totalOrdinaryOvertimeAmount(employee)).toBe('0.00');
+      expect(component.totalSpecialOvertimeAmount(employee)).toBe('312.50');
+      expect(component.employees()[0].calculatedOrdinaryOvertimeHours).toBe('0h');
+      expect(component.employees()[0].calculatedSpecialOvertimeHours).toBe('1h 15m');
+      expect(component.employees()[0].calculatedSpecialOvertimeAmount).toBe(312.5);
+      const dailyDetail = component.dailyDetails().find((detail) => detail.date === '2026-10-12');
+      expect(dailyDetail).toBeDefined();
+      expect(component.dailyOrdinaryOvertimeTotal(dailyDetail!)).toBe('0.00');
+      expect(component.dailySpecialOvertimeTotal(dailyDetail!)).toBe('312.50');
+      expect(component.totalDailyOrdinaryOvertimeAmount()).toBe('0.00');
+      expect(component.totalDailySpecialOvertimeAmount()).toBe('312.50');
       expect(component.totalDowntimeAmount(employee)).toBe('72.12');
       expect(component.cplAvailed(component.employees()[0])).toBe('1');
       component.toggleDailyDetails(employee);
@@ -400,10 +444,20 @@ describe('AddOvertimeComponent', () => {
       expect(component.totalDowntimeAmount(employee)).toBe('72.12');
       expect(component.cplAvailed(component.employees()[0])).toBe('1');
       expect(component.employees()[0].calculatedDowntimeHours).toBe('30m');
+      const dailyHoursTotal = fixture.nativeElement.querySelector(
+        '.add-overtime-daily-hours-total',
+      ) as HTMLTableRowElement;
+      expect(dailyHoursTotal.cells[9].textContent?.trim()).toBe('0h');
+      expect(dailyHoursTotal.cells[10].textContent?.trim()).toBe('1h 15m');
+      expect(dailyHoursTotal.cells[17].textContent?.trim()).toBe('312.50');
 
       component.onApprovedHoursChange(employee, '2026-10-12', '2.5');
       component.onApprovedDowntimeHoursChange(employee, '2026-10-12', '0');
       component.onSpecialRateChange(employee, '2026-10-12', '275');
+      expect(component.employees()[0].calculatedOrdinaryOvertimeHours).toBe('0h');
+      expect(component.employees()[0].calculatedSpecialOvertimeHours).toBe('2h 30m');
+      expect(component.employees()[0].calculatedSpecialOvertimeAmount).toBe(687.5);
+      expect(component.totalOvertimeAmount(employee)).toBe('687.50');
       jasmine.clock().tick(351);
 
       expect(overtimeListService.saveOvertimeDailyDetail).toHaveBeenCalledOnceWith({
@@ -411,6 +465,8 @@ describe('AddOvertimeComponent', () => {
         attendance_date: '2026-10-12',
         cpl_check: false,
         approved_hours: 2.5,
+        approved_ordinary_hours: null,
+        approved_special_hours: 2.5,
         approved_downtime_hours: 0,
         special_rate: 275,
       });
@@ -702,6 +758,9 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.componentInstance.employees()[0].workingHours).toBe('17h');
     expect(fixture.componentInstance.employees()[0].shiftHours).toBe('25h');
     expect(fixture.componentInstance.employees()[0].calculatedOvertimeHours).toBe('1h 30m');
+    expect(fixture.componentInstance.employees()[0].calculatedOrdinaryOvertimeHours).toBe('1h 30m');
+    expect(fixture.componentInstance.employees()[0].calculatedSpecialOvertimeHours).toBe('0h');
+    expect(fixture.componentInstance.employees()[0].calculatedSpecialOvertimeAmount).toBe(0);
     expect(fixture.componentInstance.employees()[0].calculatedOvertimeAmount).toBe(216.35);
     expect(fixture.componentInstance.employees()[0].calculatedDowntimeHours).toBe('9h 30m');
     expect(fixture.componentInstance.employees()[0].calculatedDowntimeAmount).toBe(1370.19);
@@ -805,9 +864,13 @@ describe('AddOvertimeComponent', () => {
     const employee = {
       ...component.employees()[0],
       calculatedOvertimeAmount: 216.35,
+      calculatedOrdinaryOvertimeAmount: 216.35,
+      calculatedSpecialOvertimeAmount: 0,
       calculatedDowntimeAmount: 1370.19,
     };
 
+    expect(component.totalOrdinaryOvertimeAmount(employee)).toBe('216.35');
+    expect(component.totalSpecialOvertimeAmount(employee)).toBe('0.00');
     expect(component.totalOvertimeAmount(employee)).toBe('216.35');
     expect(component.totalDowntimeAmount(employee)).toBe('1370.19');
   });
