@@ -185,7 +185,7 @@ describe('AddOvertimeComponent', () => {
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it('loads daily shift, punch, and overtime details only when requested and reuses the result', () => {
+  it('hydrates daily shift, punch, and overtime details for the month and reuses the cache', () => {
     const component = fixture.componentInstance;
     const employee = component.employees()[0];
     expect(component.totalDowntimeAmount(employee)).toBe('—');
@@ -232,7 +232,7 @@ describe('AddOvertimeComponent', () => {
       startTime: '09:00',
       endTime: '17:00',
     }];
-    attendanceService.fetchEmployeeRosterAttendance.and.returnValue(of(new Map([
+    attendanceService.fetchRosterAttendance.and.returnValue(of(new Map([
       [`${employee.EmployeeCode.toLocaleLowerCase()}|2026-10-12`, attendance],
       [`${employee.EmployeeCode.toLocaleLowerCase()}|2026-10-13`, shortDayAttendance],
     ])));
@@ -241,11 +241,16 @@ describe('AddOvertimeComponent', () => {
     component.toggleDailyDetails(employee);
     fixture.detectChanges();
 
-    expect(attendanceService.fetchEmployeeRosterAttendance).toHaveBeenCalledOnceWith(
-      employee,
+    expect(component.overtimeHours(employee)).toBe('2h');
+    expect(component.totalOvertimeAmount(employee)).toBe('288.46');
+    expect(component.totalDowntimeAmount(employee)).toBe('144.23');
+    expect(attendanceService.fetchRosterAttendance).toHaveBeenCalledWith(
+      jasmine.arrayContaining([employee]),
       '2026-10-01',
       '2026-10-31',
     );
+    expect(attendanceService.fetchEmployeeRosterAttendance).not.toHaveBeenCalled();
+    expect(overtimeListService.fetchOvertimeDailyDetailList).toHaveBeenCalledWith({ month: '2026-10' });
     expect(fixture.nativeElement.textContent).toContain('9:00:00 AM');
     expect(fixture.nativeElement.textContent).toContain('7:00:00 PM');
     expect(fixture.nativeElement.textContent).toContain('Morning (1)');
@@ -333,11 +338,18 @@ describe('AddOvertimeComponent', () => {
         PunchCount: 2,
         Punches: [],
       };
-      (component as any).rosterRecords = [{
-        employee_id: employee.EmployeeCode,
-        shift_date: '2026-10-12',
-        shift: '1',
-      }];
+      (component as any).rosterRecords = [
+        {
+          employee_id: employee.EmployeeCode,
+          shift_date: '2026-10-12',
+          shift: '1',
+        },
+        {
+          employee_id: employee.EmployeeCode,
+          shift_date: '2026-10-04',
+          shift: 'off',
+        },
+      ];
       (component as any).shiftAllocations = [{
         id: '1',
         name: 'Morning',
@@ -349,7 +361,18 @@ describe('AddOvertimeComponent', () => {
       attendanceService.fetchEmployeeRosterAttendance.and.returnValue(of(new Map([
         [`${employee.EmployeeCode.toLocaleLowerCase()}|2026-10-12`, attendance],
       ])));
+      attendanceService.fetchRosterAttendance.and.returnValue(of(new Map([
+        [`${employee.EmployeeCode.toLocaleLowerCase()}|2026-10-12`, attendance],
+      ])));
       overtimeListService.fetchOvertimeDailyDetailList.and.returnValue(of([{
+        employee_code: employee.EmployeeCode,
+        attendance_date: '2026-10-04',
+        cpl_check: true,
+        approved_hours: 0,
+        approved_downtime_hours: 0,
+        special_rate: null,
+      }, {
+        employee_code: employee.EmployeeCode,
         attendance_date: '2026-10-12',
         cpl_check: false,
         approved_hours: 1.25,
@@ -358,22 +381,25 @@ describe('AddOvertimeComponent', () => {
       }]));
 
       component.onMonthChange('2026-10');
+      expect(component.overtimeHours(employee)).toBe('1h 15m');
+      expect(component.totalOvertimeAmount(employee)).toBe('312.50');
+      expect(component.totalDowntimeAmount(employee)).toBe('72.12');
+      expect(component.cplAvailed(component.employees()[0])).toBe('1');
       component.toggleDailyDetails(employee);
       fixture.detectChanges();
 
-      expect(overtimeListService.fetchOvertimeDailyDetailList).toHaveBeenCalledWith({
-        month: '2026-10',
-        employee_code: employee.EmployeeCode,
-        attendance_date: '2026-10-12',
-        from_date: '2026-10-01',
-        to_date: '2026-10-31',
-      });
-      expect(component.dailyDetails()[0]).toEqual(jasmine.objectContaining({
+      expect(overtimeListService.fetchOvertimeDailyDetailList).toHaveBeenCalledWith({ month: '2026-10' });
+      expect(component.dailyDetails().find((detail) => detail.date === '2026-10-12')).toEqual(jasmine.objectContaining({
         cplChecked: false,
         approvedHours: '1.25',
         approvedDowntimeHours: '0.5',
         specialRate: '250',
       }));
+      expect(component.overtimeHours(employee)).toBe('1h 15m');
+      expect(component.totalOvertimeAmount(employee)).toBe('312.50');
+      expect(component.totalDowntimeAmount(employee)).toBe('72.12');
+      expect(component.cplAvailed(component.employees()[0])).toBe('1');
+      expect(component.employees()[0].calculatedDowntimeHours).toBe('30m');
 
       component.onApprovedHoursChange(employee, '2026-10-12', '2.5');
       component.onApprovedDowntimeHoursChange(employee, '2026-10-12', '0');
@@ -388,6 +414,13 @@ describe('AddOvertimeComponent', () => {
         approved_downtime_hours: 0,
         special_rate: 275,
       });
+
+      component.onApprovedHoursChange(employee, '2026-10-12', '3');
+      window.dispatchEvent(new Event('blur'));
+      expect(overtimeListService.saveOvertimeDailyDetail).toHaveBeenCalledTimes(2);
+      expect(overtimeListService.saveOvertimeDailyDetail.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({
+        approved_hours: 3,
+      }));
     } finally {
       jasmine.clock().uninstall();
     }

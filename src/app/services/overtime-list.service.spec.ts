@@ -88,6 +88,23 @@ describe('OvertimeListService', () => {
     }]);
   });
 
+  it('fetches all saved daily details for a month without adding empty filters', () => {
+    const http = jasmine.createSpyObj<HttpClient>('HttpClient', ['get']);
+    http.get.and.returnValue(of({ data: [] }));
+    TestBed.configureTestingModule({
+      providers: [
+        OvertimeListService,
+        { provide: HttpClient, useValue: http },
+      ],
+    });
+    const service = TestBed.inject(OvertimeListService);
+
+    service.fetchOvertimeDailyDetailList({ month: '2026-10' }).subscribe();
+
+    const requestOptions = http.get.calls.mostRecent().args[1] as { params: HttpParams };
+    expect(requestOptions.params.toString()).toBe('month=2026-10');
+  });
+
   it('saves daily overtime detail fields to the dedicated endpoint', () => {
     const http = jasmine.createSpyObj<HttpClient>('HttpClient', ['post']);
     http.post.and.returnValue(of({ success: true }));

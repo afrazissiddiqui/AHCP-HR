@@ -40,10 +40,10 @@ export interface OvertimeDailyDetailSavePayload {
 
 export interface OvertimeDailyDetailQuery {
   month: string;
-  employee_code: string;
-  attendance_date: string;
-  from_date: string;
-  to_date: string;
+  employee_code?: string;
+  attendance_date?: string;
+  from_date?: string;
+  to_date?: string;
 }
 
 const OVERTIME_RECORD_LIST_URL = apiUrl('overtime-record-list');
@@ -124,12 +124,13 @@ export class OvertimeListService {
   fetchOvertimeDailyDetailList(
     query: OvertimeDailyDetailQuery,
   ): Observable<Record<string, unknown>[]> {
-    const params = new HttpParams()
-      .set('month', query.month)
-      .set('employee_code', query.employee_code)
-      .set('attendance_date', query.attendance_date)
-      .set('from_date', query.from_date)
-      .set('to_date', query.to_date);
+    let params = new HttpParams().set('month', query.month);
+    for (const key of ['employee_code', 'attendance_date', 'from_date', 'to_date'] as const) {
+      const value = query[key];
+      if (value !== undefined) {
+        params = params.set(key, value);
+      }
+    }
     return this.http.get<unknown>(OVERTIME_DAILY_DETAIL_LIST_URL, { params }).pipe(
       map((response) => {
         this.throwIfApiRequestFailed(response, 'Daily overtime details could not be loaded.');
