@@ -1070,8 +1070,18 @@ export function rosterShiftInitial(shift: ShiftCode, workstations: WorkstationRe
     [item.code, String(item.id), item.shift, item.name, item.description]
       .some((value) => value.trim().toLowerCase() === lowerShift),
   );
-  return workstationIndex >= 0
-    ? rosterShiftLetter(workstationIndex)
+  if (workstationIndex < 0) {
+    return normalizedShift;
+  }
+
+  const workstationId = String(workstations[workstationIndex].id).trim();
+  if (!/^\d+$/.test(workstationId)) {
+    return normalizedShift;
+  }
+
+  const id = Number(workstationId);
+  return Number.isSafeInteger(id) && id > 0
+    ? rosterShiftLetter(id - 1)
     : normalizedShift;
 }
 

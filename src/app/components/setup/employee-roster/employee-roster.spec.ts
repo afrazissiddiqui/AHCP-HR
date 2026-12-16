@@ -370,7 +370,7 @@ describe('rosterShiftInitial', () => {
     { id: 3, name: 'Night South', code: 'NS', officeInTime: '', officeOutTime: '', inGraceMinutes: 0, outGraceMinutes: 0, shift: 'N', description: '', status: 1 },
   ];
 
-  it('shows an alphabetic label in workstation order and preserves special roster values', () => {
+  it('shows a stable alphabetic label for each workstation ID and preserves special roster values', () => {
     expect(rosterShiftInitial('ME', workstations)).toBe('A');
     expect(rosterShiftInitial('EW', workstations)).toBe('B');
     expect(rosterShiftInitial('E', workstations)).toBe('B');
@@ -378,6 +378,22 @@ describe('rosterShiftInitial', () => {
     expect(rosterShiftInitial('N', workstations)).toBe('C');
     expect(rosterShiftInitial('OFF', workstations)).toBe('OFF');
     expect(rosterShiftInitial('HOL', workstations)).toBe('HOL');
+  });
+
+  it('keeps workstation labels when another workstation is added or deleted', () => {
+    const withInsertedWorkstation = [
+      workstations[0],
+      { ...workstations[1], id: 4, code: 'NW', shift: 'W' },
+      workstations[1],
+      workstations[2],
+    ];
+    const afterDeletion = withInsertedWorkstation.filter((workstation) => workstation.id !== 2);
+
+    expect(rosterShiftInitial('EW', withInsertedWorkstation)).toBe('B');
+    expect(rosterShiftInitial('NS', withInsertedWorkstation)).toBe('C');
+    expect(rosterShiftInitial('NW', withInsertedWorkstation)).toBe('D');
+    expect(rosterShiftInitial('NS', afterDeletion)).toBe('C');
+    expect(rosterShiftInitial('NW', afterDeletion)).toBe('D');
   });
 
   it('continues alphabetically past Z for larger workstation lists', () => {
