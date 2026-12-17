@@ -416,6 +416,7 @@ describe('AddOvertimeComponent', () => {
       component.onMonthChange('2026-10');
       expect(component.overtimeHours(employee)).toBe('1h 15m');
       expect(component.totalOvertimeAmount(employee)).toBe('312.50');
+      expect((component as any).overtimeAmountForPosting(employee)).toBe(312.5);
       expect(component.totalOrdinaryOvertimeAmount(employee)).toBe('0.00');
       expect(component.totalSpecialOvertimeAmount(employee)).toBe('312.50');
       expect(component.employees()[0].calculatedOrdinaryOvertimeHours).toBe('0h');

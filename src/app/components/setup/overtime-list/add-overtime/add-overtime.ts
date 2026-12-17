@@ -1806,6 +1806,11 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   }
 
   private overtimeAmountForPosting(employee: OvertimeEmployee): number | null {
+    const displayedTotalAmount = this.totalOvertimeAmount(employee);
+    if (displayedTotalAmount !== '—') {
+      return roundPayrollAmount(Number(displayedTotalAmount));
+    }
+
     const details = this.dailyDetailsForEmployee(employee);
     if (details === undefined) {
       return employee.calculatedOvertimeAmount;
