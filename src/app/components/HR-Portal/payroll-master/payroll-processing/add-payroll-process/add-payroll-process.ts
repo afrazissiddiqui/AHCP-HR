@@ -751,36 +751,6 @@ export class AddPayrollProcessComponent implements OnInit {
     this.syncingScroll = false;
   }
 
-  onTableWheel(event: WheelEvent): void {
-    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
-      return;
-    }
-
-    const scroll = this.scrollPane()?.nativeElement;
-    const fixed = this.fixedPane()?.nativeElement;
-    if (!scroll) {
-      return;
-    }
-
-    const maxScrollTop = scroll.scrollHeight - scroll.clientHeight;
-    if (maxScrollTop <= 0) {
-      return;
-    }
-
-    const nextScrollTop = scroll.scrollTop + event.deltaY;
-    const clampedScrollTop = Math.max(0, Math.min(maxScrollTop, nextScrollTop));
-
-    if (clampedScrollTop === scroll.scrollTop) {
-      return;
-    }
-
-    event.preventDefault();
-    scroll.scrollTop = clampedScrollTop;
-    if (fixed) {
-      fixed.scrollTop = clampedScrollTop;
-    }
-  }
-
   avatarInitials(name: string): string {
     const trimmed = name.trim();
     if (!trimmed) {

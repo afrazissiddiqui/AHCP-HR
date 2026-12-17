@@ -83,6 +83,10 @@ body {
   overflow-y: auto;
 }
 
+app-root:has(app-add-payroll-process) {
+  height: 100vh;
+}
+
 .swal2-container {
   z-index: 2001 !important;
 }
