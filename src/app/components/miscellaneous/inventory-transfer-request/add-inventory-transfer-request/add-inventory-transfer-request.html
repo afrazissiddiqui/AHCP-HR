@@ -74,6 +74,7 @@
                   <th class="sir-col-qty">Quantity</th>
                   <th>From Warehouse</th>
                   <th>To Warehouse</th>
+                  <th>Department Location</th>
                   <th class="sir-col-actions">Action</th>
                 </tr>
               </thead>
@@ -115,6 +116,17 @@
                         (warehouseCodeChange)="updateContentLine($index, 'toWarehouse', $event)"
                       />
                     </td>
+                    <td>
+                      <input
+                        type="search"
+                        class="sir-table-input"
+                        list="itr-department-location-options"
+                        placeholder="Search department"
+                        autocomplete="off"
+                        [ngModel]="line.departmentLocation"
+                        (ngModelChange)="updateContentLine($index, 'departmentLocation', $event)"
+                      />
+                    </td>
                     <td class="sir-col-actions">
                       <div class="sir-row-action-buttons" data-ui5-compact-size>
                         <ui5-button design="Transparent" icon="add" accessible-name="Add row" (click)="addContentLine()"></ui5-button>
@@ -149,6 +161,12 @@
     </div>
   </div>
 </div>
+
+<datalist id="itr-department-location-options">
+  @for (department of departmentOptions(); track department.code) {
+    <option [value]="department.code" [label]="department.name"></option>
+  }
+</datalist>
 
 <app-oitm-item-picker-dialog
   [open]="itemPickerOpen()"

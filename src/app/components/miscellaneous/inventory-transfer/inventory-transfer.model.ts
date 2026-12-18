@@ -29,6 +29,7 @@ export interface InventoryTransferLine {
   toWarehouse: string;
   firstToBinLocation: string;
   toBranch: string;
+  departmentLocation: string;
   quantity: number | null;
   batchNumber: string;
   baseEntry?: string;
@@ -77,6 +78,7 @@ export function createEmptyInventoryTransferLine(
     toWarehouse,
     firstToBinLocation: '',
     toBranch: '',
+    departmentLocation: '',
     quantity: null,
     batchNumber: '',
     baseEntry: '',

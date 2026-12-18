@@ -494,6 +494,7 @@ export class AddInventoryTransfer implements OnInit {
               toWarehouse: line.toWarehouse,
               firstToBinLocation: '',
               toBranch: lineToBranchName,
+              departmentLocation: '',
               quantity: line.quantity,
               batchNumber: line.batchNumber,
               baseEntry: line.docEntry,

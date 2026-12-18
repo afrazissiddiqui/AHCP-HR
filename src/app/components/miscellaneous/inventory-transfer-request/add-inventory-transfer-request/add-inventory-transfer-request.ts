@@ -7,6 +7,7 @@ import { AuthService } from '../../../../services/auth.service';
 import { FormDraftService } from '../../../../services/form-draft.service';
 import { OitmItemsService } from '../../../../services/oitm-items.service';
 import { WarehouseService } from '../../../../services/warehouse.service';
+import { DepartmentsPrService, DepartmentPr } from '../../../../services/departments-pr.service';
 import { MiscellaneousLayoutService } from '../../miscellaneous-layout.service';
 import { OitmItem } from '../../../../constants/oitm-items';
 import { OitmItemPickerDialogComponent } from '../../oitm-item-picker-dialog';
@@ -55,6 +56,7 @@ function isInventoryTransferRequestDraft(value: unknown): value is InventoryTran
   return value['lines'].every((line: unknown) =>
     isRecord(line) &&
     stringFields.every((field) => typeof line[field] === 'string') &&
+    (line['departmentLocation'] === undefined || typeof line['departmentLocation'] === 'string') &&
     (line['inStock'] === undefined || line['inStock'] === null || typeof line['inStock'] === 'string' ||
       (typeof line['inStock'] === 'number' && Number.isFinite(line['inStock']))) &&
     (line['quantity'] === null || (typeof line['quantity'] === 'number' && Number.isFinite(line['quantity']))) &&
@@ -78,6 +80,7 @@ export class AddInventoryTransferRequest implements OnInit {
   private readonly inventoryTransferService = inject(InventoryTransferService);
   private readonly oitmItemsService = inject(OitmItemsService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly departmentsPrService = inject(DepartmentsPrService);
   protected readonly layout = inject(MiscellaneousLayoutService);
 
   readonly saving = signal(false);
@@ -91,6 +94,7 @@ export class AddInventoryTransferRequest implements OnInit {
 
   readonly headerForm = signal<InventoryTransferHeader>(createEmptyInventoryTransferHeader());
   readonly contentLines = signal<InventoryTransferLine[]>([createEmptyInventoryTransferLine()]);
+  readonly departmentOptions = signal<DepartmentPr[]>([]);
   readonly draftRecovered = signal(false);
   private skipNextDraftSave = false;
 
@@ -112,13 +116,14 @@ export class AddInventoryTransferRequest implements OnInit {
       const draft = this.formDraftService.loadDraft('misc-inventory-transfer-request', isInventoryTransferRequestDraft);
       if (draft) {
         this.headerForm.set(draft.header);
-        this.contentLines.set(draft.lines);
+        this.contentLines.set(draft.lines.map((line) => ({ ...line, departmentLocation: line.departmentLocation ?? '' })));
         this.draftRecovered.set(true);
       }
     }
 
     this.oitmItemsService.ensureLoaded().subscribe({ error: () => undefined });
     this.warehouseService.ensureLoaded().subscribe({ error: () => undefined });
+    this.departmentsPrService.ensureLoaded().subscribe((options) => this.departmentOptions.set(options));
   }
 
   updateHeaderField(field: keyof InventoryTransferHeader, value: string): void {
