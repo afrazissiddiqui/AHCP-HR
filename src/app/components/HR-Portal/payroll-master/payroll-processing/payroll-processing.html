@@ -84,6 +84,23 @@
             </td>
             <td style="border: 1px solid #e2e8f0; padding: 10px; text-align: left; white-space: nowrap;" (click)="$event.stopPropagation()">
               <button class="update-btn" type="button" (click)="viewRecord(row)" title="View payroll process">View</button>
+              <button
+                *ngIf="isDraft(row.Status)"
+                class="update-btn"
+                type="button"
+                (click)="editRecord(row)"
+                title="Edit draft payroll"
+                style="margin-left:8px;"
+              >Edit</button>
+              <button
+                *ngIf="isDraft(row.Status)"
+                class="btn-default"
+                type="button"
+                (click)="postRecordToSap(row)"
+                [disabled]="postingId() !== null"
+                title="Post draft payroll to SAP"
+                style="margin-left:8px;"
+              >{{ postingId() === row.Id ? 'Posting…' : 'Post to SAP' }}</button>
               <button class="export-btn" type="button" (click)="exportToExcel(row)" title="Export all payroll fields to Excel" style="margin-left:8px;">Export to Excel</button>
             </td>
           </tr>
@@ -173,6 +190,11 @@
               <div class="js-detail-item"><label>Status:</label> <span>{{ record.Header.status }}</span></div>
               <div class="js-detail-item"><label>Processed By:</label> <span>{{ record.Header.processedBy }}</span></div>
               <div class="js-detail-item"><label>Processed Date:</label> <span>{{ record.Header.processedDate }}</span></div>
+              <div class="js-detail-item" *ngIf="record.PostedAt"><label>Posted At:</label> <span>{{ record.PostedAt }}</span></div>
+              <div class="js-detail-item" *ngIf="record.SapDocEntries?.length">
+                <label>SAP DocEntry:</label>
+                <span>{{ formatSapDocEntries(record.SapDocEntries) }}</span>
+              </div>
               <div class="js-detail-item"><label>Monthly Fuel Rate Adjustment:</label> <span>{{ formatMoney(record.Header.fuelPriceAdjust || 0, record.Header.currency) }}</span></div>
               <div class="js-detail-item"><label>Minimum Wage Adjustment:</label> <span>{{ formatMoney(record.Header.minimumWageAdjust || 0, record.Header.currency) }}</span></div>
             </div>
@@ -209,6 +231,21 @@
       </ng-container>
     </div>
     <div class="js-modal-footer">
+      <ng-container *ngIf="selectedRecord() as record">
+        <button
+          *ngIf="isDraft(record.Header.status)"
+          type="button"
+          class="btn-secondary"
+          (click)="editRecord({ Id: record.Id, Status: record.Header.status })"
+        >Edit Draft</button>
+        <button
+          *ngIf="isDraft(record.Header.status)"
+          type="button"
+          class="btn-default"
+          (click)="postRecordToSap({ Id: record.Id, Status: record.Header.status })"
+          [disabled]="postingId() !== null"
+        >{{ postingId() === record.Id ? 'Posting…' : 'Post to SAP' }}</button>
+      </ng-container>
       <button type="button" class="btn-secondary" (click)="closeViewDialog()">Close</button>
     </div>
   </div>

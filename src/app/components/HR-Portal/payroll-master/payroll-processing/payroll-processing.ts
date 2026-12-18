@@ -2,13 +2,16 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import * as XLSX from 'xlsx';
 import { PageToolbarComponent } from '../../../page-toolbar/page-toolbar';
 import { AlertService } from '../../../../services/alert.service';
 import {
   PayrollProcessingDetailPayload,
   PayrollProcessingListRecord,
   PayrollProcessingRecord,
+  PayrollSapDocEntry,
   PayrollProcessingService,
+  extractPayrollSapDocEntries,
 } from '../../../../services/payroll-processing.service';
 import { formatApiErrorMessage } from '../../../../utils/api-error.util';
 import {
@@ -21,7 +24,7 @@ import { PermissionService } from '../../../../services/permission.service';
 
 const PAYROLL_PROCESSING_MODULE = 'payroll_processing_form';
 
-type PayrollProcessingColumnKey = Exclude<keyof PayrollProcessingListRecord, never>;
+type PayrollProcessingColumnKey = Exclude<keyof PayrollProcessingListRecord, 'PostedAt' | 'SapDocEntries'>;
 type PayrollDetailColumnKind = 'text' | 'amount' | 'number' | 'boolean';
 
 interface PayrollDetailColumn {
@@ -163,6 +166,7 @@ export class PayrollProcessingComponent implements OnInit {
   readonly loading = signal(false);
   readonly showViewDialog = signal(false);
   readonly viewLoading = signal(false);
+  readonly postingId = signal<number | null>(null);
   readonly selectedRecord = signal<PayrollProcessingRecord | null>(null);
   readonly payrollDetailColumns = PAYROLL_DETAIL_COLUMNS;
   searchText = '';
@@ -340,6 +344,82 @@ export class PayrollProcessingComponent implements OnInit {
     void this.router.navigateByUrl('/payroll-master/payroll-processing/create');
   }
 
+  editRecord(record: Pick<PayrollProcessingListRecord, 'Id' | 'Status'>): void {
+    if (!this.permissionService.assertCan(PAYROLL_PROCESSING_MODULE, 'add')) {
+      return;
+    }
+    if (!record.Id || !this.isDraft(record.Status)) {
+      return;
+    }
+
+    void this.router.navigateByUrl(`/payroll-master/payroll-processing/edit/${record.Id}`);
+  }
+
+  async postRecordToSap(record: Pick<PayrollProcessingListRecord, 'Id' | 'Status'>): Promise<void> {
+    if (!record.Id || !this.isDraft(record.Status) || this.postingId() !== null) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Post final payroll to SAP?',
+      'Are you sure you want to post this payroll to SAP? Once the A/P invoice is posted, the payroll cannot be edited.',
+      'Post to SAP',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.postingId.set(record.Id);
+    this.payrollProcessingService.postPayrollToSap(record.Id).subscribe({
+      next: (response) => {
+        const responseEntries = extractPayrollSapDocEntries(response);
+        this.payrollProcessingService.markPayrollProcessingPosted(record.Id, null, responseEntries);
+        this.postingId.set(null);
+        this.loadRecords(record.Id);
+
+        this.payrollProcessingService.fetchPayrollProcessingDetail(record.Id).subscribe({
+          next: (detail) => {
+            const entries = detail.SapDocEntries?.length ? detail.SapDocEntries : responseEntries;
+            this.payrollProcessingService.markPayrollProcessingPosted(record.Id, detail.PostedAt, entries);
+            if (this.selectedRecord()?.Id === record.Id) {
+              this.selectedRecord.set({
+                ...detail,
+                Header: { ...detail.Header, status: 'Posted' },
+                SapDocEntries: entries,
+              });
+            }
+            void this.alertService.success('Posted to SAP', this.sapPostingMessage(entries));
+          },
+          error: () => {
+            void this.alertService.success('Posted to SAP', this.sapPostingMessage(responseEntries));
+          },
+        });
+      },
+      error: (error: unknown) => {
+        this.postingId.set(null);
+        void this.alertService.error(
+          'SAP Posting Failed',
+          formatApiErrorMessage(error, 'Failed to post payroll to SAP.'),
+        );
+      },
+    });
+  }
+
+  isDraft(status: string): boolean {
+    return status?.trim().toLowerCase() === 'draft';
+  }
+
+  formatSapDocEntries(entries: PayrollSapDocEntry[] | undefined): string {
+    return entries?.map((entry) => entry.docEntry).filter(Boolean).join(', ') || '—';
+  }
+
+  private sapPostingMessage(entries: PayrollSapDocEntry[]): string {
+    const docEntries = entries.map((entry) => entry.docEntry).filter(Boolean);
+    return docEntries.length
+      ? `Payroll posted successfully. SAP DocEntry: ${docEntries.join(', ')}`
+      : 'Payroll posted successfully. SAP DocEntry details are not available yet.';
+  }
+
   formatMoney(value: number, currency = 'PKR'): string {
     return `${currency} ${value.toLocaleString('en-PK', {
       minimumFractionDigits: 2,
@@ -411,53 +491,34 @@ export class PayrollProcessingComponent implements OnInit {
           const rows = Array.isArray(detail.Details) ? detail.Details.slice() : [];
           rows.sort((a, b) => String(a.employeeCode).localeCompare(String(b.employeeCode), undefined, { sensitivity: 'base' }));
 
-          const escape = (v: unknown) => {
-            if (v === null || v === undefined) {
-              return '';
-            }
-            const s = String(v);
-            if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-              return '"' + s.replace(/"/g, '""') + '"';
-            }
-            return s;
-          };
-
-          const formatNumber = (n: unknown) => {
-            const num = Number(n);
-            return Number.isFinite(num) ? num.toFixed(2) : '';
-          };
-
-          const headers = PAYROLL_DETAIL_COLUMNS.map((column) => column.label);
-          const lines = [headers.join(',')];
-          for (const r of rows) {
-            const line = PAYROLL_DETAIL_COLUMNS.map((column) => {
-              const value = r[column.key];
+          const worksheetRows = rows.map((row) =>
+            PAYROLL_DETAIL_COLUMNS.map((column) => {
+              const value = row[column.key];
               if (column.kind === 'boolean') {
-                return escape(value ? 'Yes' : 'No');
+                return value ? 'Yes' : 'No';
               }
               if (column.kind === 'amount' || column.kind === 'number') {
-                return formatNumber(value);
+                const number = Number(value);
+                return Number.isFinite(number) ? number : '';
               }
-              return escape(value);
-            }).join(',');
-            lines.push(line);
-          }
-
-          const csv = lines.join('\n');
-          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+              return value === null || value === undefined ? '' : String(value);
+            }),
+          );
+          const worksheet = XLSX.utils.aoa_to_sheet([
+            PAYROLL_DETAIL_COLUMNS.map((column) => column.label),
+            ...worksheetRows,
+          ]);
+          const workbook = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(workbook, worksheet, 'Payroll Details');
           const monthLabel = this.formatMonth(detail.Header.month) || String(detail.Header.month || '');
           const yearLabel = String(detail.Header.year || '');
-          const filename = `payroll_${record.Id}_${monthLabel}_${yearLabel}.csv`;
-          const link = document.createElement('a');
-          const url = URL.createObjectURL(blob);
-          link.setAttribute('href', url);
-          link.setAttribute('download', filename);
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          URL.revokeObjectURL(url);
-        } catch (err) {
-          void this.alertService.error('Export Failed', 'Failed to generate CSV for export.');
+          const filename = `payroll_${record.Id}_${monthLabel}_${yearLabel}.xlsx`;
+          XLSX.writeFile(workbook, filename);
+        } catch (error: unknown) {
+          const reason = error instanceof Error && error.message.trim()
+            ? error.message
+            : 'Failed to generate Excel workbook for export.';
+          void this.alertService.error('Export Failed', reason);
         } finally {
           this.viewLoading.set(false);
         }
@@ -482,10 +543,13 @@ export class PayrollProcessingComponent implements OnInit {
     this.layout.toggleSidebar();
   }
 
-  private loadRecords(): void {
+  private loadRecords(postedRecordId?: number): void {
     this.loading.set(true);
     this.payrollProcessingService.fetchPayrollProcessingList().subscribe({
       next: () => {
+        if (postedRecordId !== undefined) {
+          this.payrollProcessingService.markPayrollProcessingPosted(postedRecordId);
+        }
         this.loading.set(false);
       },
       error: (error: unknown) => {

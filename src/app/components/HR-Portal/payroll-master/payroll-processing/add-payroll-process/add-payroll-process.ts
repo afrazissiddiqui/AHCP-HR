@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   Subscription,
   catchError,
@@ -49,7 +49,10 @@ import {
 import { OvertimeListRecord, OvertimeListService } from '../../../../../services/overtime-list.service';
 import {
   PayrollProcessingService,
+  PayrollProcessingDetailPayload,
   PayrollProcessingSubmitPayload,
+  PayrollSapDocEntry,
+  extractPayrollSapDocEntries,
 } from '../../../../../services/payroll-processing.service';
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
 import {
@@ -238,6 +241,7 @@ export class AddPayrollProcessComponent implements OnInit {
   private readonly overtimeListService = inject(OvertimeListService);
   private readonly payrollSetupService = inject(PayrollSetupService);
   private readonly payrollProcessingService = inject(PayrollProcessingService);
+  private readonly route = inject(ActivatedRoute);
   private readonly withholdingTaxService = inject(WithholdingTaxService);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -253,6 +257,10 @@ export class AddPayrollProcessComponent implements OnInit {
   readonly leaveDaysLoadFailed = signal(false);
   readonly exporting = signal(false);
   readonly saving = signal(false);
+  readonly postingToSap = signal(false);
+  readonly editingId = signal<number | null>(null);
+  readonly recordStatus = signal<'Draft' | 'Posted'>('Draft');
+  readonly loadingPayrollRecord = signal(false);
   readonly currentPage = signal(1);
   readonly pageSize = signal(10);
   readonly pageSizeOptions = [10, 25, 50, 100];
@@ -300,6 +308,7 @@ export class AddPayrollProcessComponent implements OnInit {
   private leaveDaysMonth = '';
   private readonly lastMonthGrossSalaryCache = new Map<string, number>();
   private readonly approvalOverrides = signal<Map<string, boolean>>(new Map());
+  private readonly savedPayrollDetails = new Map<string, PayrollProcessingDetailPayload>();
   private readonly rowDraftOverrides = new Map<
     string,
     Partial<Record<PayrollEditableField, number>>
@@ -515,13 +524,224 @@ export class AddPayrollProcessComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.restoreDraft();
+    const routeId = this.route.snapshot.paramMap.get('id');
+    const editId = routeId === null ? null : Number(routeId);
+    if (editId !== null && Number.isSafeInteger(editId) && editId > 0) {
+      this.editingId.set(editId);
+      this.loadingPayrollRecord.set(true);
+      this.loadPayrollRecord(editId);
+    } else if (routeId !== null) {
+      void this.alertService.errorAndWait('Invalid Payroll ID', 'The payroll process ID is invalid.')
+        .then(() => this.back());
+    } else {
+      this.restoreDraft();
+    }
     this.destroyRef.onDestroy(() => this.pageDetailsSub?.unsubscribe());
     this.destroyRef.onDestroy(() => this.leaveDaysSub?.unsubscribe());
     this.loadWithholdingTaxes();
     this.loadLoanAdvances();
     this.loadOvertimeRecords();
     this.loadEmployees();
+  }
+
+  isReadOnly(): boolean {
+    return this.recordStatus() === 'Posted';
+  }
+
+  private loadPayrollRecord(id: number): void {
+    this.payrollProcessingService.fetchPayrollProcessingDetail(id).subscribe({
+      next: (record) => {
+        this.loadingPayrollRecord.set(false);
+        this.remarks.set(record.Header.remarks);
+        this.selectedMonth.set(record.Header.month);
+        this.selectedYear.set(record.Header.year);
+        this.fuelPriceAdjust.set(record.Header.fuelPriceAdjust ?? 0);
+        this.payrollSetupService.setMinimumWage(record.Header.minimumWageAdjust ?? 0);
+        this.recordStatus.set(record.Header.status.trim().toLowerCase() === 'posted' ? 'Posted' : 'Draft');
+
+        this.savedPayrollDetails.clear();
+        for (const detail of record.Details) {
+          for (const key of [detail.employeeId, detail.employeeCode]) {
+            const normalized = this.normalizeEmployeeKey(key);
+            if (normalized) {
+              this.savedPayrollDetails.set(normalized, detail);
+            }
+          }
+        }
+        this.hydrateSavedPayrollOverrides(record.Details);
+        this.hydrateSavedPayrollRows();
+        this.rowCache.update((cache) => {
+          const next = new Map(cache);
+          for (const [employeeId, row] of next) {
+            const detail = this.findSavedPayrollDetail(employeeId, row.employeeCode);
+            if (detail) {
+              next.set(employeeId, this.applySavedPayrollDetail(row, detail));
+            }
+          }
+          return next;
+        });
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.loadingPayrollRecord.set(false);
+        void this.alertService
+          .errorAndWait('Load Failed', formatApiErrorMessage(error, 'Failed to load payroll process for editing.'))
+          .then(() => this.back());
+      },
+    });
+  }
+
+  private hydrateSavedPayrollOverrides(details: PayrollProcessingDetailPayload[]): void {
+    this.rowDraftOverrides.clear();
+    const approvals = new Map<string, boolean>();
+    for (const detail of details) {
+      const employeeKey = this.findEmployeeSummaryKey(detail) || detail.employeeId || detail.employeeCode;
+      if (!employeeKey) {
+        continue;
+      }
+      approvals.set(employeeKey, detail.approved);
+      this.rowDraftOverrides.set(employeeKey, {
+        mobileAllowance: detail.mobileAllowance,
+        carAllowance: detail.carAllowance,
+        otherAllowances: detail.otherAllowances,
+        bonus: detail.bonus,
+        overtimeHours: detail.overtimeHours,
+        arrears: detail.arrears,
+        loanAdjustment: detail.loanAdjustment,
+        loanAdvForm: detail.loanAdvForm,
+      });
+    }
+    this.approvalOverrides.set(approvals);
+  }
+
+  private findEmployeeSummaryKey(detail: PayrollProcessingDetailPayload): string {
+    const savedKeys = new Set(
+      [detail.employeeId, detail.employeeCode]
+        .map((key) => this.normalizeEmployeeKey(key))
+        .filter((key) => !!key),
+    );
+    const summary = this.employeeSummaries().find((item) =>
+      [item.apiId, item.EmployeeCode]
+        .some((key) => savedKeys.has(this.normalizeEmployeeKey(key))),
+    );
+    return summary ? this.resolveEmployeeKey(summary) : '';
+  }
+
+  private findSavedPayrollDetail(employeeId: string, employeeCode: string): PayrollProcessingDetailPayload | undefined {
+    return this.savedPayrollDetails.get(this.normalizeEmployeeKey(employeeId))
+      ?? this.savedPayrollDetails.get(this.normalizeEmployeeKey(employeeCode));
+  }
+
+  private applySavedPayrollDetail(
+    row: PayrollProcessRow,
+    detail: PayrollProcessingDetailPayload,
+  ): PayrollProcessRow {
+    return this.recalculateRow({
+      ...row,
+      employeeCode: detail.employeeCode || row.employeeCode,
+      personName: detail.personName || row.personName,
+      username: detail.username || row.username,
+      location: detail.location || detail.branch || row.location,
+      mobileAllowance: detail.mobileAllowance,
+      carAllowance: detail.carAllowance,
+      otherAllowances: detail.otherAllowances,
+      bonus: detail.bonus,
+      overtimeHours: detail.overtimeHours,
+      downTime: detail.downTime,
+      overtime: detail.overtime,
+      arrears: detail.arrears,
+      loanAdjustment: detail.loanAdjustment,
+      loanAdvForm: detail.loanAdvForm,
+      lateAttendDeduction: detail.lateAttendDeduction,
+      approved: detail.approved,
+    });
+  }
+
+  private hydrateSavedPayrollRows(): void {
+    if (this.employeeSummaries().length === 0 || this.savedPayrollDetails.size === 0) {
+      return;
+    }
+
+    this.rowCache.update((cache) => {
+      const next = new Map(cache);
+      for (const savedDetail of new Set(this.savedPayrollDetails.values())) {
+        const summaryKey = this.findEmployeeSummaryKey(savedDetail);
+        const summary = this.employeeSummaries().find(
+          (item) => summaryKey && this.resolveEmployeeKey(item) === summaryKey,
+        );
+        if (!summary) {
+          continue;
+        }
+        const employeeKey = this.resolveEmployeeKey(summary);
+        next.set(employeeKey, this.buildRowFromSavedDetail(savedDetail, employeeKey));
+        this.payrollDetailsLoaded.add(employeeKey);
+      }
+      return next;
+    });
+  }
+
+  private buildRowFromSavedDetail(
+    detail: PayrollProcessingDetailPayload,
+    apiId: string,
+  ): PayrollProcessRow {
+    const row: PayrollProcessRow = {
+      apiId,
+      employeeCode: detail.employeeCode,
+      personName: detail.personName,
+      username: detail.username,
+      designation: detail.designation,
+      department: detail.department,
+      employeeCategory: detail.employeeCategory,
+      employmentNature: detail.employmentNature,
+      employmentType: detail.employmentType,
+      jobTitle: detail.jobTitle,
+      location: detail.location || detail.branch,
+      workGradeLevel: detail.workGradeLevel,
+      dateOfJoining: detail.dateOfJoining,
+      yearsOfService: detail.yearsOfService,
+      overtimeApplicable: detail.overtimeApplicable,
+      allowancesApplicable: detail.allowancesApplicable,
+      eobiApplicable: detail.eobiApplicable,
+      providentApplicable: detail.providentApplicable,
+      basicSalary: detail.basicSalary,
+      grossSalary: detail.grossSalary,
+      grossSalaryInCash: detail.grossSalaryInCash,
+      grossSalaryInBank: detail.grossSalaryInBank,
+      paymentMode: detail.paymentMode,
+      medicalAllowance: detail.medicalAllowance,
+      allowedLiters: detail.allowedLiters,
+      monthlyFuelRate: detail.monthlyFuelRate,
+      fuelAllowance: detail.fuelAllowance,
+      mobileAllowance: detail.mobileAllowance,
+      carAllowance: detail.carAllowance,
+      otherAllowances: detail.otherAllowances,
+      bonus: detail.bonus,
+      lastMonthGrossSalary: detail.lastMonthGrossSalary,
+      overtimeHours: detail.overtimeHours,
+      downTime: detail.downTime,
+      overtime: detail.overtime,
+      providentFund: detail.providentFund,
+      providentFundEmployer: detail.providentFundEmployer,
+      socialSecurityPunjab: detail.socialSecurityPunjab,
+      socialSecurityKpk: detail.socialSecurityKpk,
+      gratuity: detail.gratuity,
+      eobiEmployee: detail.eobiEmployee,
+      eobiEmployer: detail.eobiEmployer,
+      arrears: detail.arrears,
+      loanAdjustment: detail.loanAdjustment,
+      loanAdvForm: detail.loanAdvForm,
+      lateAttendDeduction: detail.lateAttendDeduction,
+      paidLeaveDays: detail.paidLeaveDays,
+      unpaidLeaveDays: detail.unpaidLeaveDays,
+      costToCompany: detail.costToCompany,
+      taxDeduction: detail.taxDeduction,
+      approved: detail.approved,
+    };
+    return this.applySavedPayrollDetail(row, detail);
+  }
+
+  private normalizeEmployeeKey(value: string | null | undefined): string {
+    return String(value ?? '').trim().toLowerCase();
   }
 
   private restoreDraft(): void {
@@ -554,6 +774,10 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   private scheduleDraftSave(): void {
+    if (this.editingId() !== null) {
+      return;
+    }
+
     this.formDraftService.scheduleSave(
       PAYROLL_DRAFT_KEY,
       () => ({
@@ -1453,11 +1677,39 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   save(): void {
-    if (this.saving() || this.loadingOvertimeRecords()) {
+    this.prepareAndSubmit(false);
+  }
+
+  async postPayrollToSap(): Promise<void> {
+    if (this.saving() || this.postingToSap() || this.isReadOnly() || this.loadingPayrollRecord()) {
       return;
     }
 
-    const employeeSummaries = this.filteredEmployeeSummaries();
+    const confirmed = await this.alertService.confirmWarning(
+      'Post final payroll to SAP?',
+      'Are you sure you want to post this payroll to SAP? Once the A/P invoice is posted, the payroll cannot be edited.',
+      'Post to SAP',
+    );
+    if (confirmed) {
+      this.prepareAndSubmit(true);
+    }
+  }
+
+  private prepareAndSubmit(postAfterSave: boolean): void {
+    if (
+      this.saving() ||
+      this.loadingOvertimeRecords() ||
+      this.loadingPayrollRecord() ||
+      this.loading() ||
+      this.loadingPageDetails() ||
+      this.isReadOnly()
+    ) {
+      return;
+    }
+
+    const employeeSummaries = this.editingId() !== null
+      ? this.employeeSummaries()
+      : this.filteredEmployeeSummaries();
     if (employeeSummaries.length === 0) {
       void this.alertService.validation('No employees available to save.');
       return;
@@ -1488,9 +1740,12 @@ export class AddPayrollProcessComponent implements OnInit {
     }
 
     this.saving.set(true);
-    this.formDraftService.flushDraft(PAYROLL_DRAFT_KEY);
+    this.postingToSap.set(postAfterSave);
+    if (this.editingId() === null) {
+      this.formDraftService.flushDraft(PAYROLL_DRAFT_KEY);
+    }
     if (summariesToLoad.length === 0) {
-      this.submitAvailableApprovedRows(approvedSummaries, rowsByEmployee);
+      this.submitAvailableApprovedRows(approvedSummaries, rowsByEmployee, [], postAfterSave);
       return;
     }
 
@@ -1522,7 +1777,7 @@ export class AddPayrollProcessComponent implements OnInit {
           this.payrollDetailsLoaded.add(employeeKey);
         }
         this.rowCache.update((cache) => new Map([...cache, ...rowsByEmployee]));
-        this.submitAvailableApprovedRows(approvedSummaries, rowsByEmployee, missedEmployees);
+        this.submitAvailableApprovedRows(approvedSummaries, rowsByEmployee, missedEmployees, postAfterSave);
       });
   }
 
@@ -1530,6 +1785,7 @@ export class AddPayrollProcessComponent implements OnInit {
     approvedSummaries: ApplicationFormRecord[],
     rowsByEmployee: Map<string, PayrollProcessRow>,
     missedEmployees: string[] = [],
+    postAfterSave = false,
   ): void {
     const loadedRows = approvedSummaries
       .map((summary) => rowsByEmployee.get(this.resolveEmployeeKey(summary)))
@@ -1540,25 +1796,87 @@ export class AddPayrollProcessComponent implements OnInit {
       ...rowsMissingBranch.map((row) => row.personName || row.employeeCode),
     ];
     const approvedRows = loadedRows.filter((row) => !!row.location.trim());
+    if ((postAfterSave || this.editingId() !== null) && missedEmployeeNames.length > 0) {
+      this.saving.set(false);
+      this.postingToSap.set(false);
+      void this.alertService.errorAndWait(
+        postAfterSave ? 'Payroll Not Ready for SAP' : 'Payroll Draft Not Updated',
+        `No draft update${postAfterSave ? ' or SAP posting' : ''} was attempted because payroll details or branch information is missing for: ${missedEmployeeNames.slice(0, 3).join(', ')}${missedEmployeeNames.length > 3 ? ` and ${missedEmployeeNames.length - 3} more` : ''}.`,
+      );
+      return;
+    }
     if (approvedRows.length === 0) {
       this.saving.set(false);
+      this.postingToSap.set(false);
       void this.alertService.errorAndWait(
         'Payroll Not Saved',
         `Reason: No selected employees have complete payroll details and a branch. Missing details for: ${missedEmployeeNames.slice(0, 3).join(', ') || 'selected employees'}.`,
       );
       return;
     }
-    this.submitApprovedPayrollRows(approvedRows, missedEmployeeNames);
+    this.submitApprovedPayrollRows(approvedRows, missedEmployeeNames, postAfterSave);
   }
 
   private submitApprovedPayrollRows(
     approvedRows: PayrollProcessRow[],
     missedEmployees: string[] = [],
+    postAfterSave = false,
   ): void {
     const payload = this.buildPayload(approvedRows);
+    const editingId = this.editingId();
+    const saveRequest = editingId === null
+      ? this.payrollProcessingService.addPayrollProcessing(payload)
+      : this.payrollProcessingService.updatePayrollProcessing(editingId, payload);
+    let draftSaved = false;
 
-    this.payrollProcessingService
-      .addPayrollProcessing(payload)
+    if (postAfterSave) {
+      saveRequest
+        .pipe(
+          switchMap((saveResponse) => {
+            draftSaved = true;
+            const id = editingId ?? this.extractCreatedPayrollId(saveResponse);
+            if (id === null) {
+              return throwError(() => new Error(
+                'Draft saved, but the payroll API response did not include its ID. SAP posting was not attempted.',
+              ));
+            }
+            this.editingId.set(id);
+            return this.payrollProcessingService.postPayrollToSap(id).pipe(
+              map((postResponse) => ({ id, postResponse })),
+            );
+          }),
+          finalize(() => {
+            this.saving.set(false);
+            this.postingToSap.set(false);
+          }),
+        )
+        .subscribe({
+          next: ({ id, postResponse }) => {
+            this.recordStatus.set('Posted');
+            this.formDraftService.clearDraft(PAYROLL_DRAFT_KEY);
+            this.hasSavedDraft.set(false);
+            this.draftRestored.set(false);
+            this.showSapPostingSuccess(id, postResponse);
+          },
+          error: (error: unknown) => {
+            const reason = formatApiErrorMessage(error, 'The payroll API rejected the request.');
+            const prefix = draftSaved
+              ? 'Draft is saved, but SAP posting did not complete.'
+              : 'Payroll could not be saved or posted.';
+            const alert = this.alertService.errorAndWait(
+              'SAP Posting Failed',
+              `${prefix} Reason: ${reason}`,
+            );
+            if (draftSaved && this.editingId() === null) {
+              void alert.then(() => this.back());
+            }
+            this.cdr.markForCheck();
+          },
+        });
+      return;
+    }
+
+    saveRequest
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: () => {
@@ -1572,26 +1890,80 @@ export class AddPayrollProcessComponent implements OnInit {
             void this.alertService
               .warningAndWait(
                 'Payroll Partially Saved',
-                `Saved ${approvedRows.length} employee(s); skipped ${missedEmployees.length} (${missedNames}${additionalMessage}). Reason: required employee details or branch information was unavailable.`,
+                `${editingId === null ? 'Saved' : 'Updated'} ${approvedRows.length} employee(s); skipped ${missedEmployees.length} (${missedNames}${additionalMessage}). Reason: required employee details or branch information was unavailable.`,
               )
               .then(() => this.back());
           } else {
             void this.alertService.success(
               'Success',
-              `Payroll process saved for ${approvedRows.length} approved employee(s).`,
+              `Payroll draft ${editingId === null ? 'saved' : 'updated'} for ${approvedRows.length} approved employee(s).`,
             );
             this.back();
           }
         },
         error: (error: unknown) => {
           const reason = formatApiErrorMessage(error, 'The payroll API rejected the request.');
-          void this.alertService.errorAndWait(
-            'Save Failed',
-            `Payroll was not saved. Reason: ${reason}`,
-          );
+          void this.alertService.errorAndWait('Save Failed', `Payroll draft was not saved. Reason: ${reason}`);
           this.cdr.markForCheck();
         },
       });
+  }
+
+  private extractCreatedPayrollId(response: unknown): number | null {
+    if (!response || typeof response !== 'object') {
+      return null;
+    }
+    if (Array.isArray(response)) {
+      for (const item of response) {
+        const id = this.extractCreatedPayrollId(item);
+        if (id !== null) {
+          return id;
+        }
+      }
+      return null;
+    }
+
+    const record = response as Record<string, unknown>;
+    for (const key of ['id', 'Id', 'ID', 'payrollProcessingId', 'payroll_processing_id', 'insertId']) {
+      const id = Number(record[key]);
+      if (Number.isSafeInteger(id) && id > 0) {
+        return id;
+      }
+    }
+    for (const key of ['data', 'record', 'result', 'payrollProcessing', 'payroll_processing']) {
+      const id = this.extractCreatedPayrollId(record[key]);
+      if (id !== null) {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  private showSapPostingSuccess(id: number, response: unknown): void {
+    const responseEntries = extractPayrollSapDocEntries(response);
+    this.payrollProcessingService.markPayrollProcessingPosted(id, null, responseEntries);
+
+    this.payrollProcessingService.fetchPayrollProcessingDetail(id).subscribe({
+      next: (record) => {
+        const entries = record.SapDocEntries?.length ? record.SapDocEntries : responseEntries;
+        this.payrollProcessingService.markPayrollProcessingPosted(id, record.PostedAt, entries);
+        void this.alertService
+          .successAndWait('Posted to SAP', this.sapPostingMessage(entries))
+          .then(() => this.back());
+      },
+      error: () => {
+        void this.alertService
+          .successAndWait('Posted to SAP', this.sapPostingMessage(responseEntries))
+          .then(() => this.back());
+      },
+    });
+  }
+
+  private sapPostingMessage(entries: PayrollSapDocEntry[]): string {
+    const docEntries = entries.map((entry) => entry.docEntry).filter(Boolean);
+    return docEntries.length
+      ? `Payroll posted successfully. SAP DocEntry: ${docEntries.join(', ')}`
+      : 'Payroll posted successfully. SAP DocEntry details are not available yet.';
   }
 
   private buildPayload(rows: PayrollProcessRow[]): PayrollProcessingSubmitPayload {
@@ -1699,6 +2071,10 @@ export class AddPayrollProcessComponent implements OnInit {
           );
 
         this.employeeSummaries.set(withApiId);
+        if (this.editingId() !== null) {
+          this.hydrateSavedPayrollOverrides(Array.from(new Set(this.savedPayrollDetails.values())));
+          this.hydrateSavedPayrollRows();
+        }
         this.pruneDraftEmployeeReferences(withApiId);
         this.currentPage.set(1);
         this.loading.set(false);
@@ -1747,23 +2123,24 @@ export class AddPayrollProcessComponent implements OnInit {
         this.rowCache.update((cache) => {
           const next = new Map(cache);
           for (const [apiId, row] of next) {
+            const savedDetail = this.findSavedPayrollDetail(apiId, row.employeeCode);
             next.set(apiId, this.applyDraftToRow({
               ...row,
-              overtimeHours: sumSubmittedCumulativeOvertimeHours(
-                records,
-                [row.employeeCode, row.apiId],
-                this.getSelectedPayrollMonth(),
-              ),
-              downTime: sumSubmittedTotalDownTimeAmount(
-                records,
-                [row.employeeCode, row.apiId],
-                this.getSelectedPayrollMonth(),
-              ),
-              overtime: sumSubmittedTotalOvertimeAmount(
-                records,
-                [row.employeeCode, row.apiId],
-                this.getSelectedPayrollMonth(),
-              ),
+              overtimeHours: savedDetail?.overtimeHours ?? sumSubmittedCumulativeOvertimeHours(
+                  records,
+                  [row.employeeCode, row.apiId],
+                  this.getSelectedPayrollMonth(),
+                ),
+              downTime: savedDetail?.downTime ?? sumSubmittedTotalDownTimeAmount(
+                  records,
+                  [row.employeeCode, row.apiId],
+                  this.getSelectedPayrollMonth(),
+                ),
+              overtime: savedDetail?.overtime ?? sumSubmittedTotalOvertimeAmount(
+                  records,
+                  [row.employeeCode, row.apiId],
+                  this.getSelectedPayrollMonth(),
+                ),
             }));
           }
           return next;
@@ -1873,6 +2250,7 @@ export class AddPayrollProcessComponent implements OnInit {
 
   private refreshPayrollRows(): void {
     this.rowCache.set(new Map());
+    this.hydrateSavedPayrollRows();
     if (this.employeeSummaries().length > 0) {
       this.loadCurrentPageDetails();
     }
@@ -2002,6 +2380,7 @@ export class AddPayrollProcessComponent implements OnInit {
     const detail = record.detail;
     const remuneration = detail?.remuneration;
     const employeeCode = record.EmployeeCode || detail?.loginDetails.employeeCode || '';
+    const savedPayrollDetail = this.findSavedPayrollDetail(record.apiId ?? '', employeeCode);
     const employeeName = detail?.personalInfo.personName || record.EmployeeName;
     // Application Form "Gross Salary" is stored in remuneration.basicSalary.
     const grossSalary = this.parseAmount(remuneration?.basicSalary ?? 0);
@@ -2028,7 +2407,7 @@ export class AddPayrollProcessComponent implements OnInit {
       grossSalary,
     );
 
-    return this.applyDraftToRow({
+    const payrollRow: PayrollProcessRow = {
       apiId: record.apiId ?? record.EmployeeCode,
       employeeCode,
       personName: employeeName,
@@ -2056,22 +2435,22 @@ export class AddPayrollProcessComponent implements OnInit {
       allowedLiters,
       monthlyFuelRate,
       fuelAllowance: 0,
-      mobileAllowance: this.parseAmount(remuneration?.mobileAllowances ?? 0),
-      carAllowance: this.parseAmount(remuneration?.carAllowances ?? 0),
-      otherAllowances: this.parseAmount(remuneration?.otherAllowances ?? 0),
-      bonus: 0,
+      mobileAllowance: savedPayrollDetail?.mobileAllowance ?? this.parseAmount(remuneration?.mobileAllowances ?? 0),
+      carAllowance: savedPayrollDetail?.carAllowance ?? this.parseAmount(remuneration?.carAllowances ?? 0),
+      otherAllowances: savedPayrollDetail?.otherAllowances ?? this.parseAmount(remuneration?.otherAllowances ?? 0),
+      bonus: savedPayrollDetail?.bonus ?? 0,
       lastMonthGrossSalary,
-      overtimeHours: sumSubmittedCumulativeOvertimeHours(
+      overtimeHours: savedPayrollDetail?.overtimeHours ?? sumSubmittedCumulativeOvertimeHours(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),
       ),
-      downTime: sumSubmittedTotalDownTimeAmount(
+      downTime: savedPayrollDetail?.downTime ?? sumSubmittedTotalDownTimeAmount(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),
       ),
-      overtime: sumSubmittedTotalOvertimeAmount(
+      overtime: savedPayrollDetail?.overtime ?? sumSubmittedTotalOvertimeAmount(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),
@@ -2083,16 +2462,18 @@ export class AddPayrollProcessComponent implements OnInit {
       gratuity: 0,
       eobiEmployee: 0,
       eobiEmployer: 0,
-      arrears: 0,
-      loanAdjustment: this.resolvePayrollLoanAdjustment(employeeCode, employeeName),
-      loanAdvForm: this.resolvePayrollAdvanceDeduction(employeeCode, employeeName),
-      lateAttendDeduction: 0,
+      arrears: savedPayrollDetail?.arrears ?? 0,
+      loanAdjustment: savedPayrollDetail?.loanAdjustment ?? this.resolvePayrollLoanAdjustment(employeeCode, employeeName),
+      loanAdvForm: savedPayrollDetail?.loanAdvForm ?? this.resolvePayrollAdvanceDeduction(employeeCode, employeeName),
+      lateAttendDeduction: savedPayrollDetail?.lateAttendDeduction ?? 0,
       paidLeaveDays: this.getLeaveDays(employeeCode).paid,
       unpaidLeaveDays: this.getLeaveDays(employeeCode).unpaid,
       costToCompany: 0,
       taxDeduction: 0,
-      approved: this.approvalForEmployee(record.apiId ?? record.EmployeeCode),
-    });
+      approved: savedPayrollDetail?.approved ?? this.approvalForEmployee(record.apiId ?? record.EmployeeCode),
+    };
+    const row = this.applyDraftToRow(payrollRow);
+    return savedPayrollDetail ? this.applySavedPayrollDetail(row, savedPayrollDetail) : row;
   }
 
   private applyDraftToRow(row: PayrollProcessRow): PayrollProcessRow {

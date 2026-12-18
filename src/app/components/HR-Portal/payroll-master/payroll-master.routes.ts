@@ -33,6 +33,7 @@ export const payrollMasterRoutes: Routes = [
     children: [
       { path: '', component: PayrollProcessingComponent, canActivate: [requirePermission('payroll_processing_form', 'list')] },
       { path: 'payroll-processing/create', component: AddPayrollProcessComponent, canActivate: [requirePermission('payroll_processing_form', 'add')] },
+      { path: 'payroll-processing/edit/:id', component: AddPayrollProcessComponent, canActivate: [requirePermission('payroll_processing_form', 'add')] },
       { path: 'attendance-managment', component: AttendanceManagmentComponent, canActivate: [requirePermission('attendance_managment_form', 'list')] },
       {
         path: 'unpaid-leave',

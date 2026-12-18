@@ -81,6 +81,12 @@ export interface PayrollProcessingSubmitPayload {
   details: PayrollProcessingDetailPayload[];
 }
 
+export interface PayrollSapDocEntry {
+  branch: string;
+  cardCode: string;
+  docEntry: string;
+}
+
 export interface PayrollProcessingListRecord {
   Id: number;
   Month: number;
@@ -91,17 +97,58 @@ export interface PayrollProcessingListRecord {
   ProcessedBy: number;
   ProcessedDate: string;
   EmployeeCount: number;
+  PostedAt?: string | null;
+  SapDocEntries?: PayrollSapDocEntry[];
 }
 
 export interface PayrollProcessingRecord {
   Id: number;
   Header: PayrollProcessingHeaderPayload;
   Details: PayrollProcessingDetailPayload[];
+  PostedAt?: string | null;
+  SapDocEntries?: PayrollSapDocEntry[];
 }
 
 const PAYROLL_PROCESSING_LIST_URL = apiUrl('payroll-processing-list');
 const PAYROLL_PROCESSING_ADD_URL = apiUrl('payroll-processing-add');
+const PAYROLL_PROCESSING_UPDATE_URL = apiUrl('payroll-processing-update');
 const PAYROLL_PROCESSING_DETAIL_URL = apiUrl('payroll-processing-detail');
+const PAYROLL_PROCESSING_URL = apiUrl('payroll-processing');
+
+export function extractPayrollSapDocEntries(value: unknown): PayrollSapDocEntry[] {
+  if (!value || typeof value !== 'object') {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value
+      .filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === 'object')
+      .map((entry) => ({
+        branch: String(entry['branch'] ?? entry['Branch'] ?? ''),
+        cardCode: String(entry['cardCode'] ?? entry['card_code'] ?? entry['CardCode'] ?? ''),
+        docEntry: String(entry['docEntry'] ?? entry['doc_entry'] ?? entry['DocEntry'] ?? ''),
+      }))
+      .filter((entry) => !!entry.docEntry);
+  }
+
+  const record = value as Record<string, unknown>;
+  const entries = record['sap_doc_entries'] ?? record['sapDocEntries'] ?? record['SapDocEntries'];
+  if (Array.isArray(entries)) {
+    return extractPayrollSapDocEntries(entries);
+  }
+
+  for (const key of ['data', 'record', 'result', 'header']) {
+    const nested = record[key];
+    if (nested && typeof nested === 'object') {
+      const nestedEntries = extractPayrollSapDocEntries(nested);
+      if (nestedEntries.length > 0) {
+        return nestedEntries;
+      }
+    }
+  }
+
+  return [];
+}
 
 @Injectable({
   providedIn: 'root',
@@ -138,6 +185,37 @@ export class PayrollProcessingService {
     return this.http.post(PAYROLL_PROCESSING_ADD_URL, payload);
   }
 
+  updatePayrollProcessing(id: number | string, payload: PayrollProcessingSubmitPayload): Observable<unknown> {
+    return this.http.post(`${PAYROLL_PROCESSING_UPDATE_URL}/${encodeURIComponent(String(id))}`, payload);
+  }
+
+  postPayrollToSap(
+    id: number | string,
+    payload?: Partial<PayrollProcessingSubmitPayload>,
+  ): Observable<unknown> {
+    const identifier = encodeURIComponent(String(id));
+    return this.http.post(`${PAYROLL_PROCESSING_URL}/${identifier}/post-to-sap`, payload ?? {});
+  }
+
+  markPayrollProcessingPosted(
+    id: number,
+    postedAt?: string | null,
+    sapDocEntries?: PayrollSapDocEntry[],
+  ): void {
+    this.recordList.update((records) =>
+      records.map((record) =>
+        record.Id === id
+          ? {
+              ...record,
+              Status: 'Posted',
+              PostedAt: postedAt ?? record.PostedAt ?? null,
+              SapDocEntries: sapDocEntries ?? record.SapDocEntries,
+            }
+          : record,
+      ),
+    );
+  }
+
   private mapDetailResponse(response: unknown): PayrollProcessingRecord {
     const root = this.unwrapRecord(response);
     const headerSource = this.pickNestedRecord(root['header']) ?? root;
@@ -147,6 +225,8 @@ export class PayrollProcessingService {
       Id: this.pickNumber([root, headerSource], ['Id', 'id', 'ID']),
       Header: this.mapHeader(headerSource),
       Details: detailsSource.map((item) => this.mapDetailItem(item)),
+      PostedAt: this.pickNullableString([root, headerSource], ['posted_at', 'postedAt', 'PostedAt']),
+      SapDocEntries: extractPayrollSapDocEntries(root),
     };
   }
 
@@ -167,6 +247,8 @@ export class PayrollProcessingService {
       EmployeeCount:
         details.length ||
         this.pickNumber(sources, ['employeeCount', 'employee_count', 'EmployeeCount', 'detailsCount', 'details_count']),
+      PostedAt: this.pickNullableString(sources, ['posted_at', 'postedAt', 'PostedAt']),
+      SapDocEntries: extractPayrollSapDocEntries(item),
     };
   }
 
@@ -334,6 +416,18 @@ export class PayrollProcessingService {
       }
     }
     return '';
+  }
+
+  private pickNullableString(sources: Array<Record<string, unknown>>, keys: string[]): string | null {
+    for (const source of sources) {
+      for (const key of keys) {
+        const value = source[key];
+        if (value !== undefined) {
+          return value === null ? null : String(value);
+        }
+      }
+    }
+    return null;
   }
 
   private pickNumber(sources: Array<Record<string, unknown>>, keys: string[]): number {

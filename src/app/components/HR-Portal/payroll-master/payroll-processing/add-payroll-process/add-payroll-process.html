@@ -5,7 +5,7 @@
       <h1 class="comp-topbar__title">Payroll Processing</h1>
     </div>
     <div class="comp-topbar__actions">
-      @if (hasSavedDraft()) {
+      @if (!isReadOnly() && hasSavedDraft()) {
         <button
           type="button"
           class="comp-btn comp-btn--secondary"
@@ -15,14 +15,16 @@
           Clear saved copy
         </button>
       }
-      <button
-        type="button"
-        class="comp-btn comp-btn--secondary"
-        (click)="clearForm()"
-        [disabled]="saving()"
-      >
-        Clear form
-      </button>
+      @if (!isReadOnly() && editingId() === null) {
+        <button
+          type="button"
+          class="comp-btn comp-btn--secondary"
+          (click)="clearForm()"
+          [disabled]="saving()"
+        >
+          Clear form
+        </button>
+      }
       <button
         type="button"
         class="comp-btn comp-btn--secondary"
@@ -31,16 +33,32 @@
       >
         {{ exporting() ? 'Preparing Excel…' : 'Import to Excel' }}
       </button>
-      <button
-        type="button"
-        class="comp-btn comp-btn--primary"
-        (click)="save()"
-        [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || saving() || filteredEmployeeSummaries().length === 0"
-      >
-        {{ saving() ? 'Saving…' : 'Save' }}
-      </button>
+      @if (!isReadOnly()) {
+        <button
+          type="button"
+          class="comp-btn comp-btn--primary"
+          (click)="save()"
+          [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || loadingPayrollRecord() || saving() || filteredEmployeeSummaries().length === 0"
+        >
+          {{ saving() && !postingToSap() ? 'Saving…' : editingId() !== null ? 'Update Draft' : 'Save as Draft' }}
+        </button>
+        <button
+          type="button"
+          class="comp-btn comp-btn--post"
+          (click)="postPayrollToSap()"
+          [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || loadingPayrollRecord() || saving() || filteredEmployeeSummaries().length === 0"
+        >
+          {{ postingToSap() ? 'Posting…' : 'Post to SAP' }}
+        </button>
+      }
     </div>
   </div>
+
+  @if (isReadOnly()) {
+    <div class="comp-draft-notice" role="status">
+      This payroll has been posted to SAP and is read-only.
+    </div>
+  }
 
   @if (draftRestored()) {
     <div class="comp-draft-notice" role="status">
@@ -48,6 +66,7 @@
     </div>
   }
 
+  <fieldset class="comp-editable-content" [disabled]="isReadOnly()">
   <div class="comp-plan-header">
     <h2 class="comp-plan-header__title">
       Payroll Process Plan
@@ -695,6 +714,7 @@
       </div>
     }
   </div>
+  </fieldset>
 </div>
 
 <app-application-detail-dialog

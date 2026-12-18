@@ -19,6 +19,17 @@
   overflow: hidden;
 }
 
+.comp-editable-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .comp-page + app-application-detail-dialog {
   display: contents;
 }
@@ -965,6 +976,15 @@
 
 .comp-btn--primary:hover:not(:disabled) {
   background: #0064d9;
+}
+
+.comp-btn--post {
+  background: #188918;
+  color: #fff;
+}
+
+.comp-btn--post:hover:not(:disabled) {
+  background: #107010;
 }
 
 @keyframes comp-skeleton-shimmer {
