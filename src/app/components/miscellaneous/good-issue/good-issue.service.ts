@@ -30,6 +30,15 @@ export interface CreateGoodIssueBatchPayload {
   U_LegacyBatch: string;
 }
 
+export interface ReferencedDocumentPayload {
+  transactType: 'ITR';
+  docEntry: number;
+  docNum: number;
+  extDocNum: string;
+  issueDate: string;
+  remarks: string;
+}
+
 export interface CreateGoodIssuePayload {
   branch: number;
   docDate: string;
@@ -38,7 +47,16 @@ export interface CreateGoodIssuePayload {
   issuedFrom: string;
   issuedTo: string;
   remarks: string;
+  U_SubmittedBy: string;
+  referencedDocuments: ReferencedDocumentPayload[];
   items: CreateGoodIssueItemPayload[];
+}
+
+export interface OpenInventoryTransferRequest {
+  docEntry: number;
+  docNum: number;
+  docDate: string;
+  comments: string;
 }
 
 export interface CreateGoodIssueResponse {
@@ -48,7 +66,12 @@ export interface CreateGoodIssueResponse {
   error?: string;
   error_code?: number;
   docEntry?: string | number;
-  data?: Record<string, unknown>;
+  data?: Record<string, unknown> & {
+    success?: boolean;
+    error?: string;
+    docEntry?: string | number;
+    referencedDocuments?: unknown[];
+  };
 }
 
 export interface GoodIssueListLineItem {
@@ -81,6 +104,8 @@ export interface GoodIssueListItem {
 export function buildCreateGoodIssuePayload(
   header: GoodIssueHeader,
   lines: GoodIssueLine[],
+  submittedBy = '',
+  referencedDocuments: ReferencedDocumentPayload[] = [],
 ): CreateGoodIssuePayload {
   const branch = Number.parseInt(header.branchId.trim(), 10);
 
@@ -92,6 +117,8 @@ export function buildCreateGoodIssuePayload(
     issuedFrom: header.issuedFrom.trim(),
     issuedTo: header.issuedTo.trim(),
     remarks: header.remarks.trim(),
+    U_SubmittedBy: submittedBy.trim(),
+    referencedDocuments: referencedDocuments.map((document) => ({ ...document })),
     items: lines
       .filter((line) => line.itemCode.trim())
       .map((line) => ({
@@ -142,6 +169,12 @@ export class GoodIssueService {
     );
   }
 
+  listOpenInventoryTransferRequests(): Observable<OpenInventoryTransferRequest[]> {
+    return this.http
+      .get<unknown>(`${apiUrl('inventory_transfer_request')}?summary=1`)
+      .pipe(map((response) => this.parseOpenInventoryTransferRequests(response)));
+  }
+
   create(payload: CreateGoodIssuePayload): Observable<CreateGoodIssueResponse> {
     return this.http.post<CreateGoodIssueResponse>(apiUrl('createGoodsIssue'), payload);
   }
@@ -169,6 +202,43 @@ export class GoodIssueService {
         ),
       ),
     );
+  }
+
+  private parseOpenInventoryTransferRequests(response: unknown): OpenInventoryTransferRequest[] {
+    const root = this.asRecord(response);
+    const data = this.asRecord(root?.['data']);
+    const listContainer = this.asRecord(data?.['inventory_transfer_request'])
+      ?? this.asRecord(root?.['inventory_transfer_request']);
+    const rows = listContainer?.['data'];
+    if (!Array.isArray(rows)) {
+      throw new Error('The open inventory transfer request response did not contain a data list.');
+    }
+
+    return rows
+      .filter((row): row is Record<string, unknown> =>
+        !!row
+        && typeof row === 'object'
+        && row['DocEntry'] !== null
+        && row['DocEntry'] !== undefined
+        && String(row['DocEntry']).trim() !== ''
+        && row['DocNum'] !== null
+        && row['DocNum'] !== undefined
+        && String(row['DocNum']).trim() !== ''
+        && String(row['DocStatus'] ?? '') === 'O',
+      )
+      .map((row) => ({
+        docEntry: Number(row['DocEntry']),
+        docNum: Number(row['DocNum']),
+        docDate: String(row['DocDate'] ?? '').slice(0, 10),
+        comments: String(row['Comments'] ?? ''),
+      }))
+      .filter((row) => Number.isFinite(row.docEntry) && Number.isFinite(row.docNum));
+  }
+
+  private asRecord(value: unknown): Record<string, unknown> | null {
+    return value !== null && typeof value === 'object'
+      ? value as Record<string, unknown>
+      : null;
   }
 
   private parseInventoryAccounts(response: unknown): InventoryAccountOption[] {

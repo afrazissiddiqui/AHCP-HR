@@ -746,12 +746,14 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
     if (shiftMinutes === null) {
       return null;
     }
-    const punchInMissing = !detail.punchIn || detail.punchIn === '—';
-    const punchOutMissing = !detail.punchOut || detail.punchOut === '—';
-    if (punchInMissing && punchOutMissing) {
+    if (this.isPunchMissing(detail.punchIn) || this.isPunchMissing(detail.punchOut)) {
       return 0;
     }
     return Math.max(0, shiftMinutes - this.effectiveWorkingMinutes(detail));
+  }
+
+  private isPunchMissing(punch: string | null | undefined): boolean {
+    return !punch || punch.trim() === '—';
   }
 
   effectiveOvertimeHours(detail: DailyOvertimeDetail): string {
@@ -1775,8 +1777,7 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
   private approvedDowntimeMinutesForDetail(detail: DailyOvertimeDetail): number | null {
     const effectiveDowntimeMinutes = this.effectiveDowntimeMinutes(detail);
     if (effectiveDowntimeMinutes === 0 &&
-      (!detail.punchIn || detail.punchIn === '—') &&
-      (!detail.punchOut || detail.punchOut === '—')) {
+      (this.isPunchMissing(detail.punchIn) || this.isPunchMissing(detail.punchOut))) {
       return 0;
     }
     if (detail.approvedDowntimeHours.trim()) {
@@ -1848,7 +1849,8 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
       const shiftHours = shift ? this.shiftHoursForAssignment(shift, this.shiftAllocations, this.workstations) : null;
       const shiftMinutes = this.durationToMinutes(shiftHours);
       const workingMinutes = attendance?.WorkingMinutes ?? 0;
-      const hasNoPunches = !attendance?.PunchIn && !attendance?.PunchOut;
+      const hasMissingPunch = this.isPunchMissing(attendance?.PunchIn) ||
+        this.isPunchMissing(attendance?.PunchOut);
       return {
         date,
         shift: shift ? this.shiftLabelForAssignment(shift) : 'No shift assigned',
@@ -1863,7 +1865,7 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
         approvedHours: '',
         downtimeHours: shiftMinutes === null
           ? null
-          : hasNoPunches
+          : hasMissingPunch
             ? '0h'
             : this.formatDuration(Math.max(0, shiftMinutes - workingMinutes)),
         approvedDowntimeHours: '',
@@ -1983,8 +1985,9 @@ export class AddOvertimeComponent implements OnDestroy, OnInit {
           totalOvertimeAmount += Number(((overtimeMinutes / 60) * rate).toFixed(2));
         }
       }
-      const hasNoPunches = !attendance.PunchIn && !attendance.PunchOut;
-      const downtimeMinutes = hasNoPunches
+      const hasMissingPunch = this.isPunchMissing(attendance.PunchIn) ||
+        this.isPunchMissing(attendance.PunchOut);
+      const downtimeMinutes = hasMissingPunch
         ? 0
         : Math.max(0, shiftMinutes - attendance.WorkingMinutes);
       totalDowntimeMinutes += downtimeMinutes;

@@ -19,7 +19,13 @@ import {
   createEmptyGoodIssueLine,
   updateGoodIssueLine,
 } from '../good-issue.model';
-import { GoodIssueService, buildCreateGoodIssuePayload, InventoryAccountOption } from '../good-issue.service';
+import {
+  GoodIssueService,
+  buildCreateGoodIssuePayload,
+  InventoryAccountOption,
+  OpenInventoryTransferRequest,
+  ReferencedDocumentPayload,
+} from '../good-issue.service';
 import { formatApiErrorMessage, formatSapApiFailureMessage } from '../../../../utils/api-error.util';
 
 const ISSUE_REASON_ACCOUNT_CODES: Record<string, string> = {
@@ -31,6 +37,28 @@ const ISSUE_REASON_ACCOUNT_CODES: Record<string, string> = {
 interface GoodIssueDraft {
   header: GoodIssueHeader;
   lines: GoodIssueLine[];
+}
+
+interface ReferencedDocumentDraft {
+  transactType: '' | 'ITR';
+  docEntry: number | null;
+  docNum: number | null;
+  extDocNum: string;
+  issueDate: string;
+  remarks: string;
+  docSearch: string;
+}
+
+function createEmptyReferencedDocumentDraft(): ReferencedDocumentDraft {
+  return {
+    transactType: '',
+    docEntry: null,
+    docNum: null,
+    extDocNum: '',
+    issueDate: '',
+    remarks: '',
+    docSearch: '',
+  };
 }
 
 function isGoodIssueDraft(value: unknown): value is GoodIssueDraft {
@@ -99,7 +127,7 @@ function isGoodIssueDraft(value: unknown): value is GoodIssueDraft {
   standalone: true,
   imports: [CommonModule, FormsModule, OitmItemPickerDialogComponent],
   templateUrl: './add-good-issue.html',
-  styleUrls: ['../../miscellaneous-form.css'],
+  styleUrls: ['../../miscellaneous-form.css', './add-good-issue.css'],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class AddGoodIssue implements OnInit {
@@ -141,6 +169,15 @@ export class AddGoodIssue implements OnInit {
   readonly departmentOptions = signal<DepartmentPr[]>([]);
   readonly batchSelectionDialogOpen = signal(false);
   readonly activeBatchSelectionLineIndex = signal<number | null>(null);
+  readonly referencedDocuments = signal<ReferencedDocumentPayload[]>([]);
+  readonly referenceDialogOpen = signal(false);
+  readonly referenceDraftRows = signal<ReferencedDocumentDraft[]>([]);
+  readonly openItrs = signal<OpenInventoryTransferRequest[]>([]);
+  readonly openItrsLoading = signal(false);
+  readonly openItrsError = signal('');
+  readonly openItrDropdownRow = signal<number | null>(null);
+  private openItrsLoaded = false;
+  private openItrRefreshPending = false;
 
   readonly totalAmount = computed(() =>
     this.contentLines()
@@ -285,6 +322,188 @@ export class AddGoodIssue implements OnInit {
       this.loadAccountCodeOptions();
     }
     this.scheduleDraftSave();
+  }
+
+  openReferencedDocumentDialog(): void {
+    this.referenceDraftRows.set(this.referencedDocuments().map((document) => {
+      const source = this.openItrs().find((itr) => itr.docEntry === document.docEntry);
+      return {
+        ...document,
+        docSearch: source
+          ? this.formatItrOption(source.docNum, source.docDate, source.comments)
+          : String(document.docNum),
+      };
+    }));
+    if (this.referenceDraftRows().length === 0) {
+      this.referenceDraftRows.set([createEmptyReferencedDocumentDraft()]);
+    }
+    this.referenceDialogOpen.set(true);
+    this.loadOpenItrs();
+  }
+
+  closeReferencedDocumentDialog(): void {
+    this.referenceDialogOpen.set(false);
+    this.openItrDropdownRow.set(null);
+  }
+
+  clearReferencedDocuments(): void {
+    this.referencedDocuments.set([]);
+  }
+
+  addReferencedDocumentRow(): void {
+    this.referenceDraftRows.update((rows) => [...rows, createEmptyReferencedDocumentDraft()]);
+  }
+
+  deleteReferencedDocumentRow(index: number): void {
+    this.referenceDraftRows.update((rows) => rows.filter((_, rowIndex) => rowIndex !== index));
+    if (this.openItrDropdownRow() === index) {
+      this.openItrDropdownRow.set(null);
+    }
+  }
+
+  updateReferencedDocumentType(index: number, transactType: '' | 'ITR'): void {
+    this.referenceDraftRows.update((rows) => rows.map((row, rowIndex) =>
+      rowIndex === index
+        ? { ...createEmptyReferencedDocumentDraft(), transactType }
+        : row,
+    ));
+    this.openItrDropdownRow.set(null);
+    if (transactType === 'ITR') {
+      this.loadOpenItrs();
+    }
+  }
+
+  updateReferencedDocumentField(
+    index: number,
+    field: 'extDocNum' | 'issueDate' | 'remarks',
+    value: string,
+  ): void {
+    this.referenceDraftRows.update((rows) => rows.map((row, rowIndex) =>
+      rowIndex === index ? { ...row, [field]: value } : row,
+    ));
+  }
+
+  openItrSearch(index: number): void {
+    this.openItrDropdownRow.set(index);
+    this.loadOpenItrs();
+  }
+
+  retryOpenItrs(): void {
+    this.openItrsLoaded = false;
+    this.loadOpenItrs(true);
+  }
+
+  updateItrSearch(index: number, value: string): void {
+    this.referenceDraftRows.update((rows) => rows.map((row, rowIndex) =>
+      rowIndex === index
+        ? { ...row, docEntry: null, docNum: null, issueDate: '', remarks: '', docSearch: value }
+        : row,
+    ));
+    this.openItrDropdownRow.set(index);
+  }
+
+  getFilteredOpenItrs(index: number): OpenInventoryTransferRequest[] {
+    const row = this.referenceDraftRows()[index];
+    if (!row) {
+      return [];
+    }
+    const query = row.docSearch.trim().toLowerCase();
+    const selectedElsewhere = new Set(
+      this.referenceDraftRows()
+        .filter((_, rowIndex) => rowIndex !== index)
+        .map((draft) => draft.docEntry)
+        .filter((docEntry): docEntry is number => docEntry !== null),
+    );
+    return this.openItrs().filter((itr) => {
+      if (selectedElsewhere.has(itr.docEntry)) {
+        return false;
+      }
+      const option = this.formatItrOption(itr.docNum, itr.docDate, itr.comments).toLowerCase();
+      return !query || option.includes(query);
+    });
+  }
+
+  selectOpenItr(index: number, itr: OpenInventoryTransferRequest): void {
+    this.referenceDraftRows.update((rows) => rows.map((row, rowIndex) =>
+      rowIndex === index
+        ? {
+          ...row,
+          docEntry: itr.docEntry,
+          docNum: itr.docNum,
+          docSearch: this.formatItrOption(itr.docNum, itr.docDate, itr.comments),
+          issueDate: itr.docDate,
+          remarks: itr.comments,
+        }
+        : row,
+    ));
+    this.openItrDropdownRow.set(null);
+  }
+
+  confirmReferencedDocuments(): void {
+    const rows = this.referenceDraftRows();
+    if (rows.some((row) => row.transactType && row.docEntry === null)) {
+      this.alertService.validation('Select a document number for every referenced document row.');
+      return;
+    }
+
+    this.referencedDocuments.set(rows
+      .filter((row): row is ReferencedDocumentDraft & { transactType: 'ITR'; docEntry: number; docNum: number } =>
+        row.transactType === 'ITR' && row.docEntry !== null && row.docNum !== null,
+      )
+      .map((row) => ({
+        transactType: 'ITR',
+        docEntry: row.docEntry,
+        docNum: row.docNum,
+        extDocNum: row.extDocNum.trim(),
+        issueDate: row.issueDate.trim(),
+        remarks: row.remarks.trim(),
+      })));
+    this.closeReferencedDocumentDialog();
+  }
+
+  private formatItrOption(docNum: number, docDate: string, comments: string): string {
+    return [String(docNum), docDate, comments].filter(Boolean).join(' — ');
+  }
+
+  private loadOpenItrs(force = false): void {
+    if (this.openItrsLoading() || (this.openItrsLoaded && !force)) {
+      return;
+    }
+    this.openItrsLoading.set(true);
+    this.openItrsError.set('');
+    if (force) {
+      this.openItrs.set([]);
+      this.openItrsLoaded = false;
+    }
+    this.goodIssueService.listOpenInventoryTransferRequests().subscribe({
+      next: (itrList) => {
+        this.openItrs.set(itrList);
+        this.openItrsLoaded = true;
+        this.openItrsLoading.set(false);
+        if (this.openItrRefreshPending) {
+          this.openItrRefreshPending = false;
+          this.loadOpenItrs(true);
+        }
+      },
+      error: (error: unknown) => {
+        this.openItrsError.set(formatApiErrorMessage(error, 'Could not load open inventory transfer requests.'));
+        this.openItrsLoading.set(false);
+        this.openItrsLoaded = false;
+        if (this.openItrRefreshPending) {
+          this.openItrRefreshPending = false;
+          this.loadOpenItrs(true);
+        }
+      },
+    });
+  }
+
+  private refreshOpenItrs(): void {
+    this.openItrsLoaded = false;
+    if (this.openItrsLoading()) {
+      this.openItrRefreshPending = true;
+      return;
+    }
+    this.loadOpenItrs(true);
   }
 
   addContentLine(): void {
@@ -650,14 +869,29 @@ export class AddGoodIssue implements OnInit {
       return;
     }
 
-    const payload = buildCreateGoodIssuePayload(header, this.contentLines());
+    const payload = buildCreateGoodIssuePayload(
+      header,
+      this.contentLines(),
+      this.submittedBy(),
+      this.referencedDocuments(),
+    );
 
     this.saving.set(true);
     this.goodIssueService.create(payload).subscribe({
       next: (response) => {
         this.saving.set(false);
-        const ok = response?.success === true || response?.status === true;
+        const ok = response?.success === true
+          || response?.status === true
+          || response?.data?.['success'] === true;
         if (!ok) {
+          if (response?.data?.['success'] === false) {
+            this.refreshOpenItrs();
+          }
+          const nestedError = response?.data?.['error'];
+          if (typeof nestedError === 'string' && nestedError.length > 0) {
+            void this.alertService.error('Save Failed', nestedError);
+            return;
+          }
           void this.alertService.error(
             'Save Failed',
             formatSapApiFailureMessage(response, 'Good issue could not be saved.'),
@@ -671,11 +905,17 @@ export class AddGoodIssue implements OnInit {
           this.draftSaved = false;
         }
         const docEntry = response?.docEntry ?? response?.data?.['docEntry'];
-        const message =
-          response?.message?.trim() ||
-          (docEntry != null
-            ? `Good issue created (Doc #${docEntry}).`
-            : 'Good issue was created successfully.');
+        const closedReferences = this.formatClosedReferencedDocuments(
+          response?.data?.['referencedDocuments'],
+        );
+        const message = [
+          docEntry != null
+            ? `Goods Issue created (DocEntry ${docEntry}).`
+            : response?.message?.trim() || 'Goods Issue was created successfully.',
+          ...closedReferences,
+        ].join('\n');
+        this.referencedDocuments.set([]);
+        this.refreshOpenItrs();
 
         void this.alertService.successAndWait('Success', message).then(() => {
           void this.router.navigate(['/miscellaneous/good-issue']);
@@ -689,6 +929,26 @@ export class AddGoodIssue implements OnInit {
         );
       },
     });
+  }
+
+  private formatClosedReferencedDocuments(value: unknown): string[] {
+    if (!Array.isArray(value)) {
+      return [];
+    }
+    return value.map((item) => {
+      if (typeof item === 'string') {
+        return item;
+      }
+      if (!item || typeof item !== 'object') {
+        return '';
+      }
+      const reference = item as Record<string, unknown>;
+      const docNum = reference['docNum'] ?? reference['DocNum'] ?? reference['documentNumber'];
+      const rawStatus = reference['status'] ?? reference['docStatus'] ?? reference['DocStatus'] ?? reference['result'];
+      const status = rawStatus === 'C' ? 'Closed' : rawStatus;
+      const transactType = reference['transactType'] ?? 'ITR';
+      return `${transactType} #${String(docNum ?? '')}${status ? ` ${String(status)}` : ''}`.trim();
+    }).filter(Boolean);
   }
 
   private oitmItemForRow(itemCode: string): OitmItem | undefined {

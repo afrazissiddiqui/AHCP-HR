@@ -1,5 +1,6 @@
 import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
+import { tap } from 'rxjs';
 import { isAhcpApiRequest, isBiometricsApiRequest } from '../config/api.config';
 
 const CORRELATION_ID_PATTERN = /^[A-Za-z0-9._:-]{6,100}$/;
@@ -71,21 +72,13 @@ export const httpTelemetryInterceptor: HttpInterceptorFn = (req, next) => {
   });
 
   return next(correlationRequest).pipe(
-    (source) => new (class {
-      subscribe(observer: Parameters<typeof source.subscribe>[0]) {
-        return source.subscribe({
-          ...observer,
-          next(value) {
-            if (value instanceof HttpResponse) {
-              const responseCorrelationId = value.headers.get('X-Correlation-Id');
-              if (isValidCorrelationId(responseCorrelationId)) {
-                telemetry.setCorrelationId(responseCorrelationId);
-              }
-            }
-            observer.next?.(value);
-          },
-        });
+    tap((value) => {
+      if (value instanceof HttpResponse) {
+        const responseCorrelationId = value.headers.get('X-Correlation-Id');
+        if (isValidCorrelationId(responseCorrelationId)) {
+          telemetry.setCorrelationId(responseCorrelationId);
+        }
       }
-    })(),
+    }),
   );
 };

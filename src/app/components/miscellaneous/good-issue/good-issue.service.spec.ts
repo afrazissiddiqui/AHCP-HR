@@ -73,6 +73,29 @@ describe('GoodIssueService', () => {
       { batchNumber: 'BATCH-002', quantity: 6 },
     ]);
   });
+
+  it('includes submitter and referenced documents in the create payload', () => {
+    const header = createEmptyGoodIssueHeader();
+    const reference = {
+      transactType: 'ITR' as const,
+      docEntry: 677,
+      docNum: 485,
+      extDocNum: '',
+      issueDate: '2026-12-15',
+      remarks: 'Linked ITR 485',
+    };
+
+    const payload = buildCreateGoodIssuePayload(header, [], 'Admin', [reference]);
+
+    expect(payload.U_SubmittedBy).toBe('Admin');
+    expect(payload.referencedDocuments).toEqual([reference]);
+  });
+
+  it('sends an empty referenced-document list when no ITR is linked', () => {
+    const payload = buildCreateGoodIssuePayload(createEmptyGoodIssueHeader(), []);
+
+    expect(payload.referencedDocuments).toEqual([]);
+  });
 });
 
 describe('GoodIssueService list parsing', () => {

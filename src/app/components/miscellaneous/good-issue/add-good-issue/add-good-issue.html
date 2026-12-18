@@ -53,6 +53,21 @@
               <label>Document Date:</label>
               <input type="date" [ngModel]="headerForm().docDueDate" (ngModelChange)="updateHeaderField('docDueDate', $event)">
             </div>
+            <div class="sir-field-row">
+              <label>Referenced Document:</label>
+              <div class="gi-reference-header-control">
+                <button type="button" class="sir-secondary-button" (click)="openReferencedDocumentDialog()">
+                  [...]
+                  <span class="gi-reference-count">({{ referencedDocuments().length }})</span>
+                </button>
+                @for (document of referencedDocuments(); track document.docEntry) {
+                  <span class="gi-reference-tag">ITR #{{ document.docNum }}</span>
+                }
+                @if (referencedDocuments().length > 0) {
+                  <button type="button" class="gi-reference-clear" (click)="clearReferencedDocuments()">Clear</button>
+                }
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -275,6 +290,95 @@
       <div class="sir-modal-footer sir-modal-footer--split">
         <button type="button" class="sir-secondary-button" (click)="closeBatchSelectionDialog()">Cancel</button>
         <button type="button" class="sir-primary-button" (click)="saveFromBatchSelectionDialog()">Save</button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (referenceDialogOpen()) {
+  <div class="sir-modal-overlay" (click)="closeReferencedDocumentDialog()">
+    <div class="sir-modal sir-modal--wide gi-reference-modal" (click)="$event.stopPropagation()">
+      <div class="sir-modal-header">
+        <h2>Reference Information</h2>
+        <button type="button" class="sir-modal-close" (click)="closeReferencedDocumentDialog()">×</button>
+      </div>
+      <div class="sir-modal-body gi-reference-modal-body">
+        <div class="gi-reference-table-scroll">
+          <table class="sir-modal-table gi-reference-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Transact. Type</th>
+                <th>Doc. Number</th>
+                <th>Date</th>
+                <th>Remarks</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of referenceDraftRows(); track $index; let rowIndex = $index) {
+                <tr>
+                  <td>{{ rowIndex + 1 }}</td>
+                  <td>
+                    <select class="gi-reference-input" [ngModel]="row.transactType" (ngModelChange)="updateReferencedDocumentType(rowIndex, $event)">
+                      <option value="">— Select —</option>
+                      <option value="ITR">ITR / Inventory Transfer Request</option>
+                    </select>
+                  </td>
+                  <td>
+                    <div class="gi-reference-document-picker">
+                      <input
+                        #itrSearchInput
+                        type="text"
+                        class="gi-reference-input"
+                        placeholder="Search document number"
+                        [ngModel]="row.docSearch"
+                        [disabled]="!row.transactType"
+                        (ngModelChange)="updateItrSearch(rowIndex, $event)"
+                        (focus)="openItrSearch(rowIndex)"
+                      >
+                      @if (openItrDropdownRow() === rowIndex && row.transactType) {
+                        <div class="gi-reference-options" [style]="getDropdownStyle(rowIndex, itrSearchInput)">
+                          @if (openItrsLoading()) {
+                            <div class="gi-reference-option-message">Loading open ITRs…</div>
+                          } @else if (openItrsError()) {
+                            <div class="gi-reference-option-message gi-reference-option-error">
+                              {{ openItrsError() }}
+                              <button type="button" (mousedown)="$event.preventDefault()" (click)="retryOpenItrs()">Retry</button>
+                            </div>
+                          } @else {
+                            @for (itr of getFilteredOpenItrs(rowIndex); track itr.docEntry) {
+                              <button
+                                type="button"
+                                class="gi-reference-option"
+                                (mousedown)="$event.preventDefault()"
+                                (click)="selectOpenItr(rowIndex, itr)"
+                              >
+                                {{ itr.docNum }} — {{ itr.docDate }}@if (itr.comments) { — {{ itr.comments }} }
+                              </button>
+                            } @empty {
+                              <div class="gi-reference-option-message">No matching open ITRs.</div>
+                            }
+                          }
+                        </div>
+                      }
+                    </div>
+                  </td>
+                  <td><input class="gi-reference-input" type="date" [ngModel]="row.issueDate" (ngModelChange)="updateReferencedDocumentField(rowIndex, 'issueDate', $event)"></td>
+                  <td><input class="gi-reference-input" type="text" [ngModel]="row.remarks" (ngModelChange)="updateReferencedDocumentField(rowIndex, 'remarks', $event)"></td>
+                  <td>
+                    <button type="button" class="gi-reference-delete" title="Delete row" aria-label="Delete reference row" (click)="deleteReferencedDocumentRow(rowIndex)">×</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <button type="button" class="sir-secondary-button gi-reference-add" (click)="addReferencedDocumentRow()">+ Add Row</button>
+      </div>
+      <div class="sir-modal-footer sir-modal-footer--split">
+        <button type="button" class="sir-secondary-button" (click)="closeReferencedDocumentDialog()">Cancel</button>
+        <button type="button" class="sir-primary-button" (click)="confirmReferencedDocuments()">OK</button>
       </div>
     </div>
   </div>

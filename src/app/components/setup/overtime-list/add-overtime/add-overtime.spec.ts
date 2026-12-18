@@ -1074,6 +1074,31 @@ describe('AddOvertimeComponent', () => {
     expect(component.dailyDowntimeTotal(detail)).toBe('0.00');
   });
 
+  it('shows zero downtime when either punch is missing', () => {
+    const component = fixture.componentInstance;
+    const baseDetail = {
+      date: `${component.selectedMonth()}-01`,
+      shift: 'Day',
+      shiftHours: '8h',
+      workingHours: '0h',
+      cplChecked: false,
+      overtimeHours: '0h',
+      approvedHours: '',
+      downtimeHours: '8h',
+      approvedDowntimeHours: '3',
+      regularRate: 144.23,
+      specialRate: '',
+      downtimeRate: 144.23,
+    };
+
+    for (const [punchIn, punchOut] of [['—', '6:00 PM'], ['9:00 AM', '—']]) {
+      const detail = { ...baseDetail, punchIn, punchOut };
+      expect(component.effectiveDowntimeMinutes(detail)).toBe(0);
+      expect(component.effectiveDowntimeHours(detail)).toBe('0h');
+      expect(component.dailyDowntimeTotal(detail)).toBe('0.00');
+    }
+  });
+
   it('subtracts 8 CPL hours per checked day and adds negative working hours to downtime', () => {
     const component = fixture.componentInstance;
     const detail = {
