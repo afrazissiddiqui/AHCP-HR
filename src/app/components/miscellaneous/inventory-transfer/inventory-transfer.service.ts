@@ -46,6 +46,7 @@ export interface CreateInventoryTransferItemPayload {
   quantity: string;
   FromWhsCod: string;
   ToWhsCode: string;
+  departmentLocation?: string;
   batches?: CreateInventoryTransferBatchPayload[];
 }
 
@@ -152,6 +153,7 @@ export function buildCreateInventoryTransferRequestPayload(
           quantity,
           FromWhsCod: lineFromWarehouse,
           ToWhsCode: lineToWarehouse,
+          departmentLocation: line.departmentLocation.trim(),
         };
       }),
   };
