@@ -31,4 +31,15 @@ describe('OitmItemsService', () => {
 
     expect(onHand).toBe('86021.000000');
   });
+
+  it('maps ManBtchNum from the item API response', () => {
+    let manBtchNum: string | undefined;
+    service.ensureLoaded().subscribe((items) => (manBtchNum = items[0]?.manBtchNum));
+
+    httpMock.expectOne(apiUrl('items')).flush([
+      { ItemCode: 'ITEM-001', ItemName: 'Test item', ManBtchNum: 'N' },
+    ]);
+
+    expect(manBtchNum).toBe('N');
+  });
 });

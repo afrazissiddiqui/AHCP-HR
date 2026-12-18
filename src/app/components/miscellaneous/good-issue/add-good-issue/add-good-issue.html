@@ -249,9 +249,10 @@
               <table class="sir-modal-table">
                 <thead><tr><th>Item Code</th><th>Description</th><th>Qty</th><th>Warehouse</th></tr></thead>
                 <tbody>
-                  @for (line of contentLines(); track $index; let i = $index) {
-                    <tr class="sir-modal-row" [class.sir-modal-row--selected]="activeBatchSelectionLineIndex() === i" [class.sir-modal-row--completed]="isBatchSelectionComplete(line)" [class.sir-modal-row--incomplete]="!isBatchSelectionComplete(line)" (click)="selectBatchSelectionLine(i)">
-                      <td>{{ line.itemCode || 'Row ' + (i + 1) }}</td><td>{{ line.itemDescription }}</td><td>{{ line.quantity ?? '—' }}</td><td>{{ line.warehouse || '—' }}</td>
+                  @for (lineIndex of batchSelectionLineIndices(); track lineIndex) {
+                    @let line = contentLines()[lineIndex];
+                    <tr class="sir-modal-row" [class.sir-modal-row--selected]="activeBatchSelectionLineIndex() === lineIndex" [class.sir-modal-row--completed]="isBatchSelectionComplete(line)" [class.sir-modal-row--incomplete]="!isBatchSelectionComplete(line)" (click)="selectBatchSelectionLine(lineIndex)">
+                      <td>{{ line.itemCode || 'Row ' + (lineIndex + 1) }}</td><td>{{ line.itemDescription }}</td><td>{{ line.quantity ?? '—' }}</td><td>{{ line.warehouse || '—' }}</td>
                     </tr>
                   }
                 </tbody>

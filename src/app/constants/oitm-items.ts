@@ -4,6 +4,7 @@ export interface OitmItem {
   itemType?: string;
   fetchPro?: string;
   cavityNumber?: string;
+  manBtchNum?: string;
   properties?: OitmProperty[];
   uom: string;
   availableQty?: string | number;

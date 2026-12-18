@@ -169,6 +169,7 @@ export class AddGoodIssue implements OnInit {
   readonly departmentOptions = signal<DepartmentPr[]>([]);
   readonly batchSelectionDialogOpen = signal(false);
   readonly activeBatchSelectionLineIndex = signal<number | null>(null);
+  readonly batchSelectionLineIndices = signal<number[]>([]);
   readonly referencedDocuments = signal<ReferencedDocumentPayload[]>([]);
   readonly referenceDialogOpen = signal(false);
   readonly referenceDraftRows = signal<ReferencedDocumentDraft[]>([]);
@@ -526,7 +527,7 @@ export class AddGoodIssue implements OnInit {
       const nextRow = { ...row, warehouse: value };
       const selectedItem = this.oitmItemForRow(row.itemCode);
       const matchingBatch = this.findBatchForWarehouse(selectedItem, value);
-      if (!matchingBatch) {
+      if (!matchingBatch && this.requiresBatchSelection(row.itemCode)) {
         this.removeRowWithAlert(
           index,
           `No batch number found for item ${row.itemCode} in warehouse ${value}.`,
@@ -541,11 +542,13 @@ export class AddGoodIssue implements OnInit {
             ? existingRow
             : {
                 ...nextRow,
-                batchSerialNumber: matchingBatch.batchNumber || nextRow.batchSerialNumber,
-                manufacturingDate: matchingBatch.manufacturingDate
+                batchSerialNumber: this.requiresBatchSelection(row.itemCode)
+                  ? matchingBatch?.batchNumber || nextRow.batchSerialNumber
+                  : '',
+                manufacturingDate: this.requiresBatchSelection(row.itemCode) && matchingBatch?.manufacturingDate
                   ? String(matchingBatch.manufacturingDate).split(' ')[0]
                   : nextRow.manufacturingDate,
-                expiryDate: matchingBatch.expiryDate
+                expiryDate: this.requiresBatchSelection(row.itemCode) && matchingBatch?.expiryDate
                   ? String(matchingBatch.expiryDate).split(' ')[0]
                   : nextRow.expiryDate,
               },
@@ -622,9 +625,19 @@ export class AddGoodIssue implements OnInit {
       return;
     }
 
+    const batchSelectionLineIndices = this.contentLines()
+      .map((line, index) => ({ line, index }))
+      .filter(({ line }) => line.itemCode.trim() && this.requiresBatchSelection(line.itemCode))
+      .map(({ index }) => index);
+
+    if (batchSelectionLineIndices.length === 0) {
+      this.save();
+      return;
+    }
+
     this.contentLines.update((rows) =>
       rows.map((row) => {
-        if (!row.itemCode.trim()) {
+        if (!row.itemCode.trim() || !this.requiresBatchSelection(row.itemCode)) {
           return row;
         }
 
@@ -641,7 +654,8 @@ export class AddGoodIssue implements OnInit {
       }),
     );
 
-    const firstBatchLineIndex = this.contentLines().findIndex((line) => line.itemCode.trim());
+    const firstBatchLineIndex = batchSelectionLineIndices[0] ?? null;
+    this.batchSelectionLineIndices.set(batchSelectionLineIndices);
     this.activeBatchSelectionLineIndex.set(firstBatchLineIndex >= 0 ? firstBatchLineIndex : null);
     this.batchSelectionDialogOpen.set(true);
   }
@@ -649,6 +663,7 @@ export class AddGoodIssue implements OnInit {
   closeBatchSelectionDialog(): void {
     this.batchSelectionDialogOpen.set(false);
     this.activeBatchSelectionLineIndex.set(null);
+    this.batchSelectionLineIndices.set([]);
   }
 
   saveFromBatchSelectionDialog(): void {
@@ -799,16 +814,17 @@ export class AddGoodIssue implements OnInit {
       const first = validItems[0];
       const firstBatch = this.firstBatchWithNumber(first);
       const selectedUom = first.uom?.trim() || '';
+      const firstRequiresBatchSelection = this.requiresBatchSelection(first.itemCode);
       updated[index] = {
         ...updated[index],
         itemCode: first.itemCode,
         itemDescription: first.itemName,
         warehouse: firstBatch?.warehouse || updated[index].warehouse,
-        batchSerialNumber: firstBatch?.batchNumber || '',
-        manufacturingDate: firstBatch?.manufacturingDate
+        batchSerialNumber: firstRequiresBatchSelection ? firstBatch?.batchNumber || '' : '',
+        manufacturingDate: firstRequiresBatchSelection && firstBatch?.manufacturingDate
           ? String(firstBatch.manufacturingDate).split(' ')[0]
           : '',
-        expiryDate: firstBatch?.expiryDate
+        expiryDate: firstRequiresBatchSelection && firstBatch?.expiryDate
           ? String(firstBatch.expiryDate).split(' ')[0]
           : createEmptyGoodIssueLine().expiryDate,
         uomCode: selectedUom,
@@ -818,16 +834,17 @@ export class AddGoodIssue implements OnInit {
       const extras = validItems.slice(1).map((item) => {
         const batch = this.firstBatchWithNumber(item);
         const selectedUom = item.uom?.trim() || '';
+        const requiresBatchSelection = this.requiresBatchSelection(item.itemCode);
         return {
           ...this.createGoodIssueLine(),
           itemCode: item.itemCode,
           itemDescription: item.itemName,
           warehouse: batch?.warehouse || '',
-          batchSerialNumber: batch?.batchNumber || '',
-          manufacturingDate: batch?.manufacturingDate
+          batchSerialNumber: requiresBatchSelection ? batch?.batchNumber || '' : '',
+          manufacturingDate: requiresBatchSelection && batch?.manufacturingDate
             ? String(batch.manufacturingDate).split(' ')[0]
             : '',
-          expiryDate: batch?.expiryDate
+          expiryDate: requiresBatchSelection && batch?.expiryDate
             ? String(batch.expiryDate).split(' ')[0]
             : createEmptyGoodIssueLine().expiryDate,
           uomCode: selectedUom,
@@ -953,6 +970,11 @@ export class AddGoodIssue implements OnInit {
 
   private oitmItemForRow(itemCode: string): OitmItem | undefined {
     return this.oitmItemsService.getCatalog().find((item) => item.itemCode === itemCode);
+  }
+
+  private requiresBatchSelection(itemCode: string): boolean {
+    const manBtchNum = this.oitmItemForRow(itemCode)?.manBtchNum?.trim().toUpperCase();
+    return manBtchNum !== 'N';
   }
 
   private firstBatchWithNumber(item: OitmItem | undefined) {
