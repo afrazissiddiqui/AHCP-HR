@@ -1,19 +1,18 @@
-import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
-import { tap } from 'rxjs';
+import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, tap, throwError } from 'rxjs';
 import { isAhcpApiRequest, isBiometricsApiRequest } from '../config/api.config';
+import { AuthService } from '../services/auth.service';
+import { ClientLogService } from '../services/client-log.service';
+import { HttpTelemetryService } from '../services/http-telemetry.service';
 
 const CORRELATION_ID_PATTERN = /^[A-Za-z0-9._:-]{6,100}$/;
 
-@Injectable({
-  providedIn: 'root',
-})
-export class HttpTelemetryService {
-  private readonly correlationId = signal<string | null>(null);
-  readonly correlationIdValue = this.correlationId.asReadonly();
-
-  setCorrelationId(id: string | null): void {
-    this.correlationId.set(id);
+function requestPath(url: string): string {
+  try {
+    return new URL(url, globalThis.location?.origin).pathname;
+  } catch {
+    return url.split('?')[0] ?? url;
   }
 }
 
@@ -65,6 +64,9 @@ export const httpTelemetryInterceptor: HttpInterceptorFn = (req, next) => {
     : generateCorrelationId();
 
   const telemetry = inject(HttpTelemetryService);
+  const clientLogs = inject(ClientLogService);
+  const authService = inject(AuthService);
+  const startedAt = Date.now();
   const correlationRequest = req.clone({
     setHeaders: {
       'X-Correlation-Id': correlationId,
@@ -74,11 +76,48 @@ export const httpTelemetryInterceptor: HttpInterceptorFn = (req, next) => {
   return next(correlationRequest).pipe(
     tap((value) => {
       if (value instanceof HttpResponse) {
+        const durationMs = Date.now() - startedAt;
         const responseCorrelationId = value.headers.get('X-Correlation-Id');
         if (isValidCorrelationId(responseCorrelationId)) {
           telemetry.setCorrelationId(responseCorrelationId);
         }
+        if (durationMs > 3000 && !req.url.includes('/client-logs')) {
+          clientLogs.record('warning', 'http', 'Slow API response', {
+            method: req.method,
+            url: requestPath(req.url),
+            duration_ms: durationMs,
+            correlation_id: isValidCorrelationId(responseCorrelationId) ? responseCorrelationId : correlationId,
+          }, value.status);
+        }
       }
+    }),
+    catchError((error: unknown) => {
+      if (error instanceof HttpErrorResponse && !req.url.includes('/client-logs')) {
+        const durationMs = Date.now() - startedAt;
+        const responseCorrelationId = error.headers.get('X-Correlation-Id');
+        if (isValidCorrelationId(responseCorrelationId)) {
+          telemetry.setCorrelationId(responseCorrelationId);
+        }
+        clientLogs.record('error', 'http', 'API request failed', {
+          method: req.method,
+          url: requestPath(req.url),
+          duration_ms: durationMs,
+          correlation_id: isValidCorrelationId(responseCorrelationId) ? responseCorrelationId : correlationId,
+          message: error.message,
+        }, error.status);
+        if (durationMs > 3000) {
+          clientLogs.record('warning', 'http', 'Slow API request failed', {
+            method: req.method,
+            url: requestPath(req.url),
+            duration_ms: durationMs,
+            correlation_id: isValidCorrelationId(responseCorrelationId) ? responseCorrelationId : correlationId,
+          }, error.status);
+        }
+        if (error.status === 401 && authService.isLoggedIn() && !req.url.includes('/logout')) {
+          authService.expireSession();
+        }
+      }
+      return throwError(() => error);
     }),
   );
 };

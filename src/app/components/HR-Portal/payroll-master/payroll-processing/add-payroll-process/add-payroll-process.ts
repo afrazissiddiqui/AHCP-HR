@@ -54,6 +54,7 @@ import {
   PayrollSapDocEntry,
   extractPayrollSapDocEntries,
 } from '../../../../../services/payroll-processing.service';
+import { SystemLogsService } from '../../../../../services/system-logs.service';
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
 import {
   sumSubmittedCumulativeOvertimeHours,
@@ -241,6 +242,7 @@ export class AddPayrollProcessComponent implements OnInit {
   private readonly overtimeListService = inject(OvertimeListService);
   private readonly payrollSetupService = inject(PayrollSetupService);
   private readonly payrollProcessingService = inject(PayrollProcessingService);
+  private readonly systemLogsService = inject(SystemLogsService);
   private readonly route = inject(ActivatedRoute);
   private readonly withholdingTaxService = inject(WithholdingTaxService);
   private readonly router = inject(Router);
@@ -1173,6 +1175,13 @@ export class AddPayrollProcessComponent implements OnInit {
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Payroll Processing');
     const filename = `payroll_${monthLabel}_${this.selectedYear()}.xlsx`;
     XLSX.writeFile(workbook, filename);
+    this.systemLogsService.trackExportPrint({
+      action: 'EXPORT_XLSX',
+      module: 'Payroll Processing',
+      file_name: filename,
+      mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      metadata: { month: monthLabel, year: this.selectedYear(), records: rows.length },
+    });
   }
 
   back(): void {
@@ -1436,6 +1445,14 @@ export class AddPayrollProcessComponent implements OnInit {
     printWindow.onload = () => {
       printWindow.focus();
       printWindow.print();
+      this.systemLogsService.trackExportPrint({
+        action: 'PRINT',
+        module: 'Payroll Processing',
+        entity_type: 'payroll',
+        entity_id: row.apiId,
+        file_name: `payslip_${row.apiId}.pdf`,
+        mime_type: 'application/pdf',
+      });
     };
   }
 

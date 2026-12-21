@@ -1,0 +1,181 @@
+<main class="system-logs-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">Setup / Monitoring</p>
+      <h1>System Logs &amp; Audit</h1>
+      <p class="subtitle">Review security, audit activity, integrations, and application health.</p>
+    </div>
+    <button class="refresh-button" type="button" [disabled]="loading()" (click)="loadPage(page().currentPage)">Refresh</button>
+  </header>
+
+  <section class="overview-grid" aria-label="System log overview">
+    @for (card of overviewCards(); track card.section + card.label) {
+      <article class="overview-card">
+        <span class="overview-label">{{ card.label }}</span>
+        <strong>{{ card.value }}</strong>
+        <span class="overview-caption">{{ card.section | titlecase }}</span>
+      </article>
+    }
+    @if (summary()['last_attendance_sync'] && hasPermission('system_logs_integrations', 'list')) {
+      <article class="overview-card overview-card--sync">
+        <span class="overview-label">Last attendance sync</span>
+        <strong>{{ summary()['last_attendance_sync'] }}</strong>
+      </article>
+    }
+  </section>
+
+  <section class="logs-panel">
+    <nav class="tabs" aria-label="Log categories">
+      @for (tab of tabs(); track tab.id) {
+        <button type="button" class="tab-button" [class.active]="selectedTab() === tab.id" (click)="openTab(tab.id)">
+          {{ tab.label }}
+        </button>
+      }
+    </nav>
+
+    @if (selectedTab()) {
+      <div class="filter-row">
+        <label class="filter-field filter-search">
+          <span>Search</span>
+          <input type="search" [ngModel]="search()" (ngModelChange)="search.set($event)" (keyup.enter)="applyFilters()" placeholder="Search logs" />
+        </label>
+        <label class="filter-field">
+          <span>From</span>
+          <input type="date" [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+        </label>
+        <label class="filter-field">
+          <span>To</span>
+          <input type="date" [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+        </label>
+        <label class="filter-field">
+          <span>{{ statusLabel() }}</span>
+          <select [ngModel]="status()" (ngModelChange)="status.set($event)">
+            <option value="">All</option>
+            @for (option of statusOptions(); track option) { <option [value]="option">{{ displayKey(option) }}</option> }
+          </select>
+        </label>
+        <label class="filter-field">
+          <span>Type / module</span>
+          @if (selectedTab() === 'http-requests') {
+            <select [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event)">
+              <option value="">All methods</option><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option>
+            </select>
+          } @else if (selectedTab() === 'client-logs') {
+            <select [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event)">
+              <option value="">All categories</option><option>browser</option><option>http</option><option>authorization</option><option>application</option>
+            </select>
+          } @else {
+            <input type="text" [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event)" (keyup.enter)="applyFilters()" placeholder="Optional" />
+          }
+        </label>
+        <label class="filter-field">
+          <span>Correlation ID</span>
+          <input type="search" [ngModel]="correlationId()" (ngModelChange)="correlationId.set($event)" (keyup.enter)="applyFilters()" placeholder="Optional" />
+        </label>
+        <label class="filter-field">
+          <span>User ID</span>
+          <input type="search" [ngModel]="userId()" (ngModelChange)="userId.set($event)" (keyup.enter)="applyFilters()" placeholder="Optional" />
+        </label>
+        @if (selectedTab() === 'errors') {
+          <label class="filter-field">
+            <span>Resolution</span>
+            <select [ngModel]="resolvedFilter()" (ngModelChange)="resolvedFilter.set($event)">
+              <option value="">All</option><option value="false">Unresolved</option><option value="true">Resolved</option>
+            </select>
+          </label>
+        }
+        <button class="primary-button" type="button" (click)="applyFilters()">Apply filters</button>
+        @if (canExport()) {
+          <button class="secondary-button" type="button" (click)="exportCsv()">Export CSV</button>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <div class="state-message state-message--error" role="alert">{{ errorMessage() }}</div>
+      }
+      @if (loading()) {
+        <div class="state-message">Loading log records…</div>
+      } @else if (page().rows.length === 0) {
+        <div class="state-message">No records found for this category.</div>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                @for (column of columns(); track column) { <th>{{ displayKey(column) }}</th> }
+                @if (selectedTab() === 'audit' && hasPermission('system_logs_audit', 'view')) { <th>History</th> }
+                @if (selectedTab() === 'errors' && hasPermission('system_logs_system', 'resolve')) { <th>Action</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of page().rows; track $index) {
+                <tr>
+                  @for (column of columns(); track column) {
+                    <td>
+                      @if (rowCorrelationId(row, column); as id) {
+                        @if (canViewTrace()) {
+                        <button class="correlation-link" type="button" (click)="openTrace(id)">{{ id }}</button>
+                        } @else {
+                          {{ id }}
+                        }
+                      } @else {
+                        {{ cellValue(row[column]) }}
+                      }
+                    </td>
+                  }
+                  @if (selectedTab() === 'audit' && hasPermission('system_logs_audit', 'view')) {
+                    <td><button class="correlation-link" type="button" (click)="openRecordHistory(row)">View history</button></td>
+                  }
+                  @if (selectedTab() === 'errors' && hasPermission('system_logs_system', 'resolve') && !isResolved(row)) {
+                    <td><button class="correlation-link" type="button" (click)="resolveError(row)">Resolve</button></td>
+                  } @else if (selectedTab() === 'errors' && hasPermission('system_logs_system', 'resolve')) {
+                    <td>—</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <footer class="pagination">
+          <span>{{ page().total }} records · Page {{ page().currentPage }} of {{ page().lastPage }}</span>
+          <div>
+            <button type="button" [disabled]="page().currentPage <= 1 || loading()" (click)="changePage(page().currentPage - 1)">Previous</button>
+            <button type="button" [disabled]="page().currentPage >= page().lastPage || loading()" (click)="changePage(page().currentPage + 1)">Next</button>
+          </div>
+        </footer>
+      }
+    } @else {
+      <div class="state-message">You do not have list permission for any system log category.</div>
+    }
+  </section>
+
+  @if (trace(); as traceData) {
+    <div class="trace-backdrop" role="presentation" (click)="closeTrace()">
+      <section class="trace-drawer" role="dialog" aria-modal="true" aria-label="Correlation request history" (click)="$event.stopPropagation()">
+        <header class="trace-header">
+          <div><p class="eyebrow">Request trace</p><h2>{{ correlationId() }}</h2></div>
+          <button type="button" aria-label="Close trace" (click)="closeTrace()">×</button>
+        </header>
+        @if (traceLoading()) { <p class="state-message">Loading trace…</p> }
+        @if (traceError()) { <p class="state-message state-message--error">{{ traceError() }}</p> }
+        <div class="trace-timeline">
+          @for (row of traceRows(); track $index) {
+            <article class="trace-item">
+              <span class="trace-source">{{ traceSource(row) }}</span>
+              <strong>{{ cellValue(row['event'] ?? row['message'] ?? row['action'] ?? row['status'] ?? 'Activity') }}</strong>
+              <time>{{ cellValue(row['created_at'] ?? row['occurred_at']) }}</time>
+              <pre>{{ row | json }}</pre>
+            </article>
+          }
+          @if (!traceRows().length && !traceLoading()) { <p class="state-message">No linked activity was returned.</p> }
+        </div>
+      </section>
+    </div>
+  }
+  <app-record-audit-drawer
+    [open]="historyOpen()"
+    [model]="historyModel()"
+    [recordId]="historyRecordId()"
+    (closed)="closeRecordHistory()"
+  />
+</main>

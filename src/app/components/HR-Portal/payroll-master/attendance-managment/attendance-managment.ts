@@ -37,6 +37,7 @@ import {
   CplForExecutiveService,
 } from '../../../../services/cpl-for-executive.service';
 import { ShellbarSearchService } from '../../../../services/shellbar-search.service';
+import { SystemLogsService } from '../../../../services/system-logs.service';
 import { formatApiErrorMessage } from '../../../../utils/api-error.util';
 import {
   buildPaginationFooterItems,
@@ -368,6 +369,7 @@ export class AttendanceManagmentComponent implements OnInit {
   private readonly cplForExecutiveService = inject(CplForExecutiveService);
   private readonly alertService = inject(AlertService);
   private readonly shellbarSearch = inject(ShellbarSearchService);
+  private readonly systemLogsService = inject(SystemLogsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly loading = signal(false);
@@ -727,6 +729,14 @@ export class AttendanceManagmentComponent implements OnInit {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+    this.systemLogsService.trackExportPrint({
+      action: 'EXPORT_CSV',
+      module: 'Attendance Management',
+      file_name: link.download,
+      mime_type: 'text/csv',
+      file_size: blob.size,
+      metadata: { query_mode: this.queryMode, from_date: this.fromDate, to_date: this.toDate, records: rows.length },
+    });
   }
 
   toggleSidebar(): void {

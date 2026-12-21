@@ -1,8 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, finalize, tap } from 'rxjs';
 import { apiUrl } from '../config/api.config';
+import { PortalLoggerService } from './portal-logger.service';
 
 const AUTH_SESSION_KEY = 'sapqc_session_auth';
 const SESSION_USER_ID_KEY = 'sapqc_session_user_id';
@@ -39,6 +40,7 @@ export interface LoginApiResponse {
 export class AuthService {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
+  private readonly logger = inject(PortalLoggerService);
 
   /** Mirrors session flag so UI can react if needed later. */
   readonly isLoggedIn = signal(this.readSession());
@@ -134,6 +136,24 @@ export class AuthService {
 
   /** Clears session and opens the login page. */
   logout(): void {
+    const token = this.getAuthToken();
+    if (!token) {
+      this.clearSession();
+      return;
+    }
+
+    this.http.post(apiUrl('logout'), {}).pipe(
+      finalize(() => this.clearSession()),
+    ).subscribe({
+      error: (error: unknown) => this.logger.error('Logout request failed; local session was cleared.', error),
+    });
+  }
+
+  expireSession(): void {
+    this.clearSession();
+  }
+
+  private clearSession(): void {
     // Clear both localStorage and sessionStorage keys to fully sign out
     localStorage.removeItem(AUTH_SESSION_KEY);
     localStorage.removeItem(SESSION_USER_ID_KEY);

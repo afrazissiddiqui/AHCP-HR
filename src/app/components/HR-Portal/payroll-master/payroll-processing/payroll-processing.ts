@@ -21,6 +21,7 @@ import {
 } from '../../../../utils/pagination.util';
 import { PayrollMasterLayoutService } from '../payroll-master-layout.service';
 import { PermissionService } from '../../../../services/permission.service';
+import { SystemLogsService } from '../../../../services/system-logs.service';
 
 const PAYROLL_PROCESSING_MODULE = 'payroll_processing_form';
 
@@ -162,6 +163,7 @@ export class PayrollProcessingComponent implements OnInit {
   private readonly payrollProcessingService = inject(PayrollProcessingService);
   private readonly alertService = inject(AlertService);
   private readonly permissionService = inject(PermissionService);
+  private readonly systemLogsService = inject(SystemLogsService);
 
   readonly loading = signal(false);
   readonly showViewDialog = signal(false);
@@ -514,6 +516,15 @@ export class PayrollProcessingComponent implements OnInit {
           const yearLabel = String(detail.Header.year || '');
           const filename = `payroll_${record.Id}_${monthLabel}_${yearLabel}.xlsx`;
           XLSX.writeFile(workbook, filename);
+          this.systemLogsService.trackExportPrint({
+            action: 'EXPORT_XLSX',
+            module: 'Payroll Processing',
+            entity_type: 'payroll',
+            entity_id: record.Id,
+            file_name: filename,
+            mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            metadata: { month: detail.Header.month, year: detail.Header.year, records: rows.length },
+          });
         } catch (error: unknown) {
           const reason = error instanceof Error && error.message.trim()
             ? error.message

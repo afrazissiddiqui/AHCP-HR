@@ -14,6 +14,7 @@ import { ShellbarSearchService } from '../../../services/shellbar-search.service
 import { connectShellbarSearch } from '../../../utils/shellbar-search-connect.util';
 import { Subscription } from 'rxjs';
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
+import { SystemLogsService } from '../../../services/system-logs.service';
 
 type AgpSortableKey = Exclude<keyof AgpRecord, 'lines' | 'selected'>;
 
@@ -36,6 +37,7 @@ export class AgpComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly shellbarSearch = inject(ShellbarSearchService);
   private readonly document = inject(DOCUMENT);
+  private readonly systemLogsService = inject(SystemLogsService);
   private listRequest?: Subscription;
   private cachedRows: AgpRecord[] | null = null;
   private cachedFilteredRows: AgpRecord[] = [];
@@ -239,6 +241,14 @@ export class AgpComponent implements OnInit {
       setTimeout(() => {
         printWindow.focus();
         printWindow.print();
+        this.systemLogsService.trackExportPrint({
+          action: 'PRINT',
+          module: 'AGP Gate Pass',
+          entity_type: 'AdditionalGatePass',
+          entity_id: record.Id,
+          file_name: `agp_${record.Id}.pdf`,
+          mime_type: 'application/pdf',
+        });
       }, 250);
     };
   }

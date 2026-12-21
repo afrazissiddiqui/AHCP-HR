@@ -16,6 +16,7 @@ export function requirePermission(moduleSlug: string, action: string): CanActiva
           return true;
         }
 
+        permissionService.recordDenied(moduleSlug, action);
         void alertService.error('Not allowed', permissionService.deniedMessage(moduleSlug, action));
         return false;
       }),
@@ -38,6 +39,7 @@ export function requireAccess(
           return true;
         }
 
+        permissionService.recordDenied(deniedModuleSlug, deniedAction);
         void alertService.error('Not allowed', permissionService.deniedMessage(deniedModuleSlug, deniedAction));
         return false;
       }),

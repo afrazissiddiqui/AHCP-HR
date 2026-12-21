@@ -13,6 +13,7 @@ import { IgpService, IgpRecord } from './igp.service';
 import { ShellbarSearchService } from '../../../services/shellbar-search.service';
 import { connectShellbarSearch } from '../../../utils/shellbar-search-connect.util';
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
+import { SystemLogsService } from '../../../services/system-logs.service';
 
 type IgpSortableKey = Exclude<keyof IgpRecord, 'lines' | 'selected'> | 'docQuantity';
 type BaseDocumentTypeFilter = '' | 'po' | 'sales-return' | 'stand-alone';
@@ -38,6 +39,7 @@ export class IgpComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly shellbarSearch = inject(ShellbarSearchService);
   private readonly document = inject(DOCUMENT);
+  private readonly systemLogsService = inject(SystemLogsService);
 
   readonly warehouseLabel = gatePassWarehouseLabel;
   readonly records = this.igpService.records;
@@ -246,6 +248,14 @@ export class IgpComponent implements OnInit {
       setTimeout(() => {
         printWindow.focus();
         printWindow.print();
+        this.systemLogsService.trackExportPrint({
+          action: 'PRINT',
+          module: 'IGP Gate Pass',
+          entity_type: 'InwardGatePass',
+          entity_id: record.Id,
+          file_name: `igp_${record.Id}.pdf`,
+          mime_type: 'application/pdf',
+        });
       }, 250);
     };
   }

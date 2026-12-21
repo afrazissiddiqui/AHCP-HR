@@ -247,6 +247,25 @@ export const routes: Routes = [
     canActivate: [authGuard, requirePermission('employee_roster_form', 'list')],
   },
   {
+    path: 'setup/system-logs',
+    loadComponent: () => import('./components/setup/system-logs/system-logs').then((m) => m.SystemLogsComponent),
+    canActivate: [
+      authGuard,
+      requireAccess(
+        {
+          anyOf: [
+            { moduleSlug: 'system_logs_audit', action: 'list' },
+            { moduleSlug: 'system_logs_security', action: 'list' },
+            { moduleSlug: 'system_logs_integrations', action: 'list' },
+            { moduleSlug: 'system_logs_system', action: 'list' },
+          ],
+        },
+        'system_logs_audit',
+        'list',
+      ),
+    ],
+  },
+  {
     path: 'setup/issue-from-production-list',
     loadComponent: () => import('./components/setup/issue-from-production-list/issue-from-production-list').then((m) => m.IssueFromProductionListComponent),
     canActivate: [authGuard, requirePermission('good_issue_form', 'list')],

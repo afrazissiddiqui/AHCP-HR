@@ -3,6 +3,7 @@ import { Observable, catchError, map, of, shareReplay, tap } from 'rxjs';
 import { AlertService } from './alert.service';
 import { AuthService } from './auth.service';
 import { UserSetupService } from './user-setup.service';
+import { ClientLogService } from './client-log.service';
 import {
   UserAuthorizationModule,
   buildAuthorizationTemplate,
@@ -19,6 +20,7 @@ export class PermissionService {
   private readonly authService = inject(AuthService);
   private readonly userSetupService = inject(UserSetupService);
   private readonly alertService = inject(AlertService);
+  private readonly clientLogService = inject(ClientLogService);
 
   private readonly authorization = signal<UserAuthorizationModule[] | null>(null);
   private readonly loaded = signal(false);
@@ -57,8 +59,16 @@ export class PermissionService {
       return true;
     }
 
+    this.recordDenied(moduleSlug, action);
     void this.alertService.error('Not allowed', this.deniedMessage(moduleSlug, action));
     return false;
+  }
+
+  recordDenied(moduleSlug: string, action: string): void {
+    this.clientLogService.record('warning', 'authorization', 'Permission denied', {
+      module: moduleSlug,
+      action,
+    }, 403);
   }
 
   ensureLoaded(): Observable<void> {

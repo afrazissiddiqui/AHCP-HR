@@ -43,7 +43,7 @@ const CRUD_ACTION_MAP: Record<string, CrudBucket> = {
   remove: 'delete',
 };
 
-const EXTRA_ACTIONS = new Set(['export', 'import', 'approve', 'reject', 'print', 'download', 'upload']);
+const EXTRA_ACTIONS = new Set(['export', 'import', 'approve', 'reject', 'print', 'download', 'upload', 'resolve']);
 
 /** Known action suffixes — longest first so multi-part actions are matched first. */
 const KNOWN_ACTION_SUFFIXES = [
@@ -69,6 +69,7 @@ const KNOWN_ACTION_SUFFIXES = [
   'print',
   'download',
   'upload',
+  'resolve',
 ] as const;
 
 const KNOWN_ACTION_KEYS = new Set<string>([...KNOWN_ACTION_SUFFIXES, ...Array.from(EXTRA_ACTIONS), 'access']);
@@ -350,6 +351,26 @@ export const AUTHORIZATION_MODULE_DEFINITIONS = [
     slug: 'withholding_tax_form',
     name: 'Withholding Tax Form',
     actions: ['add', 'view', 'list', 'update', 'delete'] as const,
+  },
+  {
+    slug: 'system_logs_audit',
+    name: 'System Logs – Audit',
+    actions: ['list', 'view', 'export'] as const,
+  },
+  {
+    slug: 'system_logs_security',
+    name: 'System Logs – Security',
+    actions: ['list', 'view', 'export'] as const,
+  },
+  {
+    slug: 'system_logs_integrations',
+    name: 'System Logs – Integrations',
+    actions: ['list', 'view', 'export'] as const,
+  },
+  {
+    slug: 'system_logs_system',
+    name: 'System Logs – System',
+    actions: ['list', 'view', 'resolve', 'export'] as const,
   },
   {
     slug: 'kpi_setup_form',

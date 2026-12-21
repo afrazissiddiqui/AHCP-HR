@@ -13,6 +13,7 @@ import { calculateOgpTotalQty, OgpRecord, OgpService } from './ogp.service';
 import { ShellbarSearchService } from '../../../services/shellbar-search.service';
 import { connectShellbarSearch } from '../../../utils/shellbar-search-connect.util';
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
+import { SystemLogsService } from '../../../services/system-logs.service';
 
 type OgpSortableKey = Exclude<keyof OgpRecord, 'lines' | 'selected'>;
 
@@ -35,6 +36,7 @@ export class OgpComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly shellbarSearch = inject(ShellbarSearchService);
   private readonly document = inject(DOCUMENT);
+  private readonly systemLogsService = inject(SystemLogsService);
 
   constructor(
     private readonly router: Router,
@@ -234,6 +236,14 @@ export class OgpComponent implements OnInit {
       setTimeout(() => {
         printWindow.focus();
         printWindow.print();
+        this.systemLogsService.trackExportPrint({
+          action: 'PRINT',
+          module: 'OGP Gate Pass',
+          entity_type: 'OutwardGatePass',
+          entity_id: record.Id,
+          file_name: `ogp_${record.Id}.pdf`,
+          mime_type: 'application/pdf',
+        });
       }, 250);
     };
   }

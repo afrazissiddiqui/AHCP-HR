@@ -170,6 +170,18 @@ export const HR_MENU_OPTIONS: HrMenuOption[] = [
         route: '/setup/employee-roster',
         access: { moduleSlug: 'employee_roster_form', action: 'list' },
       },
+      {
+        label: 'System Logs & Audit',
+        value: 'setup/system-logs',
+        icon: 'activity-items',
+        route: '/setup/system-logs',
+        access: { anyOf: [
+          { moduleSlug: 'system_logs_audit', action: 'list' },
+          { moduleSlug: 'system_logs_security', action: 'list' },
+          { moduleSlug: 'system_logs_integrations', action: 'list' },
+          { moduleSlug: 'system_logs_system', action: 'list' },
+        ] },
+      },
     ],
   },
   // { label: 'Continuous Performance', value: 'continuous-performance', icon: 'performance' },

@@ -7,6 +7,7 @@ import { OpenBaseDocumentsService, type OpenBaseDocument } from '../../gate-pass
 import { displayDateSlash } from '../../../utils/date-format.util';
 import { AlertService } from '../../../services/alert.service';
 import { TablePaginationComponent } from '../../table-pagination/table-pagination';
+import { SystemLogsService } from '../../../services/system-logs.service';
 
 interface PurchaseOrderListColumn {
   key: 'docNum' | 'docDate' | 'vendor' | 'warehouse' | 'itemCount' | 'status';
@@ -53,6 +54,7 @@ export class PurchaseOrderListComponent implements OnInit {
   protected readonly layout = inject(MiscellaneousLayoutService);
   private readonly openBaseDocumentsService = inject(OpenBaseDocumentsService);
   private readonly alertService = inject(AlertService);
+  private readonly systemLogsService = inject(SystemLogsService);
 
   readonly displayDateSlash = displayDateSlash;
   readonly searchText = signal('');
@@ -305,6 +307,14 @@ export class PurchaseOrderListComponent implements OnInit {
     printWindow.setTimeout(() => {
       printWindow.focus();
       printWindow.print();
+      this.systemLogsService.trackExportPrint({
+        action: 'PRINT',
+        module: 'Purchase Orders',
+        entity_type: 'PurchaseOrder',
+        entity_id: row.docNum,
+        file_name: `purchase_order_${row.docNum}.pdf`,
+        mime_type: 'application/pdf',
+      });
     }, 250);
   }
 

@@ -92,6 +92,21 @@ describe('user authorization template', () => {
     expect(isPermissionGranted(template, 'employee_roster_form', 'list')).toBe(false);
   });
 
+  it('includes separate list, view, export, and resolve permissions for system logs', () => {
+    const authorization = buildAuthorizationTemplate([{
+      system_logs_audit_list: 1,
+      system_logs_audit_view: 1,
+      system_logs_audit_export: 0,
+      system_logs_system_resolve: 1,
+    }]);
+
+    expect(isPermissionGranted(authorization, 'system_logs_audit', 'list')).toBe(true);
+    expect(isPermissionGranted(authorization, 'system_logs_audit', 'view')).toBe(true);
+    expect(isPermissionGranted(authorization, 'system_logs_audit', 'export')).toBe(false);
+    expect(isPermissionGranted(authorization, 'system_logs_system', 'resolve')).toBe(true);
+    expect(authorizationToApiObject(authorization)).toHaveProperty('system_logs_system_resolve', 1);
+  });
+
   it('includes all listed forms and preserves selected custom activity permissions', () => {
     const template = buildAuthorizationTemplate([
       {
