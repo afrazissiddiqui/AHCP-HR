@@ -59,7 +59,7 @@ import { canonicalAttendanceKey } from '../../../../../services/attendance-manag
 import {
   latestSubmittedCumulativeOvertimeHours,
   sumSubmittedTotalDownTimeAmount,
-  sumSubmittedTotalOvertimeAmount,
+  latestSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
 import {
   computePayrollLeaveDeduction,
@@ -2153,7 +2153,7 @@ export class AddPayrollProcessComponent implements OnInit {
                   [row.employeeCode, row.apiId],
                   this.getSelectedPayrollMonth(),
                 ),
-              overtime: savedDetail?.overtime ?? sumSubmittedTotalOvertimeAmount(
+              overtime: savedDetail?.overtime ?? latestSubmittedTotalOvertimeAmount(
                   records,
                   [row.employeeCode, row.apiId],
                   this.getSelectedPayrollMonth(),
@@ -2467,7 +2467,7 @@ export class AddPayrollProcessComponent implements OnInit {
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),
       ),
-      overtime: savedPayrollDetail?.overtime ?? sumSubmittedTotalOvertimeAmount(
+      overtime: savedPayrollDetail?.overtime ?? latestSubmittedTotalOvertimeAmount(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),

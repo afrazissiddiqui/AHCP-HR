@@ -5,53 +5,12 @@ export function latestSubmittedCumulativeOvertimeHours(
   employeeKeys: string[],
   payrollMonth: string,
 ): number {
-  const normalizedEmployeeKeys = new Set(
-    employeeKeys.map(normalizeEmployeeKey).filter(Boolean),
+  return latestSubmittedOvertimeValue(
+    records,
+    employeeKeys,
+    payrollMonth,
+    ['cumulativeOtHours'],
   );
-
-  let latestSnapshot: {
-    hours: number;
-    updatedAt: number | null;
-    recordId: number | null;
-    index: number;
-  } | null = null;
-
-  for (const [index, record] of records.entries()) {
-    const values = record.values;
-    const flag = getValue(values, ['flag']);
-    if (!isSubmitted(flag)) {
-      continue;
-    }
-
-    const matchesEmployee = getValues(values, ['employeeCode', 'employeeId']).some(
-      (employeeKey) => normalizedEmployeeKeys.has(normalizeEmployeeKey(employeeKey)),
-    );
-    if (!matchesEmployee) {
-      continue;
-    }
-
-    const overtimeDate = getValue(values, ['overtimeDate', 'otDate', 'date']);
-    if (getPayrollMonth(overtimeDate) !== payrollMonth) {
-      continue;
-    }
-
-    const cumulativeOvertimeHours = Number(getValue(values, ['cumulativeOtHours']) ?? 0);
-    if (!Number.isFinite(cumulativeOvertimeHours) || cumulativeOvertimeHours < 0) {
-      continue;
-    }
-
-    const snapshot = {
-      hours: cumulativeOvertimeHours,
-      updatedAt: getRecordTimestamp(values),
-      recordId: getNumericRecordId(record.id),
-      index,
-    };
-    if (!latestSnapshot || isLaterSnapshot(snapshot, latestSnapshot)) {
-      latestSnapshot = snapshot;
-    }
-  }
-
-  return latestSnapshot?.hours ?? 0;
 }
 
 export function sumSubmittedTotalDownTimeAmount(
@@ -90,38 +49,72 @@ export function sumSubmittedTotalDownTimeAmount(
   }, 0);
 }
 
-export function sumSubmittedTotalOvertimeAmount(
+export function latestSubmittedTotalOvertimeAmount(
   records: OvertimeListRecord[],
   employeeKeys: string[],
   payrollMonth: string,
+): number {
+  const amount = latestSubmittedOvertimeValue(
+    records,
+    employeeKeys,
+    payrollMonth,
+    ['totalOvertimeAmount'],
+  );
+  return Math.round((amount + Number.EPSILON) * 100) / 100;
+}
+
+function latestSubmittedOvertimeValue(
+  records: OvertimeListRecord[],
+  employeeKeys: string[],
+  payrollMonth: string,
+  valueKeys: string[],
 ): number {
   const normalizedEmployeeKeys = new Set(
     employeeKeys.map(normalizeEmployeeKey).filter(Boolean),
   );
 
-  const total = records.reduce((sum, record) => {
+  let latestSnapshot: {
+    value: number;
+    updatedAt: number | null;
+    recordId: number | null;
+    index: number;
+  } | null = null;
+
+  for (const [index, record] of records.entries()) {
     const values = record.values;
     if (!isSubmitted(getValue(values, ['flag']))) {
-      return sum;
+      continue;
     }
 
     const matchesEmployee = getValues(values, ['employeeCode', 'employeeId']).some(
       (employeeKey) => normalizedEmployeeKeys.has(normalizeEmployeeKey(employeeKey)),
     );
     if (!matchesEmployee) {
-      return sum;
+      continue;
     }
 
     const overtimeDate = getValue(values, ['overtimeDate', 'otDate', 'date']);
     if (getPayrollMonth(overtimeDate) !== payrollMonth) {
-      return sum;
+      continue;
     }
 
-    const amount = Number(getValue(values, ['totalOvertimeAmount']));
-    return Number.isFinite(amount) && amount > 0 ? sum + amount : sum;
-  }, 0);
+    const value = Number(getValue(values, valueKeys) ?? 0);
+    if (!Number.isFinite(value) || value < 0) {
+      continue;
+    }
 
-  return Math.round((total + Number.EPSILON) * 100) / 100;
+    const snapshot = {
+      value,
+      updatedAt: getRecordTimestamp(values),
+      recordId: getNumericRecordId(record.id),
+      index,
+    };
+    if (!latestSnapshot || isLaterSnapshot(snapshot, latestSnapshot)) {
+      latestSnapshot = snapshot;
+    }
+  }
+
+  return latestSnapshot?.value ?? 0;
 }
 
 function getValue(record: Record<string, unknown>, keys: string[]): unknown {

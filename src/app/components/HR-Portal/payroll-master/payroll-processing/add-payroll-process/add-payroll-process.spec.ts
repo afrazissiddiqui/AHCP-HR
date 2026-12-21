@@ -16,7 +16,7 @@ import {
 import {
   latestSubmittedCumulativeOvertimeHours,
   sumSubmittedTotalDownTimeAmount,
-  sumSubmittedTotalOvertimeAmount,
+  latestSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
 import { isPayrollDraftSnapshot } from './payroll-draft';
 
@@ -215,8 +215,8 @@ describe('latestSubmittedCumulativeOvertimeHours', () => {
   });
 });
 
-describe('sumSubmittedTotalOvertimeAmount', () => {
-  it('sums submitted overtime amounts for the selected employee and payroll month', () => {
+describe('latestSubmittedTotalOvertimeAmount', () => {
+  it('uses the latest submitted monthly overtime amount for the selected employee', () => {
     const records = [
       {
         id: '1',
@@ -224,6 +224,7 @@ describe('sumSubmittedTotalOvertimeAmount', () => {
           employee_code: 'EMP-001',
           overtime_date: '2026-10-01',
           total_overtime_amount: '1250.25',
+          updated_at: '2026-10-31T12:00:00Z',
           flag: '1',
         },
       },
@@ -231,8 +232,9 @@ describe('sumSubmittedTotalOvertimeAmount', () => {
         id: '2',
         values: {
           employeeCode: 'emp-001',
-          overtimeDate: '2026-10-15',
+          overtimeDate: '2026-10-01',
           totalOvertimeAmount: 750.5,
+          updatedAt: '2026-11-01T12:00:00Z',
           flag: 1,
         },
       },
@@ -265,7 +267,7 @@ describe('sumSubmittedTotalOvertimeAmount', () => {
       },
     ];
 
-    expect(sumSubmittedTotalOvertimeAmount(records, ['EMP-001'], '2026-10')).toBe(2000.75);
+    expect(latestSubmittedTotalOvertimeAmount(records, ['EMP-001'], '2026-10')).toBe(750.5);
   });
 
   it('matches payroll numeric employee codes to overtime Emp-prefixed codes', () => {
@@ -282,7 +284,7 @@ describe('sumSubmittedTotalOvertimeAmount', () => {
     ];
 
     expect(
-      sumSubmittedTotalOvertimeAmount(records, ['00000004'], '2026-10'),
+      latestSubmittedTotalOvertimeAmount(records, ['00000004'], '2026-10'),
     ).toBe(117.52);
   });
 });
