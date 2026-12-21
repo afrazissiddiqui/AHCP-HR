@@ -1136,9 +1136,9 @@ export class AddPayrollProcessComponent implements OnInit {
         ),
       }))
       .filter((group) => group.columns.length > 0);
-    const groupHeaders: string[] = [];
-    const subHeaders: string[] = [];
-    const groupMerges: XLSX.Range[] = [];
+    const groupHeaders: string[] = ['Employee', ''];
+    const subHeaders: string[] = ['Employee Code', 'Employee Name'];
+    const groupMerges: XLSX.Range[] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
 
     for (const group of groups) {
       const start = subHeaders.length;
@@ -1159,18 +1159,35 @@ export class AddPayrollProcessComponent implements OnInit {
       }
     }
 
-    const data = rows.map((row) =>
-      groups.flatMap((group) =>
+    const data = rows.map((row) => [
+      row.employeeCode,
+      row.personName,
+      ...groups.flatMap((group) =>
         group.columns.map((column) =>
           column.key === 'approved'
             ? row.approved ? 'Accept' : 'Reject'
             : this.getColumnValue(row, column),
         ),
       ),
-    );
+    ]);
 
     const worksheet = XLSX.utils.aoa_to_sheet([groupHeaders, subHeaders, ...data]);
     worksheet['!merges'] = groupMerges;
+    worksheet['!cols'] = [
+      { wch: 16 },
+      { wch: 28 },
+      ...groups.flatMap((group) =>
+        group.columns.map((column) =>
+          ({ wch: Math.max(column.label.length + 2, Math.ceil(column.minWidth / 7)) }),
+        ),
+      ),
+    ];
+    worksheet['!autofilter'] = {
+      ref: XLSX.utils.encode_range({
+        s: { r: 1, c: 0 },
+        e: { r: Math.max(1, rows.length + 1), c: subHeaders.length - 1 },
+      }),
+    };
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Payroll Processing');
     const filename = `payroll_${monthLabel}_${this.selectedYear()}.xlsx`;
