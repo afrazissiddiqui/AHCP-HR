@@ -1,6 +1,6 @@
 import type { OvertimeListRecord } from '../../../../services/overtime-list.service';
 
-export function sumSubmittedCumulativeOvertimeHours(
+export function latestSubmittedCumulativeOvertimeHours(
   records: OvertimeListRecord[],
   employeeKeys: string[],
   payrollMonth: string,
@@ -9,32 +9,49 @@ export function sumSubmittedCumulativeOvertimeHours(
     employeeKeys.map(normalizeEmployeeKey).filter(Boolean),
   );
 
-  return records.reduce((total, record) => {
+  let latestSnapshot: {
+    hours: number;
+    updatedAt: number | null;
+    recordId: number | null;
+    index: number;
+  } | null = null;
+
+  for (const [index, record] of records.entries()) {
     const values = record.values;
     const flag = getValue(values, ['flag']);
     if (!isSubmitted(flag)) {
-      return total;
+      continue;
     }
 
     const matchesEmployee = getValues(values, ['employeeCode', 'employeeId']).some(
       (employeeKey) => normalizedEmployeeKeys.has(normalizeEmployeeKey(employeeKey)),
     );
     if (!matchesEmployee) {
-      return total;
+      continue;
     }
 
     const overtimeDate = getValue(values, ['overtimeDate', 'otDate', 'date']);
     if (getPayrollMonth(overtimeDate) !== payrollMonth) {
-      return total;
+      continue;
     }
 
     const cumulativeOvertimeHours = Number(getValue(values, ['cumulativeOtHours']) ?? 0);
-    return total + (
-      Number.isFinite(cumulativeOvertimeHours) && cumulativeOvertimeHours > 0
-        ? cumulativeOvertimeHours
-        : 0
-    );
-  }, 0);
+    if (!Number.isFinite(cumulativeOvertimeHours) || cumulativeOvertimeHours < 0) {
+      continue;
+    }
+
+    const snapshot = {
+      hours: cumulativeOvertimeHours,
+      updatedAt: getRecordTimestamp(values),
+      recordId: getNumericRecordId(record.id),
+      index,
+    };
+    if (!latestSnapshot || isLaterSnapshot(snapshot, latestSnapshot)) {
+      latestSnapshot = snapshot;
+    }
+  }
+
+  return latestSnapshot?.hours ?? 0;
 }
 
 export function sumSubmittedTotalDownTimeAmount(
@@ -154,4 +171,53 @@ function getPayrollMonth(value: unknown): string {
   }
   const match = value.trim().match(/^(\d{4})-(\d{1,2})/);
   return match ? `${match[1]}-${match[2].padStart(2, '0')}` : '';
+}
+
+function getRecordTimestamp(values: Record<string, unknown>): number | null {
+  for (const key of ['updatedAt', 'modifiedAt', 'createdAt']) {
+    const timestamp = getValue(values, [key]);
+    if (timestamp instanceof Date) {
+      if (!Number.isNaN(timestamp.getTime())) {
+        return timestamp.getTime();
+      }
+      continue;
+    }
+    if (typeof timestamp === 'string' || typeof timestamp === 'number') {
+      const parsedTimestamp = Date.parse(String(timestamp));
+      if (!Number.isNaN(parsedTimestamp)) {
+        return parsedTimestamp;
+      }
+    }
+  }
+  return null;
+}
+
+function getNumericRecordId(value: unknown): number | null {
+  const recordId = String(value ?? '').trim();
+  return /^\d+$/.test(recordId) ? Number(recordId) : null;
+}
+
+function isLaterSnapshot(
+  candidate: { updatedAt: number | null; recordId: number | null; index: number },
+  current: { updatedAt: number | null; recordId: number | null; index: number },
+): boolean {
+  if (candidate.updatedAt !== null || current.updatedAt !== null) {
+    if (candidate.updatedAt === null) {
+      return false;
+    }
+    if (current.updatedAt === null || candidate.updatedAt !== current.updatedAt) {
+      return current.updatedAt === null || candidate.updatedAt > current.updatedAt;
+    }
+  }
+
+  if (candidate.recordId !== null || current.recordId !== null) {
+    if (candidate.recordId === null) {
+      return false;
+    }
+    if (current.recordId === null || candidate.recordId !== current.recordId) {
+      return current.recordId === null || candidate.recordId > current.recordId;
+    }
+  }
+
+  return candidate.index > current.index;
 }

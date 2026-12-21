@@ -14,7 +14,7 @@ import {
   DEFAULT_MINIMUM_WAGE,
 } from '../../payroll-setup/payroll-setup.service';
 import {
-  sumSubmittedCumulativeOvertimeHours,
+  latestSubmittedCumulativeOvertimeHours,
   sumSubmittedTotalDownTimeAmount,
   sumSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
@@ -80,15 +80,16 @@ describe('EOBI contributions', () => {
   });
 });
 
-describe('sumSubmittedCumulativeOvertimeHours', () => {
-  it('sums only submitted hours for the selected employee and payroll month', () => {
+describe('latestSubmittedCumulativeOvertimeHours', () => {
+  it('uses the latest submitted monthly snapshot for the selected employee', () => {
     const records = [
       {
         id: '1',
         values: {
           employee_code: 'EMP-001',
           overtime_date: '2026-10-01',
-          cumulative_ot_hours: 2.5,
+          cumulative_ot_hours: 50.03,
+          updated_at: '2026-10-31T12:00:00Z',
           flag: '1',
         },
       },
@@ -96,8 +97,9 @@ describe('sumSubmittedCumulativeOvertimeHours', () => {
         id: '2',
         values: {
           employeeCode: 'emp-001',
-          overtimeDate: '2026-10-15',
-          cumulativeOtHours: '1.5',
+          overtimeDate: '2026-10-01',
+          cumulativeOtHours: '84.05',
+          updatedAt: '2026-11-01T12:00:00Z',
           flag: 1,
         },
       },
@@ -130,7 +132,32 @@ describe('sumSubmittedCumulativeOvertimeHours', () => {
       },
     ];
 
-    expect(sumSubmittedCumulativeOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(4);
+    expect(latestSubmittedCumulativeOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(84.05);
+  });
+
+  it('uses the larger numeric record ID when snapshot timestamps are unavailable', () => {
+    const records = [
+      {
+        id: '12',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-10-01',
+          cumulative_ot_hours: 84.05,
+          flag: '1',
+        },
+      },
+      {
+        id: '9',
+        values: {
+          employee_code: 'EMP-001',
+          overtime_date: '2026-10-01',
+          cumulative_ot_hours: 50.03,
+          flag: '1',
+        },
+      },
+    ];
+
+    expect(latestSubmittedCumulativeOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(84.05);
   });
 
   it('uses cumulative_ot_hours from submitted overtime records', () => {
@@ -148,7 +175,7 @@ describe('sumSubmittedCumulativeOvertimeHours', () => {
       },
     ];
 
-    expect(sumSubmittedCumulativeOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(117.52);
+    expect(latestSubmittedCumulativeOvertimeHours(records, ['EMP-001'], '2026-10')).toBe(117.52);
   });
 
   it('includes approved overtime records when the API omits the flag field', () => {
@@ -165,7 +192,7 @@ describe('sumSubmittedCumulativeOvertimeHours', () => {
     ];
 
     expect(
-      sumSubmittedCumulativeOvertimeHours(records, ['EMP-00000004'], '2026-10'),
+      latestSubmittedCumulativeOvertimeHours(records, ['EMP-00000004'], '2026-10'),
     ).toBe(117.52);
   });
 
@@ -183,7 +210,7 @@ describe('sumSubmittedCumulativeOvertimeHours', () => {
     ];
 
     expect(
-      sumSubmittedCumulativeOvertimeHours(records, ['00000004'], '2026-10'),
+      latestSubmittedCumulativeOvertimeHours(records, ['00000004'], '2026-10'),
     ).toBe(117.52);
   });
 });

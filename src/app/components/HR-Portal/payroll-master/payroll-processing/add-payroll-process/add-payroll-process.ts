@@ -57,7 +57,7 @@ import {
 import { SystemLogsService } from '../../../../../services/system-logs.service';
 import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
 import {
-  sumSubmittedCumulativeOvertimeHours,
+  latestSubmittedCumulativeOvertimeHours,
   sumSubmittedTotalDownTimeAmount,
   sumSubmittedTotalOvertimeAmount,
 } from '../payroll-overtime.util';
@@ -2143,7 +2143,7 @@ export class AddPayrollProcessComponent implements OnInit {
             const savedDetail = this.findSavedPayrollDetail(apiId, row.employeeCode);
             next.set(apiId, this.applyDraftToRow({
               ...row,
-              overtimeHours: savedDetail?.overtimeHours ?? sumSubmittedCumulativeOvertimeHours(
+              overtimeHours: savedDetail?.overtimeHours ?? latestSubmittedCumulativeOvertimeHours(
                   records,
                   [row.employeeCode, row.apiId],
                   this.getSelectedPayrollMonth(),
@@ -2457,7 +2457,7 @@ export class AddPayrollProcessComponent implements OnInit {
       otherAllowances: savedPayrollDetail?.otherAllowances ?? this.parseAmount(remuneration?.otherAllowances ?? 0),
       bonus: savedPayrollDetail?.bonus ?? 0,
       lastMonthGrossSalary,
-      overtimeHours: savedPayrollDetail?.overtimeHours ?? sumSubmittedCumulativeOvertimeHours(
+      overtimeHours: savedPayrollDetail?.overtimeHours ?? latestSubmittedCumulativeOvertimeHours(
         this.overtimeRecords(),
         [employeeCode, record.apiId ?? ''],
         this.getSelectedPayrollMonth(),
