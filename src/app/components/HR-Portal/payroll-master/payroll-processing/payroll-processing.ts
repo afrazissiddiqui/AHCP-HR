@@ -2,9 +2,14 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { finalize, map, switchMap } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { PageToolbarComponent } from '../../../page-toolbar/page-toolbar';
 import { AlertService } from '../../../../services/alert.service';
+import {
+  ApplicationFormService,
+  canonicalizeEmployeeCodeValue,
+} from '../../../../services/application-form.service';
 import {
   PayrollProcessingDetailPayload,
   PayrollProcessingListRecord,
@@ -95,6 +100,12 @@ const PAYROLL_DETAIL_COLUMNS: PayrollDetailColumn[] = [
   { key: 'approved', label: 'Approved', kind: 'boolean' },
 ];
 
+const PAYROLL_EXPORT_COLUMNS = PAYROLL_DETAIL_COLUMNS.flatMap((column) =>
+  column.key === 'employeeCode'
+    ? [column, { key: 'legacyCode' as const, label: 'Legacy Code', kind: 'text' as const }]
+    : [column],
+);
+
 @Component({
   selector: 'app-payroll-processing',
   standalone: true,
@@ -161,6 +172,7 @@ export class PayrollProcessingComponent implements OnInit {
   private readonly layout = inject(PayrollMasterLayoutService);
   private readonly router = inject(Router);
   private readonly payrollProcessingService = inject(PayrollProcessingService);
+  private readonly applicationFormService = inject(ApplicationFormService);
   private readonly alertService = inject(AlertService);
   private readonly permissionService = inject(PermissionService);
   private readonly systemLogsService = inject(SystemLogsService);
@@ -487,15 +499,30 @@ export class PayrollProcessingComponent implements OnInit {
     }
 
     this.viewLoading.set(true);
-    this.payrollProcessingService.fetchPayrollProcessingDetail(record.Id).subscribe({
-      next: (detail) => {
+    this.payrollProcessingService.fetchPayrollProcessingDetail(record.Id).pipe(
+      switchMap((detail) =>
+        this.applicationFormService.fetchEmployeeProfiles().pipe(
+          map((profiles) => ({ detail, profiles })),
+        ),
+      ),
+      finalize(() => this.viewLoading.set(false)),
+    ).subscribe({
+      next: ({ detail, profiles }) => {
         try {
           const rows = Array.isArray(detail.Details) ? detail.Details.slice() : [];
           rows.sort((a, b) => String(a.employeeCode).localeCompare(String(b.employeeCode), undefined, { sensitivity: 'base' }));
+          const legacyCodeByEmployeeCode = new Map(
+            profiles.map((profile) => [
+              canonicalizeEmployeeCodeValue(profile.EmployeeCode),
+              profile.detail?.loginDetails.legacyCode || profile.ExtEmpNo || '',
+            ]),
+          );
 
           const worksheetRows = rows.map((row) =>
-            PAYROLL_DETAIL_COLUMNS.map((column) => {
-              const value = row[column.key];
+            PAYROLL_EXPORT_COLUMNS.map((column) => {
+              const value = column.key === 'legacyCode'
+                ? legacyCodeByEmployeeCode.get(canonicalizeEmployeeCodeValue(row.employeeCode)) ?? ''
+                : row[column.key];
               if (column.kind === 'boolean') {
                 return value ? 'Yes' : 'No';
               }
@@ -507,7 +534,7 @@ export class PayrollProcessingComponent implements OnInit {
             }),
           );
           const worksheet = XLSX.utils.aoa_to_sheet([
-            PAYROLL_DETAIL_COLUMNS.map((column) => column.label),
+            PAYROLL_EXPORT_COLUMNS.map((column) => column.label),
             ...worksheetRows,
           ]);
           const workbook = XLSX.utils.book_new();
@@ -530,15 +557,12 @@ export class PayrollProcessingComponent implements OnInit {
             ? error.message
             : 'Failed to generate Excel workbook for export.';
           void this.alertService.error('Export Failed', reason);
-        } finally {
-          this.viewLoading.set(false);
         }
       },
       error: (error: unknown) => {
-        this.viewLoading.set(false);
         void this.alertService.error(
           'Load Failed',
-          formatApiErrorMessage(error, 'Failed to load payroll process details for export.'),
+          formatApiErrorMessage(error, 'Failed to load payroll details and employee codes for export.'),
         );
       },
     });
