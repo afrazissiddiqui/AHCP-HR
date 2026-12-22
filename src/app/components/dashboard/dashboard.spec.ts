@@ -14,11 +14,13 @@ describe('Dashboard', () => {
   let component: dashboardComponent;
   let fixture: ComponentFixture<dashboardComponent>;
   let sessionUser: { id: number; name: string; email: string; is_admin: boolean };
+  let canAddHoliday: boolean;
   let leaveApplications: LeaveApplicationRecord[];
   let signedInEmployee: ApplicationFormRecord;
 
   beforeEach(async () => {
     sessionUser = { id: 42, name: 'Alex Wong', email: 'alex@example.com', is_admin: false };
+    canAddHoliday = false;
     leaveApplications = [];
     signedInEmployee = {
       EmployeeCode: 'EMP-00000042',
@@ -35,7 +37,16 @@ describe('Dashboard', () => {
           getSessionUser: () => sessionUser,
           getSessionUserId: () => 'alex.wong',
         } },
-        { provide: PermissionService, useValue: { canAccess: () => true } },
+        {
+          provide: PermissionService,
+          useValue: {
+            canAccess: (requirement: { moduleSlug?: string; action?: string }) =>
+              sessionUser.is_admin ||
+              (requirement.moduleSlug === 'dashboard' && requirement.action === 'add_holiday'
+                ? canAddHoliday
+                : true),
+          },
+        },
         { provide: ApplicationFormService, useValue: {
           fetchEmployeeProfiles: () => of([signedInEmployee]),
           fetchEmployeeRosterList: () => of([]),
@@ -282,13 +293,24 @@ describe('Dashboard', () => {
       .map((event) => event.holidayColorIndex)).toEqual([1, 2]);
   });
 
-  it('shows the add holiday action only to administrators', () => {
+  it('shows the add holiday action only to users with the permission', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.holiday-add-button')).toBeNull();
 
+    component.openHolidayDialog();
+    expect(component.holidayDialogOpen()).toBe(false);
+    const publicHolidayService = TestBed.inject(PublicHolidayService);
+    const addHoliday = spyOn(publicHolidayService, 'addPublicHoliday').and.returnValue(of({ status: true }));
+    component.submitPublicHoliday();
+    expect(addHoliday).not.toHaveBeenCalled();
+
+    canAddHoliday = true;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.holiday-add-button')).not.toBeNull();
+
+    canAddHoliday = false;
     sessionUser.is_admin = true;
     fixture.detectChanges();
-
     expect(fixture.nativeElement.querySelector('.holiday-add-button')).not.toBeNull();
   });
 

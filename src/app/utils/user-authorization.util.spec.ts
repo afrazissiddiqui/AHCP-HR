@@ -10,6 +10,16 @@ import {
 } from './user-authorization.util';
 
 describe('user authorization template', () => {
+  it('includes the dashboard Add Holiday permission with its standalone API key', () => {
+    const authorization = buildAuthorizationTemplate([{ add_holiday: 1 }]);
+
+    expect(permissionKey('dashboard', 'add_holiday')).toBe('add_holiday');
+    expect(isPermissionGranted(authorization, 'dashboard', 'add_holiday')).toBe(true);
+    expect(authorizationToApiPayload(authorization).some((module) => module['add_holiday'] === 1)).toBe(true);
+    expect(authorizationToApiObject(authorization)).toHaveProperty('add_holiday', 1);
+    expect(authorizationToApiObject(buildAuthorizationTemplate())).toHaveProperty('add_holiday', 0);
+  });
+
   it('keeps KPI and ITR setup permissions available for the user setup form', () => {
     const template = buildAuthorizationTemplate([
       { ITR_Setup_Form_add: 1, KPI_Setup_form_list: 0 },

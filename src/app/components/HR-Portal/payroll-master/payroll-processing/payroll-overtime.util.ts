@@ -1,5 +1,4 @@
 import type { OvertimeListRecord } from '../../../../services/overtime-list.service';
-
 export function latestSubmittedCumulativeOvertimeHours(
   records: OvertimeListRecord[],
   employeeKeys: string[],

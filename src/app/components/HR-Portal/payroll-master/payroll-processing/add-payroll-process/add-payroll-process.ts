@@ -112,6 +112,7 @@ import {
 export interface PayrollProcessRow {
   apiId: string;
   employeeCode: string;
+  legacyCode: string;
   personName: string;
   username: string;
   designation: string;
@@ -686,9 +687,13 @@ export class AddPayrollProcessComponent implements OnInit {
     detail: PayrollProcessingDetailPayload,
     apiId: string,
   ): PayrollProcessRow {
+    const summary = this.employeeSummaries().find(
+      (record) => this.resolveEmployeeKey(record) === apiId,
+    );
     const row: PayrollProcessRow = {
       apiId,
       employeeCode: detail.employeeCode,
+      legacyCode: summary?.detail?.loginDetails.legacyCode || summary?.ExtEmpNo || '',
       personName: detail.personName,
       username: detail.username,
       designation: detail.designation,
@@ -1136,9 +1141,9 @@ export class AddPayrollProcessComponent implements OnInit {
         ),
       }))
       .filter((group) => group.columns.length > 0);
-    const groupHeaders: string[] = ['Employee', ''];
-    const subHeaders: string[] = ['Employee Code', 'Employee Name'];
-    const groupMerges: XLSX.Range[] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }];
+    const groupHeaders: string[] = ['Employee', '', ''];
+    const subHeaders: string[] = ['Employee Code', 'Legacy Code', 'Employee Name'];
+    const groupMerges: XLSX.Range[] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 2 } }];
 
     for (const group of groups) {
       const start = subHeaders.length;
@@ -1161,6 +1166,7 @@ export class AddPayrollProcessComponent implements OnInit {
 
     const data = rows.map((row) => [
       row.employeeCode,
+      row.legacyCode,
       row.personName,
       ...groups.flatMap((group) =>
         group.columns.map((column) =>
@@ -1174,6 +1180,7 @@ export class AddPayrollProcessComponent implements OnInit {
     const worksheet = XLSX.utils.aoa_to_sheet([groupHeaders, subHeaders, ...data]);
     worksheet['!merges'] = groupMerges;
     worksheet['!cols'] = [
+      { wch: 16 },
       { wch: 16 },
       { wch: 28 },
       ...groups.flatMap((group) =>
@@ -2358,6 +2365,7 @@ export class AddPayrollProcessComponent implements OnInit {
     return this.applyDraftToRow({
       apiId: this.resolveEmployeeKey(record),
       employeeCode: record.EmployeeCode,
+      legacyCode: record.detail?.loginDetails.legacyCode || record.ExtEmpNo || '',
       personName: record.EmployeeName,
       username: record.EmployeeCode,
       designation: record.Designation,
@@ -2444,6 +2452,7 @@ export class AddPayrollProcessComponent implements OnInit {
     const payrollRow: PayrollProcessRow = {
       apiId: record.apiId ?? record.EmployeeCode,
       employeeCode,
+      legacyCode: detail?.loginDetails.legacyCode || record.ExtEmpNo || '',
       personName: employeeName,
       username: detail?.loginDetails.userId || employeeCode,
       designation: record.Designation || detail?.personalInfo.designation || '',

@@ -269,7 +269,9 @@ export class dashboardComponent implements OnInit {
   );
 
   readonly employeeName = computed(() => this.authService.getSessionUser()?.name?.trim() || 'there');
-  readonly canManageCompanyHolidays = computed(() => this.authService.getSessionUser()?.is_admin === true);
+  readonly canManageCompanyHolidays = computed(() =>
+    this.permissionService.canAccess({ moduleSlug: 'dashboard', action: 'add_holiday' }),
+  );
   readonly accountEmail = computed(() => this.authService.getSessionUser()?.email?.trim() || '');
   readonly portalUserId = computed(() => this.authService.getSessionUser()?.id ?? null);
   readonly accountType = computed(() => this.authService.getSessionUser()?.is_admin ? 'Administrator' : 'Employee');

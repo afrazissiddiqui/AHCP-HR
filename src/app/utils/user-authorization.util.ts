@@ -31,6 +31,7 @@ export interface UserAuthorizationSummary {
 
 const CRUD_ACTION_MAP: Record<string, CrudBucket> = {
   add: 'create',
+  add_holiday: 'create',
   create: 'create',
   list: 'read',
   view: 'read',
@@ -47,6 +48,7 @@ const EXTRA_ACTIONS = new Set(['export', 'import', 'approve', 'reject', 'print',
 
 /** Known action suffixes — longest first so multi-part actions are matched first. */
 const KNOWN_ACTION_SUFFIXES = [
+  'add_holiday',
   'activity_general_appearance',
   'activity_neck_dimension',
   'activity_dimension',
@@ -94,6 +96,7 @@ function canonicalizeModuleSlug(moduleSlug: string): string {
 }
 
 const PERMISSION_KEY_OVERRIDES: Record<string, string> = {
+  dashboard_add_holiday: 'add_holiday',
   itr_setup_form_add: 'ITR_Setup_Form_add',
   itr_setup_form_list: 'ITR_Setup_Form_list',
   itr_setup_form_view: 'ITR_Setup_Form_view',
@@ -127,6 +130,11 @@ function isPlainActionPermissionObject(value: unknown): value is Record<string, 
 }
 
 export const AUTHORIZATION_MODULE_DEFINITIONS = [
+  {
+    slug: 'dashboard',
+    name: 'Dashboard',
+    actions: ['add_holiday'] as const,
+  },
   {
     slug: 'configuration_form',
     name: 'Configuration Form',
@@ -443,6 +451,14 @@ function splitPermissionKey(key: string): { moduleSlug: string; moduleName: stri
       moduleName: humanizeSlug(key),
       actionKey: key,
       actionLabel: 'Access',
+    };
+  }
+  if (normalized === 'add_holiday') {
+    return {
+      moduleSlug: 'dashboard',
+      moduleName: 'Dashboard',
+      actionKey: 'add_holiday',
+      actionLabel: 'Add Holiday',
     };
   }
 
