@@ -79,6 +79,42 @@ describe('ApplicationFormService', () => {
     expect(record.detail.requisition.costCenter).toBe('CC-124');
   });
 
+  it('prefers the selected AHCP department when building the employee profile payload', () => {
+    const record = (service as any).mapApiItemToFullRecord({});
+    record.detail.personalInfo.departmentInAhcp = '  Human Resources  ';
+    record.detail.requisition.department = 'No Selection';
+
+    const payload = service.buildFlatEmployeeProfilePayload(record.detail);
+
+    expect(payload.department).toBe('Human Resources');
+    expect(payload.departmentInAhcp).toBe('Human Resources');
+  });
+
+  it('ignores No Selection and falls back to a real requisition department', () => {
+    const record = (service as any).mapApiItemToFullRecord({});
+    record.detail.personalInfo.departmentInAhcp = ' no selection ';
+    record.detail.requisition.department = 'Finance';
+
+    const payload = service.buildFlatEmployeeProfilePayload(record.detail);
+
+    expect(payload.department).toBe('Finance');
+    expect(payload.departmentInAhcp).toBe('Finance');
+  });
+
+  it('loads departmentInAhcp before the legacy department and ignores No Selection', () => {
+    const selectedDepartment = (service as any).mapApiItemToFullRecord({
+      department: 'No Selection',
+      departmentInAhcp: 'Human Resources',
+    });
+    const legacyDepartment = (service as any).mapApiItemToFullRecord({
+      department: 'Finance',
+      department_in_ahcp: 'No Selection',
+    });
+
+    expect(selectedDepartment.detail.personalInfo.departmentInAhcp).toBe('Human Resources');
+    expect(legacyDepartment.detail.personalInfo.departmentInAhcp).toBe('Finance');
+  });
+
   it('uses branchLocation, not branchName, for the profile Branch dropdown', () => {
     const expectedBranches = [
       ['1', '3', 'AHCP_Faisalabad'],

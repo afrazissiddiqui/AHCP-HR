@@ -965,8 +965,11 @@ export class ApplicationFormService {
       remarks: toNullableString(personal.remarks),
       employmentStatus:
         normalizeEmploymentStatus(personal.employmentStatus) || 'Permanent',
-      department: detail.requisition.department || personal.departmentInAhcp,
-      departmentInAhcp: toNullableString(personal.departmentInAhcp),
+      department:
+        cleanDept(personal.departmentInAhcp) || cleanDept(detail.requisition.department),
+      departmentInAhcp: toNullableString(
+        cleanDept(personal.departmentInAhcp) || cleanDept(detail.requisition.department),
+      ),
       designation: personal.designation,
       jobDescription: personal.jobDescription,
       roleSalary: personal.roleSalary || personal.workGradeLevel,
@@ -2265,7 +2268,9 @@ export class ApplicationFormService {
           pick('employeeCategory', 'employee_category') ||
           pick('employmentCategory', 'employment_category'),
         employmentStatus: normalizeEmploymentStatus(pick('employmentStatus', 'employment_status')),
-        departmentInAhcp: pick('department') || pick('departmentInAhcp', 'department_in_ahcp'),
+        departmentInAhcp:
+          cleanDept(pick('departmentInAhcp', 'department_in_ahcp')) ||
+          cleanDept(pick('department')),
         designation: pick('designation'),
         jobDescription: pick('jobDescription', 'job_description'),
         roleSalary,
@@ -2830,4 +2835,9 @@ function pickFrom(row: Record<string, unknown>, camel: string, snake?: string): 
   }
 
   return '';
+}
+
+function cleanDept(value?: string | null): string {
+  const normalized = String(value ?? '').trim();
+  return normalized.toLowerCase() === 'no selection' ? '' : normalized;
 }

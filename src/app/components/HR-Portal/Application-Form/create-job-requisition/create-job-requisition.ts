@@ -2091,7 +2091,7 @@ export class CreateJobRequisitionComponent implements OnInit, OnDestroy {
 
   private normalizeLoginStatus(value: string | number | null | undefined): '1' | '3' {
     const raw = String(value ?? '').trim().toLowerCase();
-    if (raw === '3' || raw === 'inactive' || raw === '0') {
+    if (raw === '3' || raw === 'inactive') {
       return '3';
     }
     return '1';

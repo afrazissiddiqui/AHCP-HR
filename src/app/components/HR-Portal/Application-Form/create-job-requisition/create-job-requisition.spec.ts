@@ -70,6 +70,12 @@ describe('CreateJobRequisitionComponent validation', () => {
     expect((component as any).leaveManagementRows()).toHaveSize(2);
   });
 
+  it('keeps Pending status as active when normalizing login status', () => {
+    expect((component as any).normalizeLoginStatus('0')).toBe('1');
+    expect((component as any).normalizeLoginStatus('3')).toBe('3');
+    expect((component as any).normalizeLoginStatus('inactive')).toBe('3');
+  });
+
   it('removes a Leave Management row after confirmation', async () => {
     confirmLeaveRemoval.and.resolveTo(true);
     (component as any).leaveManagementRows.set([

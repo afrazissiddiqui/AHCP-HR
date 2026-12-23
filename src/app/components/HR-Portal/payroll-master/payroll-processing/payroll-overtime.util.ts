@@ -210,6 +210,5 @@ function isLaterSnapshot(
       return current.recordId === null || candidate.recordId > current.recordId;
     }
   }
-
   return candidate.index > current.index;
 }
