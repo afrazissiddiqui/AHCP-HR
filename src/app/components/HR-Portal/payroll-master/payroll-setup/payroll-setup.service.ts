@@ -338,6 +338,19 @@ export function computeEobiEmployerContribution(minimumWage: number): number {
   return roundPayrollAmount(minimumWage * 0.05);
 }
 
+export function computeEobiContributions(
+  minimumWage: number,
+  applicable: boolean,
+): { employee: number; employer: number } {
+  if (!applicable) {
+    return { employee: 0, employer: 0 };
+  }
+  return {
+    employee: computeEobiEmployeeContribution(minimumWage),
+    employer: computeEobiEmployerContribution(minimumWage),
+  };
+}
+
 export const DEFAULT_MINIMUM_WAGE = 37000;
 
 export type PayrollSetupInput = Omit<PayrollSetupRecord, 'id' | 'selected' | 'netPayable'> & {

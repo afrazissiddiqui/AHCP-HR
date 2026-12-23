@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeBasicSalary,
+  computeEobiContributions,
   computeEobiEmployeeContribution,
   computeEobiEmployerContribution,
   computeGratuity,
@@ -77,6 +78,17 @@ describe('EOBI contributions', () => {
   it('calculates employee and employer contributions from the configured minimum wage', () => {
     expect(computeEobiEmployeeContribution(DEFAULT_MINIMUM_WAGE)).toBe(370);
     expect(computeEobiEmployerContribution(DEFAULT_MINIMUM_WAGE)).toBe(1850);
+    expect(computeEobiContributions(DEFAULT_MINIMUM_WAGE, true)).toEqual({
+      employee: 370,
+      employer: 1850,
+    });
+  });
+
+  it('returns zero contributions when EOBI is not applicable', () => {
+    expect(computeEobiContributions(DEFAULT_MINIMUM_WAGE, false)).toEqual({
+      employee: 0,
+      employer: 0,
+    });
   });
 });
 

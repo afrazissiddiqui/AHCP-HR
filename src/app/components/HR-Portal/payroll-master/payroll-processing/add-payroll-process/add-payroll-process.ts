@@ -71,8 +71,7 @@ import {
   DEFAULT_MINIMUM_WAGE,
   PayrollSetupService,
   computeBasicSalary,
-  computeEobiEmployeeContribution,
-  computeEobiEmployerContribution,
+  computeEobiContributions,
   computeFuelAllowance,
   computeGratuity,
   computeGrossSalary,
@@ -2556,11 +2555,10 @@ export class AddPayrollProcessComponent implements OnInit {
       this.getPayrollAsOfDate(),
     );
     const minimumWage = this.minimumWageAdjust();
-    // Compute EOBI based on configured minimum wage so values are visible when set.
-    // Applicability is still retained for display/validation, but EOBI amounts
-    // are derived from the minimum wage regardless of the flag to avoid empty columns.
-    const eobiEmployee = computeEobiEmployeeContribution(minimumWage);
-    const eobiEmployer = computeEobiEmployerContribution(minimumWage);
+    const { employee: eobiEmployee, employer: eobiEmployer } = computeEobiContributions(
+      minimumWage,
+      row.eobiApplicable,
+    );
 
     // Social Security calculation based on branch
     const socialSecurityPunjab = this.calculateSocialSecurityPunjab(
