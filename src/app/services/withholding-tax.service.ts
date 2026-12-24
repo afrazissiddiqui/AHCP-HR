@@ -16,22 +16,22 @@ export interface WithholdingTaxRecord extends WithholdingTaxAddPayload {
   id: number;
 }
 export function computeMonthlyWithholdingTax(
-  grossSalary: number,
+  taxableSalary: number,
   brackets: readonly WithholdingTaxRecord[],
 ): number {
-  const annualGrossSalary = grossSalary * 12;
-  if (annualGrossSalary <= 0) {
+  const annualTaxableSalary = taxableSalary * 12;
+  if (annualTaxableSalary <= 0) {
     return 0;
   }
 
   const bracket = brackets.find(
-    (item) => annualGrossSalary >= item.lower_limit && annualGrossSalary <= item.upper_limit,
+    (item) => annualTaxableSalary >= item.lower_limit && annualTaxableSalary <= item.upper_limit,
   );
   if (!bracket) {
     return 0;
   }
 
-  const taxableExcess = Math.max(0, annualGrossSalary - bracket.lower_limit);
+  const taxableExcess = Math.max(0, annualTaxableSalary - bracket.lower_limit);
   const annualTax = bracket.amount + taxableExcess * (bracket.tax_rate / 100);
   return Math.round((annualTax / 12) * 100) / 100;
 }

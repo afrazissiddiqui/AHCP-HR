@@ -2591,7 +2591,7 @@ export class AddPayrollProcessComponent implements OnInit {
       providentFund -
       (socialSecurityPunjab + socialSecurityKpk + eobiEmployee + providentFund + row.loanAdjustment + row.loanAdvForm + leaveDeduction);
     const taxDeduction = computeMonthlyWithholdingTax(
-      grossSalaryBreakdown.grossSalaryInBank,
+      basicSalary,
       this.withholdingTaxBrackets(),
     );
 

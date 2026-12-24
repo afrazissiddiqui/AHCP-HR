@@ -46,7 +46,7 @@ describe('WithholdingTaxComponent', () => {
     expect(component.trackByTaxBracket(3)).toBe(3);
   });
 
-  it('calculates monthly tax from annual gross salary above the lower limit', () => {
+  it('calculates monthly tax from annual taxable salary above the lower limit', () => {
     expect(
       computeMonthlyWithholdingTax(134000 / 12, [
         {
