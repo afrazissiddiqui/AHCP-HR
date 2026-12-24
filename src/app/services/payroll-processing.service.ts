@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, tap } from 'rxjs';
 import { apiUrl } from '../config/api.config';
+import { formatSapApiFailureMessage } from '../utils/api-error.util';
 
 export interface PayrollProcessingHeaderPayload {
   month: number;
@@ -114,6 +115,7 @@ const PAYROLL_PROCESSING_ADD_URL = apiUrl('payroll-processing-add');
 const PAYROLL_PROCESSING_UPDATE_URL = apiUrl('payroll-processing-update');
 const PAYROLL_PROCESSING_DETAIL_URL = apiUrl('payroll-processing-detail');
 const PAYROLL_PROCESSING_URL = apiUrl('payroll-processing');
+const PAYROLL_PROCESSING_DELETE_URL = apiUrl('payroll-processing-delete');
 
 export function extractPayrollSapDocEntries(value: unknown): PayrollSapDocEntry[] {
   if (!value || typeof value !== 'object') {
@@ -195,6 +197,27 @@ export class PayrollProcessingService {
   ): Observable<unknown> {
     const identifier = encodeURIComponent(String(id));
     return this.http.post(`${PAYROLL_PROCESSING_URL}/${identifier}/post-to-sap`, payload ?? {});
+  }
+
+  deletePayrollProcessing(id: number | string): Observable<unknown> {
+    const identifier = encodeURIComponent(String(id));
+    return this.http.delete<unknown>(`${PAYROLL_PROCESSING_DELETE_URL}/${identifier}`).pipe(
+      map((response) => {
+        const result =
+          response && typeof response === 'object' && !Array.isArray(response)
+            ? (response as Record<string, unknown>)
+            : null;
+        if (
+          result &&
+          (result['status'] === false || result['success'] === false)
+        ) {
+          throw new Error(
+            formatSapApiFailureMessage(result, 'Payroll process could not be deleted.'),
+          );
+        }
+        return response;
+      }),
+    );
   }
 
   markPayrollProcessingPosted(
@@ -342,10 +365,19 @@ export class PayrollProcessingService {
       return {};
     }
 
+    if (Array.isArray(response)) {
+      return response.find(
+        (item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item),
+      ) ?? {};
+    }
+
     const obj = response as Record<string, unknown>;
     const nested = obj['data'] ?? obj['record'] ?? obj['result'];
-    if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
-      return nested as Record<string, unknown>;
+    if (Array.isArray(nested)) {
+      return this.unwrapRecord(nested);
+    }
+    if (nested && typeof nested === 'object') {
+      return this.unwrapRecord(nested);
     }
 
     return obj;

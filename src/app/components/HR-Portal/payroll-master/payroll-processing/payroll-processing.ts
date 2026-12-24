@@ -181,6 +181,7 @@ export class PayrollProcessingComponent implements OnInit {
   readonly showViewDialog = signal(false);
   readonly viewLoading = signal(false);
   readonly postingId = signal<number | null>(null);
+  readonly deletingId = signal<number | null>(null);
   readonly selectedRecord = signal<PayrollProcessingRecord | null>(null);
   readonly payrollDetailColumns = PAYROLL_DETAIL_COLUMNS;
   searchText = '';
@@ -214,6 +215,10 @@ export class PayrollProcessingComponent implements OnInit {
 
   get payrollProcessingList(): PayrollProcessingListRecord[] {
     return this.payrollProcessingService.records();
+  }
+
+  get canDeletePayroll(): boolean {
+    return this.permissionService.can(PAYROLL_PROCESSING_MODULE, 'delete');
   }
 
   get statusOptions(): string[] {
@@ -414,6 +419,40 @@ export class PayrollProcessingComponent implements OnInit {
         void this.alertService.error(
           'SAP Posting Failed',
           formatApiErrorMessage(error, 'Failed to post payroll to SAP.'),
+        );
+      },
+    });
+  }
+
+  async deleteRecord(record: Pick<PayrollProcessingListRecord, 'Id'>): Promise<void> {
+    if (!this.permissionService.assertCan(PAYROLL_PROCESSING_MODULE, 'delete')) {
+      return;
+    }
+    if (!record.Id || this.deletingId() !== null) {
+      return;
+    }
+
+    const confirmed = await this.alertService.confirmWarning(
+      'Delete payroll process?',
+      'Are you sure you want to permanently delete this payroll process?',
+      'Delete',
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    this.deletingId.set(record.Id);
+    this.payrollProcessingService.deletePayrollProcessing(record.Id).subscribe({
+      next: () => {
+        this.deletingId.set(null);
+        this.loadRecords();
+        void this.alertService.success('Deleted', 'Payroll process deleted successfully.');
+      },
+      error: (error: unknown) => {
+        this.deletingId.set(null);
+        void this.alertService.error(
+          'Delete Failed',
+          formatApiErrorMessage(error, 'Failed to delete payroll process.'),
         );
       },
     });

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { apiUrl } from '../config/api.config';
 import {
+  PayrollProcessingRecord,
   PayrollProcessingListRecord,
   PayrollProcessingSubmitPayload,
   PayrollProcessingService,
@@ -48,6 +49,54 @@ describe('PayrollProcessingService', () => {
     request.flush({ status: true });
   });
 
+  it('loads update fields from the detail endpoint using the listing id', () => {
+    let listRecordId = 0;
+    service.fetchPayrollProcessingList().subscribe((records) => {
+      listRecordId = records[0].Id;
+    });
+
+    httpMock.expectOne(apiUrl('payroll-processing-list')).flush({
+      data: [{
+        id: 18,
+        document_name: 'Payroll_Processing',
+        header: { month: 12, year: 2026, remarks: 'December Payroll', status: 'Draft' },
+      }],
+    });
+
+    let detail: PayrollProcessingRecord | undefined;
+    service.fetchPayrollProcessingDetail(listRecordId).subscribe((record) => {
+      detail = record;
+    });
+
+    const request = httpMock.expectOne(apiUrl('payroll-processing-detail/18'));
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      data: [{
+        id: 18,
+        document_name: 'Payroll_Processing',
+        header: { month: 12, year: 2026, remarks: 'December Payroll', status: 'Draft' },
+        details: [{
+          employeeId: 'employee-1',
+          employeeCode: 'EMP-001',
+          mobileAllowance: 2500,
+          approved: true,
+        }],
+      }],
+    });
+
+    expect(detail?.Id).toBe(18);
+    expect(detail?.Header).toEqual(jasmine.objectContaining({
+      month: 12,
+      year: 2026,
+      remarks: 'December Payroll',
+    }));
+    expect(detail?.Details[0]).toEqual(jasmine.objectContaining({
+      employeeId: 'employee-1',
+      mobileAllowance: 2500,
+      approved: true,
+    }));
+  });
+
   it('posts an existing payroll draft to SAP without a payload', () => {
     service.postPayrollToSap(12).subscribe();
 
@@ -55,6 +104,30 @@ describe('PayrollProcessingService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({});
     request.flush({ status: true });
+  });
+
+  it('deletes a payroll process by id and reports unsuccessful API responses', () => {
+    let completed = false;
+    service.deletePayrollProcessing(12).subscribe(() => {
+      completed = true;
+    });
+
+    const request = httpMock.expectOne(apiUrl('payroll-processing-delete/12'));
+    expect(request.request.method).toBe('DELETE');
+    request.flush({ status: true, message: 'Payroll process deleted successfully.' });
+    expect(completed).toBe(true);
+
+    let errorMessage = '';
+    service.deletePayrollProcessing(13).subscribe({
+      error: (error: Error) => {
+        errorMessage = error.message;
+      },
+    });
+    httpMock.expectOne(apiUrl('payroll-processing-delete/13')).flush({
+      status: false,
+      message: 'Payroll process cannot be deleted.',
+    });
+    expect(errorMessage).toBe('Payroll process cannot be deleted.');
   });
 
   it('maps posted timestamps and SAP document entries from the list response', () => {

@@ -38,7 +38,7 @@
           type="button"
           class="comp-btn comp-btn--primary"
           (click)="save()"
-          [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || loadingPayrollRecord() || saving() || filteredEmployeeSummaries().length === 0"
+          [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || loadingPayrollRecord() || saving() || displayedEmployeeCount() === 0"
         >
           {{ saving() && !postingToSap() ? 'Saving…' : editingId() !== null ? 'Update Draft' : 'Save as Draft' }}
         </button>
@@ -46,7 +46,7 @@
           type="button"
           class="comp-btn comp-btn--post"
           (click)="postPayrollToSap()"
-          [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || loadingPayrollRecord() || saving() || filteredEmployeeSummaries().length === 0"
+          [disabled]="loading() || loadingPageDetails() || loadingOvertimeRecords() || loadingPayrollRecord() || saving() || displayedEmployeeCount() === 0"
         >
           {{ postingToSap() ? 'Posting…' : 'Post to SAP' }}
         </button>
@@ -73,7 +73,7 @@
       @if (loading()) {
         <span class="comp-skeleton comp-skeleton--title-count" aria-hidden="true"></span>
       } @else {
-        <strong>({{ filteredEmployeeSummaries().length }} Employees)</strong>
+        <strong>({{ displayedEmployeeCount() }} Employees)</strong>
       }
     </h2>
 
@@ -356,9 +356,9 @@
           </div>
         </div>
       </div>
-    } @else if (employeeSummaries().length === 0) {
+    } @else if (totalEmployeeCount() === 0) {
       <div class="comp-empty-cell">No employees found.</div>
-    } @else if (filteredEmployeeSummaries().length === 0) {
+    } @else if (displayedEmployeeCount() === 0) {
       <div class="comp-empty-cell">No employees match your search.</div>
     } @else {
       <div class="comp-table-card">
@@ -643,11 +643,11 @@
 
         <div class="comp-pagination">
           <div class="pagination-info">
-            @if (filteredEmployeeSummaries().length > 0) {
+            @if (displayedEmployeeCount() > 0) {
               Showing {{ (currentPage() - 1) * pageSize() + 1 }} to
-              {{ Math.min(currentPage() * pageSize(), filteredEmployeeSummaries().length) }} of {{ filteredEmployeeSummaries().length }} employees
-              @if (searchText().trim() && filteredEmployeeSummaries().length !== employeeSummaries().length) {
-                (filtered from {{ employeeSummaries().length }})
+              {{ Math.min(currentPage() * pageSize(), displayedEmployeeCount()) }} of {{ displayedEmployeeCount() }} employees
+              @if (searchText().trim() && displayedEmployeeCount() !== totalEmployeeCount()) {
+                (filtered from {{ totalEmployeeCount() }})
               }
               @if (loadingPageDetails()) {
                 · Loading page details…

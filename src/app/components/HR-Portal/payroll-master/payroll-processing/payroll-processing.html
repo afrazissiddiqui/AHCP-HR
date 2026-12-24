@@ -102,6 +102,15 @@
                 style="margin-left:8px;"
               >{{ postingId() === row.Id ? 'Posting…' : 'Post to SAP' }}</button>
               <button class="export-btn" type="button" (click)="exportToExcel(row)" title="Export all payroll fields to Excel" style="margin-left:8px;">Export to Excel</button>
+              <button
+                *ngIf="canDeletePayroll && isDraft(row.Status)"
+                class="delete-btn"
+                type="button"
+                (click)="deleteRecord(row)"
+                [disabled]="deletingId() !== null"
+                title="Delete payroll process"
+                style="margin-left:8px;"
+              >{{ deletingId() === row.Id ? 'Deleting…' : 'Delete' }}</button>
             </td>
           </tr>
         </tbody>

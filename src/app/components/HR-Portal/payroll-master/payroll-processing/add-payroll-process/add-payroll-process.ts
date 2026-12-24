@@ -161,6 +161,11 @@ export interface PayrollProcessRow {
   costToCompany: number;
   taxDeduction: number;
   approved: boolean;
+  grossPayableCash?: number;
+  totalEarnings?: number;
+  netPayable?: number;
+  netPayableAfterTax?: number;
+  netPayableManagement?: number;
 }
 
 const PAYROLL_PROFILE_REQUEST_INTERVAL_MS = 1100;
@@ -250,6 +255,7 @@ export class AddPayrollProcessComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly employeeSummaries = signal<ApplicationFormRecord[]>([]);
+  readonly editingPayrollRows = signal<PayrollProcessRow[]>([]);
   readonly overtimeRecords = signal<OvertimeListRecord[]>([]);
   readonly rowCache = signal<Map<string, PayrollProcessRow>>(new Map());
   readonly loading = signal(true);
@@ -404,7 +410,45 @@ export class AddPayrollProcessComponent implements OnInit {
     });
   });
 
+  readonly filteredEditingPayrollRows = computed(() => {
+    const branch = this.selectedBranch();
+    const search = this.searchText().trim().toLowerCase();
+    const cache = this.rowCache();
+    return this.editingPayrollRows().map((row) => cache.get(row.apiId) ?? row).filter((row) => {
+      if (branch && resolveBranchCode(row.location) !== branch) {
+        return false;
+      }
+      if (!search) {
+        return true;
+      }
+      return [
+        row.personName,
+        row.employeeCode,
+        row.apiId,
+        row.department,
+        row.designation,
+      ].some((value) => String(value ?? '').toLowerCase().includes(search));
+    });
+  });
+
+  readonly displayedEmployeeCount = computed(() =>
+    this.editingId() === null
+      ? this.filteredEmployeeSummaries().length
+      : this.filteredEditingPayrollRows().length,
+  );
+
+  readonly totalEmployeeCount = computed(() =>
+    this.editingId() === null
+      ? this.employeeSummaries().length
+      : this.editingPayrollRows().length,
+  );
+
   readonly paginatedRows = computed(() => {
+    if (this.editingId() !== null) {
+      const rows = this.filteredEditingPayrollRows();
+      const start = (this.currentPage() - 1) * this.pageSize();
+      return rows.slice(start, start + this.pageSize());
+    }
     const cache = this.rowCache();
     return this.currentPageSummaries().map((summary) => {
       const id = this.resolveEmployeeKey(summary);
@@ -419,7 +463,7 @@ export class AddPayrollProcessComponent implements OnInit {
   });
 
   readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredEmployeeSummaries().length / this.pageSize())),
+    Math.max(1, Math.ceil(this.displayedEmployeeCount() / this.pageSize())),
   );
 
   readonly paginationFooterItems = computed((): PaginationFooterItem[] =>
@@ -438,7 +482,7 @@ export class AddPayrollProcessComponent implements OnInit {
       this.loadingPageDetails() ||
       this.loadingOvertimeRecords() ||
       this.loadingLeaveDays() ||
-      this.filteredEmployeeSummaries().length === 0 ||
+      this.displayedEmployeeCount() === 0 ||
       this.exporting();
   }
 
@@ -514,10 +558,10 @@ export class AddPayrollProcessComponent implements OnInit {
       totals.downTime += row.downTime;
       totals.costToCompany += row.costToCompany;
       totals.taxDeduction += row.taxDeduction;
-      totals.netPayable += this.grossPayableForRow(row);
-      totals.grossPayableCash += this.grossPayableCashForRow(row);
-      totals.netPayableAfterTax += this.netPayableAfterTaxForRow(row);
-      totals.netPayableManagement += this.netPayableManagementForRow(row);
+      totals.netPayable += row.netPayable ?? this.grossPayableForRow(row);
+      totals.grossPayableCash += row.grossPayableCash ?? this.grossPayableCashForRow(row);
+      totals.netPayableAfterTax += row.netPayableAfterTax ?? this.netPayableAfterTaxForRow(row);
+      totals.netPayableManagement += row.netPayableManagement ?? this.netPayableManagementForRow(row);
       totals.totalEarnings += this.totalEarningsForRow(row);
       totals.finalGrossSalary += row.grossSalary;
     }
@@ -541,9 +585,14 @@ export class AddPayrollProcessComponent implements OnInit {
     this.destroyRef.onDestroy(() => this.pageDetailsSub?.unsubscribe());
     this.destroyRef.onDestroy(() => this.leaveDaysSub?.unsubscribe());
     this.loadWithholdingTaxes();
-    this.loadLoanAdvances();
-    this.loadOvertimeRecords();
-    this.loadEmployees();
+    if (editId === null) {
+      this.loadLoanAdvances();
+      this.loadOvertimeRecords();
+      this.loadEmployees();
+    } else {
+      this.loadingOvertimeRecords.set(false);
+      this.refreshLoggedInUserFields();
+    }
   }
 
   isReadOnly(): boolean {
@@ -554,6 +603,7 @@ export class AddPayrollProcessComponent implements OnInit {
     this.payrollProcessingService.fetchPayrollProcessingDetail(id).subscribe({
       next: (record) => {
         this.loadingPayrollRecord.set(false);
+        this.loading.set(false);
         this.remarks.set(record.Header.remarks);
         this.selectedMonth.set(record.Header.month);
         this.selectedYear.set(record.Header.year);
@@ -571,21 +621,17 @@ export class AddPayrollProcessComponent implements OnInit {
           }
         }
         this.hydrateSavedPayrollOverrides(record.Details);
-        this.hydrateSavedPayrollRows();
-        this.rowCache.update((cache) => {
-          const next = new Map(cache);
-          for (const [employeeId, row] of next) {
-            const detail = this.findSavedPayrollDetail(employeeId, row.employeeCode);
-            if (detail) {
-              next.set(employeeId, this.applySavedPayrollDetail(row, detail));
-            }
-          }
-          return next;
-        });
+        const rows = record.Details.map((detail) => this.buildRowFromSavedDetail(detail));
+        this.editingPayrollRows.set(rows);
+        this.rowCache.set(new Map(rows.map((row) => [row.apiId, row])));
+        this.payrollDetailsLoaded.clear();
+        rows.forEach((row) => this.payrollDetailsLoaded.add(row.apiId));
+        this.allApprovalsSelected.set(rows.length > 0 && rows.every((row) => row.approved));
         this.cdr.markForCheck();
       },
       error: (error: unknown) => {
         this.loadingPayrollRecord.set(false);
+        this.loading.set(false);
         void this.alertService
           .errorAndWait('Load Failed', formatApiErrorMessage(error, 'Failed to load payroll process for editing.'))
           .then(() => this.back());
@@ -675,24 +721,18 @@ export class AddPayrollProcessComponent implements OnInit {
           continue;
         }
         const employeeKey = this.resolveEmployeeKey(summary);
-        next.set(employeeKey, this.buildRowFromSavedDetail(savedDetail, employeeKey));
+        next.set(employeeKey, this.buildRowFromSavedDetail(savedDetail));
         this.payrollDetailsLoaded.add(employeeKey);
       }
       return next;
     });
   }
 
-  private buildRowFromSavedDetail(
-    detail: PayrollProcessingDetailPayload,
-    apiId: string,
-  ): PayrollProcessRow {
-    const summary = this.employeeSummaries().find(
-      (record) => this.resolveEmployeeKey(record) === apiId,
-    );
+  private buildRowFromSavedDetail(detail: PayrollProcessingDetailPayload): PayrollProcessRow {
     const row: PayrollProcessRow = {
-      apiId,
+      apiId: detail.employeeId || detail.employeeCode,
       employeeCode: detail.employeeCode,
-      legacyCode: summary?.detail?.loginDetails.legacyCode || summary?.ExtEmpNo || '',
+      legacyCode: '',
       personName: detail.personName,
       username: detail.username,
       designation: detail.designation,
@@ -742,8 +782,13 @@ export class AddPayrollProcessComponent implements OnInit {
       costToCompany: detail.costToCompany,
       taxDeduction: detail.taxDeduction,
       approved: detail.approved,
+      grossPayableCash: detail.grossPayableCash,
+      totalEarnings: detail.totalEarnings,
+      netPayable: detail.netPayable,
+      netPayableAfterTax: detail.netPayableAfterTax,
+      netPayableManagement: detail.netPayableManagement,
     };
-    return this.applySavedPayrollDetail(row, detail);
+    return row;
   }
 
   private normalizeEmployeeKey(value: string | null | undefined): string {
@@ -1005,6 +1050,21 @@ export class AddPayrollProcessComponent implements OnInit {
       return;
     }
 
+    if (this.editingId() !== null) {
+      this.exporting.set(true);
+      try {
+        this.downloadPayrollWorkbook(this.filteredEditingPayrollRows());
+      } catch (error) {
+        void this.alertService.error(
+          'Export Failed',
+          formatApiErrorMessage(error, 'Failed to generate the payroll Excel workbook.'),
+        );
+      } finally {
+        this.exporting.set(false);
+      }
+      return;
+    }
+
     const summaries = this.filteredEmployeeSummaries();
     const rowsByEmployee = new Map<string, PayrollProcessRow>();
     const summariesToLoad = summaries.filter((summary) => {
@@ -1217,6 +1277,9 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   totalEarningsForRow(row: PayrollProcessRow): number {
+    if (row.totalEarnings !== undefined) {
+      return row.totalEarnings;
+    }
     return (
       row.grossSalary +
       row.fuelAllowance +
@@ -1229,10 +1292,16 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   grossPayableForRow(row: PayrollProcessRow): number {
+    if (row.netPayable !== undefined) {
+      return row.netPayable;
+    }
     return this.grossPayablesForRow(row).grossPayableBank;
   }
 
   grossPayableCashForRow(row: PayrollProcessRow): number {
+    if (row.grossPayableCash !== undefined) {
+      return row.grossPayableCash;
+    }
     return this.grossPayablesForRow(row).grossPayableCash;
   }
 
@@ -1261,10 +1330,16 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   netPayableAfterTaxForRow(row: PayrollProcessRow): number {
+    if (row.netPayableAfterTax !== undefined) {
+      return row.netPayableAfterTax;
+    }
     return Math.max(0, this.grossPayableForRow(row) - row.taxDeduction);
   }
 
   netPayableManagementForRow(row: PayrollProcessRow): number {
+    if (row.netPayableManagement !== undefined) {
+      return row.netPayableManagement;
+    }
     return this.netPayableAfterTaxForRow(row) + this.grossPayableCashForRow(row);
   }
 
@@ -1277,19 +1352,19 @@ export class AddPayrollProcessComponent implements OnInit {
 
   getColumnValue(row: PayrollProcessRow, column: PayrollColumnDef): number | string {
     if (column.key === 'netPayable') {
-      return this.grossPayableForRow(row);
+      return row.netPayable ?? this.grossPayableForRow(row);
     }
     if (column.key === 'netPayableAfterTax') {
-      return this.netPayableAfterTaxForRow(row);
+      return row.netPayableAfterTax ?? this.netPayableAfterTaxForRow(row);
     }
     if (column.key === 'netPayableManagement') {
-      return this.netPayableManagementForRow(row);
+      return row.netPayableManagement ?? this.netPayableManagementForRow(row);
     }
     if (column.key === 'grossPayableCash') {
-      return this.grossPayableCashForRow(row);
+      return row.grossPayableCash ?? this.grossPayableCashForRow(row);
     }
     if (column.key === 'totalEarnings') {
-      return this.totalEarningsForRow(row);
+      return row.totalEarnings ?? this.totalEarningsForRow(row);
     }
     if (column.key === 'grossSalary' || column.key === 'finalGrossSalary') {
       return row.grossSalary;
@@ -1747,9 +1822,19 @@ export class AddPayrollProcessComponent implements OnInit {
       return;
     }
 
-    const employeeSummaries = this.editingId() !== null
-      ? this.employeeSummaries()
-      : this.filteredEmployeeSummaries();
+    if (this.editingId() !== null) {
+      const approvedRows = Array.from(this.rowCache().values()).filter((row) => row.approved);
+      if (approvedRows.length === 0) {
+        void this.alertService.validation('Select at least one approved employee before saving.');
+        return;
+      }
+      this.saving.set(true);
+      this.postingToSap.set(postAfterSave);
+      this.submitPayrollRows(approvedRows, [], postAfterSave);
+      return;
+    }
+
+    const employeeSummaries = this.filteredEmployeeSummaries();
     if (employeeSummaries.length === 0) {
       void this.alertService.validation('No employees available to save.');
       return;
@@ -1830,12 +1915,20 @@ export class AddPayrollProcessComponent implements OnInit {
     const loadedRows = approvedSummaries
       .map((summary) => rowsByEmployee.get(this.resolveEmployeeKey(summary)))
       .filter((row): row is PayrollProcessRow => !!row);
-    const rowsMissingBranch = loadedRows.filter((row) => !row.location.trim());
+    this.submitPayrollRows(loadedRows, missedEmployees, postAfterSave);
+  }
+
+  private submitPayrollRows(
+    approvedRows: PayrollProcessRow[],
+    missedEmployees: string[] = [],
+    postAfterSave = false,
+  ): void {
+    const rowsMissingBranch = approvedRows.filter((row) => !row.location.trim());
     const missedEmployeeNames = [
       ...missedEmployees,
       ...rowsMissingBranch.map((row) => row.personName || row.employeeCode),
     ];
-    const approvedRows = loadedRows.filter((row) => !!row.location.trim());
+    const rowsWithBranch = approvedRows.filter((row) => !!row.location.trim());
     if ((postAfterSave || this.editingId() !== null) && missedEmployeeNames.length > 0) {
       this.saving.set(false);
       this.postingToSap.set(false);
@@ -1845,7 +1938,7 @@ export class AddPayrollProcessComponent implements OnInit {
       );
       return;
     }
-    if (approvedRows.length === 0) {
+    if (rowsWithBranch.length === 0) {
       this.saving.set(false);
       this.postingToSap.set(false);
       void this.alertService.errorAndWait(
@@ -1854,7 +1947,7 @@ export class AddPayrollProcessComponent implements OnInit {
       );
       return;
     }
-    this.submitApprovedPayrollRows(approvedRows, missedEmployeeNames, postAfterSave);
+    this.submitApprovedPayrollRows(rowsWithBranch, missedEmployeeNames, postAfterSave);
   }
 
   private submitApprovedPayrollRows(
@@ -2048,7 +2141,7 @@ export class AddPayrollProcessComponent implements OnInit {
         grossSalary: row.grossSalary,
         grossSalaryInCash: row.grossSalaryInCash,
         grossSalaryInBank: row.grossSalaryInBank,
-        grossPayableCash: this.grossPayableCashForRow(row),
+        grossPayableCash: row.grossPayableCash ?? this.grossPayableCashForRow(row),
         paymentMode: row.paymentMode,
         medicalAllowance: row.medicalAllowance,
         allowedLiters: row.allowedLiters,
@@ -2077,10 +2170,10 @@ export class AddPayrollProcessComponent implements OnInit {
         unpaidLeaveDays: row.unpaidLeaveDays,
         costToCompany: row.costToCompany,
         taxDeduction: row.taxDeduction,
-        totalEarnings: this.totalEarningsForRow(row),
-        netPayable: this.grossPayableForRow(row),
-        netPayableAfterTax: this.netPayableAfterTaxForRow(row),
-        netPayableManagement: this.netPayableManagementForRow(row),
+        totalEarnings: row.totalEarnings ?? this.totalEarningsForRow(row),
+        netPayable: row.netPayable ?? this.grossPayableForRow(row),
+        netPayableAfterTax: row.netPayableAfterTax ?? this.netPayableAfterTaxForRow(row),
+        netPayableManagement: row.netPayableManagement ?? this.netPayableManagementForRow(row),
         finalGrossSalary: row.grossSalary,
         approved: row.approved,
       })),
@@ -2197,6 +2290,10 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   private loadPayrollMonthLeaveDays(): void {
+    if (this.editingId() !== null) {
+      this.loadingLeaveDays.set(false);
+      return;
+    }
     this.leaveDaysSub?.unsubscribe();
     const payrollMonth = this.getSelectedPayrollMonth();
     if (this.leaveDaysMonth !== payrollMonth) {
@@ -2289,6 +2386,9 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   private refreshPayrollRows(): void {
+    if (this.editingId() !== null) {
+      return;
+    }
     this.rowCache.set(new Map());
     this.hydrateSavedPayrollRows();
     if (this.employeeSummaries().length > 0) {
@@ -2297,6 +2397,10 @@ export class AddPayrollProcessComponent implements OnInit {
   }
 
   private loadCurrentPageDetails(): void {
+    if (this.editingId() !== null) {
+      this.loadingPageDetails.set(false);
+      return;
+    }
     this.pageDetailsSub?.unsubscribe();
     const generation = ++this.pageDetailsGeneration;
 
@@ -2595,7 +2699,7 @@ export class AddPayrollProcessComponent implements OnInit {
       this.withholdingTaxBrackets(),
     );
 
-    return {
+    const recalculatedRow: PayrollProcessRow = {
       ...row,
       basicSalary,
       medicalAllowance,
@@ -2619,19 +2723,41 @@ export class AddPayrollProcessComponent implements OnInit {
       costToCompany,
       taxDeduction,
     };
+    const grossPayables = this.grossPayablesForRow(recalculatedRow);
+    const totalEarnings =
+      recalculatedRow.grossSalary +
+      recalculatedRow.fuelAllowance +
+      recalculatedRow.mobileAllowance +
+      recalculatedRow.carAllowance +
+      recalculatedRow.otherAllowances +
+      recalculatedRow.bonus +
+      recalculatedRow.overtime;
+
+    return {
+      ...recalculatedRow,
+      grossPayableCash: grossPayables.grossPayableCash,
+      totalEarnings,
+      netPayable: grossPayables.grossPayableBank,
+      netPayableAfterTax: Math.max(0, grossPayables.grossPayableBank - recalculatedRow.taxDeduction),
+      netPayableManagement:
+        Math.max(0, grossPayables.grossPayableBank - recalculatedRow.taxDeduction) +
+        grossPayables.grossPayableCash,
+    };
   }
 
   private loadWithholdingTaxes(): void {
     this.withholdingTaxService.fetchWithholdingTaxes().subscribe({
       next: (brackets) => {
         this.withholdingTaxBrackets.set(brackets);
-        this.rowCache.update((cache) => {
-          const next = new Map(cache);
-          for (const [id, row] of next) {
-            next.set(id, this.recalculateRow(row));
-          }
-          return next;
-        });
+        if (this.editingId() === null) {
+          this.rowCache.update((cache) => {
+            const next = new Map(cache);
+            for (const [id, row] of next) {
+              next.set(id, this.recalculateRow(row));
+            }
+            return next;
+          });
+        }
         this.cdr.markForCheck();
       },
       error: () => {
