@@ -22,7 +22,7 @@ import {
 } from '../../../services/purchase-request.service';
 import { ApplicationFormService } from '../../../services/application-form.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
-import { getWarehouseStock } from './purchase-request-stock.util';
+import { getWarehouseStock } from '../../../utils/warehouse-stock.util';
 
 interface PurchaseRequestHeader {
   requestDate: string;

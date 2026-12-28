@@ -9,6 +9,9 @@ import { WarehouseOption, WarehouseService } from '../../../../../services/wareh
 import { formatApiErrorMessage } from '../../../../../utils/api-error.util';
 import { ApplicationFormService } from '../../../../../services/application-form.service';
 import { AuthService } from '../../../../../services/auth.service';
+import { OitmItem } from '../../../../../constants/oitm-items';
+import { OitmItemsService } from '../../../../../services/oitm-items.service';
+import { getWarehouseStock } from '../../../../../utils/warehouse-stock.util';
 import { hasDraftStringFields, isDraftJsonValue, isDraftRecord } from '../../../form-draft-validation';
 import { MachineSearchOption } from '../../../setup-form/plant-maintenance-machine.model';
 import {
@@ -63,6 +66,7 @@ export class AddItrFormComponent implements OnInit {
   private readonly itrService = inject(ItrFormService);
   private readonly plantMaintenanceMasterFormService = inject(PlantMaintenanceMasterFormService);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly oitmItemsService = inject(OitmItemsService);
   private readonly alertService = inject(AlertService);
   private readonly formDraftService = inject(FormDraftService);
   private readonly authService = inject(AuthService);
@@ -104,6 +108,9 @@ export class AddItrFormComponent implements OnInit {
   readonly eligibleMachines = signal<MachineSearchOption[]>([]);
   readonly replacementLineGroups = signal<ItrReplacementLineGroup[]>([]);
   readonly warehouseOptions = this.warehouseService.warehouses;
+  readonly inventoryItems = signal<OitmItem[]>([]);
+  readonly inventoryItemsLoading = signal(false);
+  readonly inventoryItemsError = signal<string | null>(null);
   readonly fromWarehouseInput = signal('');
   readonly toWarehouseInput = signal('');
   readonly replacementWarehouseInputs = signal<Record<string, string>>({});
@@ -161,6 +168,7 @@ export class AddItrFormComponent implements OnInit {
 
   ngOnInit(): void {
     this.warehouseService.fetchWarehouses().subscribe({ error: () => {} });
+    this.loadInventoryItems();
 
     this.plantMaintenanceMasterFormService.fetchPlantMaintenanceMasterForms().subscribe({
       next: (records) => {
@@ -400,6 +408,35 @@ export class AddItrFormComponent implements OnInit {
     value: string,
   ): void {
     this.setReplacementWarehouseInput(groupIndex, itemIndex, 'to', value);
+  }
+
+  getReplacementItemStock(itemCode: string, warehouseCode: string): number | null {
+    const normalizedCode = itemCode.trim().toLowerCase();
+    if (!normalizedCode) {
+      return null;
+    }
+
+    const item = this.inventoryItems().find(
+      (option) => option.itemCode.trim().toLowerCase() === normalizedCode,
+    );
+    return item ? getWarehouseStock(item, warehouseCode) : null;
+  }
+
+  private loadInventoryItems(): void {
+    this.inventoryItemsLoading.set(true);
+    this.inventoryItemsError.set(null);
+    this.oitmItemsService.ensureLoaded().subscribe({
+      next: (items) => {
+        this.inventoryItems.set(items);
+        this.inventoryItemsLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.inventoryItemsLoading.set(false);
+        this.inventoryItemsError.set(
+          formatApiErrorMessage(error, 'Could not load item stock information.'),
+        );
+      },
+    });
   }
 
   private updateReplacementItemField(

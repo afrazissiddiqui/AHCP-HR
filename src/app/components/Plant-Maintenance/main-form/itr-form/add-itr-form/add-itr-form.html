@@ -317,6 +317,10 @@
           </div>
         </div>
 
+        <p *ngIf="inventoryItemsError()" role="alert">
+          Stock information could not be loaded: {{ inventoryItemsError() }}
+        </p>
+
         <div
           class="scd-empty-state"
           *ngIf="!replacementLineGroups().length"
@@ -348,6 +352,7 @@
                   <tr>
                     <th>Item Code</th>
                     <th>Item Name</th>
+                    <th class="pmm-replacement-table__qty-col">In Stock</th>
                     <th class="pmm-replacement-table__qty-col">Quantity</th>
                     <th class="itr-replacement-table__warehouse-col">From Warehouse *</th>
                     <th class="itr-replacement-table__warehouse-col">To Warehouse *</th>
@@ -360,6 +365,11 @@
                     </td>
                     <td>
                       <span class="itr-replacement-table__readonly">{{ item.itemName || '—' }}</span>
+                    </td>
+                    <td class="pmm-replacement-table__qty-col">
+                      <span class="itr-replacement-table__readonly">
+                        {{ getReplacementItemStock(item.itemCode, item.fromWarehouseCode) ?? (inventoryItemsLoading() ? 'Loading…' : '—') }}
+                      </span>
                     </td>
                     <td class="pmm-replacement-table__qty-col">
                       <input

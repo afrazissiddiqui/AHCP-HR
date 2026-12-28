@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OitmItem } from '../../../constants/oitm-items';
-import { getWarehouseStock } from './purchase-request-stock.util';
+import { OitmItem } from '../constants/oitm-items';
+import { getWarehouseStock } from './warehouse-stock.util';
 
 describe('getWarehouseStock', () => {
   const item: OitmItem = {

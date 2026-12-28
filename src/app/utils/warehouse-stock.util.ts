@@ -1,4 +1,4 @@
-import { OitmItem } from '../../../constants/oitm-items';
+import { OitmItem } from '../constants/oitm-items';
 
 export function getWarehouseStock(item: OitmItem, warehouseCode: string): number | null {
   const normalizedWarehouse = warehouseCode.trim().toLowerCase();
