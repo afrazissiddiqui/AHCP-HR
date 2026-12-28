@@ -285,7 +285,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       }
     }
 
-    this.applicationFormService.fetchEmployeeProfiles().subscribe({
+    this.applicationFormService.fetchEmployeeProfiles({ includeInactive: true }).subscribe({
       next: () => {
         this.employeeOptions.set(this.buildEmployeeOptions());
         if (!this.draftRestored) {
@@ -637,7 +637,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
 
   private buildEmployeeOptions(): TerminationEmployeeOption[] {
     return this.applicationFormService
-      .getApplicationRecords()
+      .getApplicationRecords({ includeInactive: true })
       .map((record) => this.toEmployeeOption(record))
       .filter((option) => option.employeeId || option.employeeName);
   }
@@ -1019,13 +1019,15 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     }
 
     const selectedEmployeeCode = this.employeeId().trim();
-    const record = this.applicationFormService.getApplicationRecords().find((item) => {
-      const resolvedCode = this.resolveEmployeeCode(item);
-      const resolvedNumericId = this.resolveEmployeeNumericIdFromRecord(item, resolvedCode);
-      return (
-        resolvedNumericId > 0 && resolvedNumericId === employee.employeeNumericId
-      ) || (selectedEmployeeCode && resolvedCode === selectedEmployeeCode);
-    });
+    const record = this.applicationFormService
+      .getApplicationRecords({ includeInactive: true })
+      .find((item) => {
+        const resolvedCode = this.resolveEmployeeCode(item);
+        const resolvedNumericId = this.resolveEmployeeNumericIdFromRecord(item, resolvedCode);
+        return (
+          resolvedNumericId > 0 && resolvedNumericId === employee.employeeNumericId
+        ) || (selectedEmployeeCode && resolvedCode === selectedEmployeeCode);
+      });
 
     if (!record?.detail) {
       return '';

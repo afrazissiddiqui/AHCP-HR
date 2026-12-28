@@ -4,7 +4,10 @@ import { Observable, catchError, concatMap, forkJoin, from, last, map, of, scan,
 import { apiUrl } from '../config/api.config';
 import { formatDateOfBirthFromApi, formatDateForInput, formatDateToApiIso } from '../utils/date-format.util';
 import { sanitizeApiText } from '../utils/api-text.util';
-import { normalizeEmploymentStatus } from '../utils/employment-status.util';
+import {
+  isInactiveEmployeeStatus,
+  normalizeEmploymentStatus,
+} from '../utils/employment-status.util';
 import {
   glAccountBranchLabel,
   resolveBranchCode,
@@ -216,6 +219,7 @@ export interface ApplicationFormRecord {
   EmploymentStatus: string;
   EmploymentCategory: string;
   status: string;
+  isInactive?: boolean;
   selected?: boolean;
   /** Backend record id for view/detail API */
   apiId?: string;
@@ -581,8 +585,25 @@ export class ApplicationFormService {
     }
   >();
 
-  getApplicationRecords(): ApplicationFormRecord[] {
-    return this.applicationRecords();
+  getApplicationRecords(options: { includeInactive?: boolean } = {}): ApplicationFormRecord[] {
+    const records = this.applicationRecords();
+    return options.includeInactive
+      ? records
+      : records.filter((record) => record.isInactive !== true);
+  }
+
+  private withResolvedInactiveStatus(record: ApplicationFormRecord): ApplicationFormRecord {
+    const statusValues = [
+      record.detail?.loginDetails.status,
+      record.detail?.personalInfo.employmentStatus,
+    ].filter((status): status is string => !!status?.trim() && status.trim() !== '—');
+
+    return {
+      ...record,
+      isInactive: statusValues.length
+        ? statusValues.some(isInactiveEmployeeStatus)
+        : record.isInactive === true,
+    };
   }
 
   cacheEmployeeAttachments(identifier: string, attachments: ApplicationFormAttachmentMeta[]): void {
@@ -765,25 +786,27 @@ export class ApplicationFormService {
   }
 
   addApplicationRecord(record: ApplicationFormRecord): void {
-    this.applicationRecords.update((list) => [...list, record]);
+    const resolvedRecord = this.withResolvedInactiveStatus(record);
+    this.applicationRecords.update((list) => [...list, resolvedRecord]);
   }
 
   upsertApplicationRecord(record: ApplicationFormRecord): void {
+    const resolvedRecord = this.withResolvedInactiveStatus(record);
     this.applicationRecords.update((list) => {
       const index = list.findIndex((item) =>
-        record.apiId
-          ? item.apiId === record.apiId
-          : item.EmployeeCode === record.EmployeeCode,
+        resolvedRecord.apiId
+          ? item.apiId === resolvedRecord.apiId
+          : item.EmployeeCode === resolvedRecord.EmployeeCode,
       );
       if (index === -1) {
-        return [...list, record];
+        return [...list, resolvedRecord];
       }
 
       const next = [...list];
       next[index] = {
         ...next[index],
-        ...record,
-        detail: record.detail ?? next[index].detail,
+        ...resolvedRecord,
+        detail: resolvedRecord.detail ?? next[index].detail,
       };
       return next;
     });
@@ -826,7 +849,9 @@ export class ApplicationFormService {
     return this.http.delete(`${EMPLOYEE_PROFILE_DELETE_URL}/${identifier}`);
   }
 
-  fetchEmployeeProfiles(): Observable<ApplicationFormRecord[]> {
+  fetchEmployeeProfiles(
+    options: { includeInactive?: boolean } = {},
+  ): Observable<ApplicationFormRecord[]> {
     return this.http.get<unknown>(EMPLOYEE_PROFILE_LIST_URL).pipe(
       map((response) =>
         this.extractApiItems(response).map((item) => {
@@ -837,6 +862,11 @@ export class ApplicationFormService {
       tap((records) => {
         this.applicationRecords.set(records);
       }),
+      map((records) =>
+        options.includeInactive
+          ? records
+          : records.filter((record) => record.isInactive !== true),
+      ),
     );
   }
 
@@ -1292,7 +1322,7 @@ export class ApplicationFormService {
    * (e.g. 00000003) is available for biometrics matching.
    */
   fetchEmployeeProfilesForAttendance(): Observable<ApplicationFormRecord[]> {
-    return this.fetchEmployeeProfiles().pipe(
+    return this.fetchEmployeeProfiles({ includeInactive: true }).pipe(
       switchMap((records) => {
         if (records.length === 0) {
           return of<ApplicationFormRecord[]>([]);
@@ -1974,6 +2004,17 @@ export class ApplicationFormService {
       .join(' ');
     const loginEmployeeName =
       asString(item['loginEmployeeName']) || asString(item['login_employee_name']);
+    const loginSource =
+      this.pickNestedRecord(item['loginDetail']) ??
+      this.pickNestedRecord(item['loginDetails']) ??
+      this.pickNestedRecord(item['login_detail']);
+    const loginStatus =
+      (loginSource ? pickFrom(loginSource, 'status') : '') ||
+      asString(item['status']);
+    const employmentStatus =
+      pickFrom(personalInfoSource, 'employmentStatus', 'employment_status') ||
+      asString(item['employmentStatus']) ||
+      asString(item['employment_status']);
     const employeeName = personName || composedName || loginEmployeeName;
 
     const apiId = asString(item['id']) || (employeeCode !== '—' ? employeeCode : '');
@@ -2032,6 +2073,9 @@ export class ApplicationFormService {
         asString(item['employmentCategory']) ||
         asString(item['employment_category']) ||
         '—',
+      isInactive:
+        isInactiveEmployeeStatus(loginStatus) ||
+        isInactiveEmployeeStatus(employmentStatus),
       status:
         normalizeEmploymentStatus(
           pickFrom(personalInfoSource, 'employmentStatus', 'employment_status') ||

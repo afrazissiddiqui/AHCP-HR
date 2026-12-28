@@ -105,7 +105,7 @@ export class RecruitmentComponent implements OnInit {
 
   ngOnInit(): void {
     this.loading.set(true);
-    this.applicationFormService.fetchEmployeeProfiles().subscribe({
+    this.applicationFormService.fetchEmployeeProfiles({ includeInactive: true }).subscribe({
       next: () => this.loading.set(false),
       error: (error: unknown) => {
         this.loading.set(false);
@@ -167,7 +167,7 @@ export class RecruitmentComponent implements OnInit {
   ];
 
   get sirList(): ApplicationFormRecord[] {
-    return this.applicationFormService.getApplicationRecords();
+    return this.applicationFormService.getApplicationRecords({ includeInactive: true });
   }
 
   get visibleColumns(): ColumnConfig[] {

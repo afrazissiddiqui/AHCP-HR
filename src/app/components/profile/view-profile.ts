@@ -124,7 +124,7 @@ export class ViewProfileComponent {
     if (this.profileFetchRequested()) {
       return;
     }
-    if (this.applicationFormService.getApplicationRecords().length > 0) {
+    if (this.applicationFormService.getApplicationRecords({ includeInactive: true }).length > 0) {
       return;
     }
 
@@ -132,7 +132,7 @@ export class ViewProfileComponent {
     this.profileLoading.set(true);
 
     this.applicationFormService
-      .fetchEmployeeProfiles()
+      .fetchEmployeeProfiles({ includeInactive: true })
       .pipe(
         take(1),
         catchError(() => of([])),

@@ -29,6 +29,65 @@ describe('ApplicationFormService', () => {
     expect(service.normalizeEmployeeCodeValue('Emp-00003283')).toBe('Emp-00000254');
   });
 
+  it('excludes inactive employees by default but keeps them available when requested', () => {
+    let defaultRecords: ReturnType<typeof service.getApplicationRecords> = [];
+    service.fetchEmployeeProfiles().subscribe((records) => {
+      defaultRecords = records;
+    });
+
+    const httpMock = TestBed.inject(HttpTestingController);
+    const request = httpMock.expectOne((req) =>
+      req.method === 'GET' && req.url.endsWith('/api/employee-profile-list'),
+    );
+    request.flush([
+      {
+        id: 1,
+        employeeCode: 'Emp-00000001',
+        personalInfo: { employmentStatus: 'Permanent' },
+        loginDetails: { status: '1' },
+      },
+      {
+        id: 2,
+        employeeCode: 'Emp-00000002',
+        personalInfo: { employmentStatus: 'Contractual' },
+        loginDetails: { status: 'Inactive' },
+      },
+      {
+        id: 3,
+        employeeCode: 'Emp-00000003',
+        loginDetails: { status: '3' },
+      },
+    ]);
+
+    expect(defaultRecords.map((record) => record.EmployeeCode)).toEqual(['Emp-00000001']);
+    expect(service.getApplicationRecords().map((record) => record.EmployeeCode)).toEqual([
+      'Emp-00000001',
+    ]);
+    expect(service.getApplicationRecords({ includeInactive: true }).map((record) => record.EmployeeCode))
+      .toEqual(['Emp-00000001', 'Emp-00000002', 'Emp-00000003']);
+  });
+
+  it('refreshes cached employee availability when the profile status is saved', () => {
+    const profile = (service as any).mapApiItemToFullRecord({
+      id: 1,
+      employeeCode: 'Emp-00000001',
+      personalInfo: { employmentStatus: 'Permanent' },
+      loginDetails: { status: '1' },
+    });
+    service.addApplicationRecord(profile);
+
+    service.upsertApplicationRecord({
+      ...profile,
+      detail: {
+        ...profile.detail,
+        loginDetails: { ...profile.detail.loginDetails, status: '3' },
+      },
+    });
+
+    expect(service.getApplicationRecords()).toEqual([]);
+    expect(service.getApplicationRecords({ includeInactive: true })[0].isInactive).toBeTrue();
+  });
+
   it('remaps the outlier employee codes to the intended sequence', () => {
     expect(service.normalizeEmployeeCodeValue('Emp-00003312')).toBe('Emp-00000255');
     expect(service.normalizeEmployeeCodeValue('Emp-00003313')).toBe('Emp-00000256');

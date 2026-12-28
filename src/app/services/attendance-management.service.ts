@@ -167,10 +167,10 @@ export class AttendanceManagementService {
   loadSession(query: AttendanceQuery): Observable<number> {
     const normalizedQuery = this.normalizeQuery(query);
     this.lastQuery = normalizedQuery;
-    const cachedEmployees = this.applicationFormService.getApplicationRecords();
+    const cachedEmployees = this.applicationFormService.getApplicationRecords({ includeInactive: true });
     const employees$ = cachedEmployees.length
       ? of(cachedEmployees)
-      : this.applicationFormService.fetchEmployeeProfiles();
+      : this.applicationFormService.fetchEmployeeProfiles({ includeInactive: true });
 
     return employees$.pipe(
       switchMap((employees) =>

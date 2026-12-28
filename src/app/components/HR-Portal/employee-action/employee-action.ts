@@ -15,7 +15,10 @@ import {
   TableFilterService,
 } from '../../table-filter';
 
-type EmployeeActionDataColumnKey = Exclude<keyof ApplicationFormRecord, 'selected' | 'detail'>;
+type EmployeeActionDataColumnKey = Exclude<
+  keyof ApplicationFormRecord,
+  'selected' | 'detail' | 'isInactive'
+>;
 
 @Component({
   selector: 'app-employee-action',
@@ -83,7 +86,7 @@ export class EmployeeActionComponent implements OnInit {
   }
 
   get employeeActionList(): ApplicationFormRecord[] {
-    return this.applicationFormService.getApplicationRecords();
+    return this.applicationFormService.getApplicationRecords({ includeInactive: true });
   }
 
   get filteredList(): ApplicationFormRecord[] {

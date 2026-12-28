@@ -378,7 +378,7 @@ export class dashboardComponent implements OnInit {
   }
 
   private loadEmployeeLeaveEvents(): void {
-    this.applicationFormService.fetchEmployeeProfiles().subscribe({
+    this.applicationFormService.fetchEmployeeProfiles({ includeInactive: true }).subscribe({
       next: () => {
         const sessionUser = this.authService.getSessionUser();
         const identityCandidates = [

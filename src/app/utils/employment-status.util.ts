@@ -17,3 +17,8 @@ export function normalizeEmploymentStatus(value: string | undefined | null): str
 
   return sanitized;
 }
+
+export function isInactiveEmployeeStatus(value: unknown): boolean {
+  const compact = sanitizeApiText(value).toLowerCase().replace(/[\s_-]+/g, '');
+  return compact === 'inactive' || compact === '3';
+}
