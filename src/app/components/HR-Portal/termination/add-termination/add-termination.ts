@@ -67,6 +67,7 @@ interface TerminationDraft {
   gratuity: string;
   overtimeAmount: string;
   noticePay: string;
+  leaveEncashmentDays: string;
   leaveEncashmentAmount: string;
   otherPayables: string;
   salaryAdvances: string;
@@ -104,6 +105,7 @@ const EMPTY_TERMINATION_DRAFT: TerminationDraft = {
   gratuity: '',
   overtimeAmount: '',
   noticePay: '',
+  leaveEncashmentDays: '',
   leaveEncashmentAmount: '',
   otherPayables: '',
   salaryAdvances: '',
@@ -145,6 +147,7 @@ function isTerminationDraft(value: unknown): value is TerminationDraft {
     'gratuity',
     'overtimeAmount',
     'noticePay',
+    'leaveEncashmentDays',
     'leaveEncashmentAmount',
     'otherPayables',
     'salaryAdvances',
@@ -233,6 +236,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly gratuity = signal('');
   protected readonly overtimeAmount = signal('');
   protected readonly noticePay = signal('');
+  protected readonly leaveEncashmentDays = signal('');
   protected readonly leaveEncashmentAmount = signal('');
   protected readonly otherPayables = signal('');
 
@@ -347,6 +351,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       gratuity: this.gratuity(),
       overtimeAmount: this.overtimeAmount(),
       noticePay: this.noticePay(),
+      leaveEncashmentDays: this.leaveEncashmentDays(),
       leaveEncashmentAmount: this.leaveEncashmentAmount(),
       otherPayables: this.otherPayables(),
       salaryAdvances: this.salaryAdvances(),
@@ -385,6 +390,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.gratuity.set(draft.gratuity);
     this.overtimeAmount.set(draft.overtimeAmount);
     this.noticePay.set(draft.noticePay);
+    this.leaveEncashmentDays.set(draft.leaveEncashmentDays);
     this.leaveEncashmentAmount.set(draft.leaveEncashmentAmount);
     this.otherPayables.set(draft.otherPayables);
     this.salaryAdvances.set(draft.salaryAdvances);
@@ -638,6 +644,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
   private buildEmployeeOptions(): TerminationEmployeeOption[] {
     return this.applicationFormService
       .getApplicationRecords({ includeInactive: true })
+      .filter((record) => record.isInactive === true)
       .map((record) => this.toEmployeeOption(record))
       .filter((option) => option.employeeId || option.employeeName);
   }
@@ -839,6 +846,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       this.gratuity.set(dues.gratuity);
       this.overtimeAmount.set(dues.overtimeAmount);
       this.noticePay.set(dues.noticePay);
+      this.leaveEncashmentDays.set(dues.leaveEncashmentDays);
       this.leaveEncashmentAmount.set(dues.leaveEncashmentAmount);
       this.otherPayables.set(dues.otherPayables);
     }
@@ -896,6 +904,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
         gratuity: this.toNumber(this.gratuity()),
         overtimeAmount: this.toNumber(this.overtimeAmount()),
         noticePay: this.toNumber(this.noticePay()),
+        leaveEncashmentDays: this.toNumber(this.leaveEncashmentDays()),
         leaveEncashmentAmount: this.toNumber(this.leaveEncashmentAmount()),
         otherPayables: this.toNumber(this.otherPayables()),
         totalDuesPayable: this.totalDuesPayable(),
@@ -999,20 +1008,22 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
 
   private recalculateLeaveEncashmentAmount(): void {
     const grossSalary = this.toNumber(this.grossMonthlySalary());
-    const remainingLeaves = this.toNumber(this.getRemainingLeavesFromApplicationForm());
+    const annualLeaveDays = this.getRemainingAnnualLeaveFromApplicationForm();
+    const leaveEncashmentDays = this.toNumber(annualLeaveDays);
+    this.leaveEncashmentDays.set(annualLeaveDays);
 
-    if (!grossSalary || !remainingLeaves) {
+    if (!grossSalary || !leaveEncashmentDays) {
       this.leaveEncashmentAmount.set('');
       this.cdr.markForCheck();
       return;
     }
 
-    const leaveEncashmentAmount = (grossSalary * remainingLeaves * 12) / 365;
+    const leaveEncashmentAmount = leaveEncashmentDays * (grossSalary / 30);
     this.leaveEncashmentAmount.set(String(leaveEncashmentAmount.toFixed(2)));
     this.cdr.markForCheck();
   }
 
-  private getRemainingLeavesFromApplicationForm(): string {
+  private getRemainingAnnualLeaveFromApplicationForm(): string {
     const employee = this.employeeOptions().find((option) => option.employeeNumericId === this.employeeNumericId());
     if (!employee) {
       return '';
@@ -1033,23 +1044,25 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       return '';
     }
 
-    const remunerationLeaves = this.normalizeLeaveValue(record.detail.remuneration?.remainingLeaves);
-    if (remunerationLeaves) {
-      return remunerationLeaves;
+    const leaveRows = Array.isArray(record.detail.leaveManagement) ? record.detail.leaveManagement : [];
+    const annualLeaveRow = leaveRows.find((row) => {
+      const leaveType = this.normalizeLeaveValue(row?.leaveType).toLowerCase().replace(/[\s_-]+/g, '');
+      return leaveType === 'annual' || leaveType === 'annualleave';
+    });
+    if (annualLeaveRow) {
+      return this.normalizeLeaveValue(annualLeaveRow.remainingLeave);
     }
 
-    const leaveRows = Array.isArray(record.detail.leaveManagement) ? record.detail.leaveManagement : [];
-    const summedRemainingLeaves = leaveRows.reduce((sum, row) => {
-      const value = this.normalizeLeaveValue(row?.remainingLeave);
-      if (!value) {
-        return sum;
+    const remuneration = record.detail.remuneration;
+    if (remuneration) {
+      const leaveType = this.normalizeLeaveValue(remuneration.leaveType)
+        .toLowerCase()
+        .replace(/[\s_-]+/g, '');
+      if (leaveType === 'annual' || leaveType === 'annualleave') {
+        return this.normalizeLeaveValue(remuneration.remainingLeaves);
       }
-
-      const numeric = Number(value);
-      return Number.isFinite(numeric) ? sum + numeric : sum;
-    }, 0);
-
-    return summedRemainingLeaves > 0 ? String(summedRemainingLeaves) : '';
+    }
+    return '';
   }
 
   private normalizeLeaveValue(value: unknown): string {

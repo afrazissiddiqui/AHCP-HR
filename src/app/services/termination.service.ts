@@ -30,6 +30,7 @@ export interface FinalSettlementDuesPayable {
   gratuity: number;
   overtimeAmount: number;
   noticePay: number;
+  leaveEncashmentDays: number;
   leaveEncashmentAmount: number;
   otherPayables: number;
   totalDuesPayable: number;
@@ -69,6 +70,7 @@ export interface TerminationDuesPayable {
   gratuity: string;
   overtimeAmount: string;
   noticePay: string;
+  leaveEncashmentDays: string;
   leaveEncashmentAmount: string;
   otherPayables: string;
 }
@@ -353,6 +355,10 @@ export class TerminationService {
       gratuity: this.pickString([duesSource, item], ['gratuity', 'Gratuity']),
       overtimeAmount: this.pickString([duesSource, item], ['overtimeAmount', 'overtime_amount']),
       noticePay: this.pickString([duesSource, item], ['noticePay', 'notice_pay']),
+      leaveEncashmentDays: this.pickString([duesSource, item], [
+        'leaveEncashmentDays',
+        'leave_encashment_days',
+      ]),
       leaveEncashmentAmount: this.pickString([duesSource, item], [
         'leaveEncashmentAmount',
         'leave_encashment_amount',
