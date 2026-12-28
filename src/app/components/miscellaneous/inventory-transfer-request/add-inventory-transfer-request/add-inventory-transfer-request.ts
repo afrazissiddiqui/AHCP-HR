@@ -12,6 +12,7 @@ import { MiscellaneousLayoutService } from '../../miscellaneous-layout.service';
 import { OitmItem } from '../../../../constants/oitm-items';
 import { OitmItemPickerDialogComponent } from '../../oitm-item-picker-dialog';
 import { WarehouseSearchSelectComponent } from '../../warehouse-search-select';
+import { getWarehouseStock } from '../../../../utils/warehouse-stock.util';
 import {
   InventoryTransferHeader,
   InventoryTransferLine,
@@ -163,9 +164,16 @@ export class AddInventoryTransferRequest implements OnInit {
             return row;
           }
           const nextRow = { ...row, [field]: value };
+          const item = this.oitmItemsService.getCatalog().find(
+            (entry) => entry.itemCode.trim().toLowerCase() === nextRow.itemCode.trim().toLowerCase(),
+          );
           const options = this.batchOptionsForLine(nextRow);
           const nextBatch = options.includes(nextRow.batchNumber) ? nextRow.batchNumber : '';
-          return { ...nextRow, batchNumber: nextBatch };
+          return {
+            ...nextRow,
+            inStock: item ? getWarehouseStock(item, nextRow.fromWarehouse) : null,
+            batchNumber: nextBatch,
+          };
         }),
       );
       return;
@@ -222,26 +230,29 @@ export class AddInventoryTransferRequest implements OnInit {
     this.contentLines.update((rows) => {
       const updated = [...rows];
       const first = items[0];
-      const firstBatch = this.findBatchForWarehouse(first, fromWarehouse);
+      const firstRow = updated[index] ?? createEmptyInventoryTransferLine(fromWarehouse, this.headerForm().toWarehouse);
+      const firstFromWarehouse = firstRow.fromWarehouse || fromWarehouse;
+      const firstBatch = this.findBatchForWarehouse(first, firstFromWarehouse);
       updated[index] = {
-        ...updated[index],
+        ...firstRow,
         itemCode: first.itemCode,
         itemDescription: first.itemName,
-        inStock: first.onHand ?? null,
-        fromWarehouse: updated[index]?.fromWarehouse || fromWarehouse,
-        toWarehouse: updated[index]?.toWarehouse || this.headerForm().toWarehouse,
+        inStock: getWarehouseStock(first, firstFromWarehouse),
+        fromWarehouse: firstFromWarehouse,
+        toWarehouse: firstRow.toWarehouse || this.headerForm().toWarehouse,
         batchNumber: firstBatch?.batchNumber || '',
-        baseEntry: updated[index]?.baseEntry || '',
-        baseLine: updated[index]?.baseLine || '',
+        baseEntry: firstRow.baseEntry || '',
+        baseLine: firstRow.baseLine || '',
       };
 
       const extras = items.slice(1).map((item) => {
-        const batch = this.findBatchForWarehouse(item, fromWarehouse);
+        const line = createEmptyInventoryTransferLine(fromWarehouse, this.headerForm().toWarehouse);
+        const batch = this.findBatchForWarehouse(item, line.fromWarehouse);
         return {
-          ...createEmptyInventoryTransferLine(fromWarehouse, this.headerForm().toWarehouse),
+          ...line,
           itemCode: item.itemCode,
           itemDescription: item.itemName,
-          inStock: item.onHand ?? null,
+          inStock: getWarehouseStock(item, line.fromWarehouse),
           batchNumber: batch?.batchNumber || '',
         };
       });
