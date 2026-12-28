@@ -260,7 +260,7 @@
                         <select
                           class="sir-table-input"
                           [ngModel]="line.warehouse"
-                          (ngModelChange)="updateContentLine($index, 'warehouse', $event)"
+                          (ngModelChange)="onWarehouseChange($index, $event)"
                           (focus)="loadWarehouseOptions()"
                           (click)="loadWarehouseOptions()"
                         >

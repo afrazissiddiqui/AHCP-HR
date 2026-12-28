@@ -22,6 +22,7 @@ import {
 } from '../../../services/purchase-request.service';
 import { ApplicationFormService } from '../../../services/application-form.service';
 import { formatApiErrorMessage } from '../../../utils/api-error.util';
+import { getWarehouseStock } from './purchase-request-stock.util';
 
 interface PurchaseRequestHeader {
   requestDate: string;
@@ -271,7 +272,7 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
     this.headerForm.update((form) => ({ ...form, [field]: value }));
 
     if (field === 'branch') {
-      this.contentLines.update((lines) => lines.map((line) => ({ ...line, warehouse: '' })));
+      this.contentLines.update((lines) => lines.map((line) => ({ ...line, warehouse: '', inStock: null })));
     }
 
     if (field === 'requestType' && value.trim().toLowerCase() === 'service') {
@@ -282,6 +283,25 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
   updateContentLine(index: number, field: keyof PurchaseRequestLine, value: string | number | null): void {
     this.contentLines.update((lines) =>
       lines.map((line, i) => (i === index ? { ...line, [field]: value } : line)),
+    );
+  }
+
+  onWarehouseChange(index: number, warehouseCode: string): void {
+    this.contentLines.update((lines) =>
+      lines.map((line, lineIndex) => {
+        if (lineIndex !== index) {
+          return line;
+        }
+
+        const item = this.itemOptions().find(
+          (option) => option.itemCode.toLowerCase() === line.itemCode.trim().toLowerCase(),
+        );
+        return {
+          ...line,
+          warehouse: warehouseCode,
+          inStock: item ? getWarehouseStock(item, warehouseCode) : null,
+        };
+      }),
     );
   }
 
@@ -414,7 +434,7 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
           ...line,
           itemCode: item.itemCode,
           itemDescription: item.itemName,
-          inStock: item.onHand ?? null,
+          inStock: getWarehouseStock(item, line.warehouse),
           uomCode: item.uom,
         };
       }),
@@ -573,7 +593,7 @@ export class PurchaseRequestComponent implements OnInit, OnDestroy {
           ...line,
           itemCode: selectedItem.itemCode,
           itemDescription: selectedItem.itemName,
-          inStock: selectedItem.onHand ?? null,
+          inStock: getWarehouseStock(selectedItem, line.warehouse),
           uomCode: selectedItem.uom,
         };
       }),
