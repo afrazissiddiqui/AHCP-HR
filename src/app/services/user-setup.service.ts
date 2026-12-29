@@ -11,7 +11,7 @@ export interface UserSetupPayload {
   email: string;
   password?: string;
   branch?: number[];
-  employee_code?: string;
+  employee_code?: string | null;
   department?: number;
   authorization: UserAuthorizationModule[];
 }
@@ -142,7 +142,9 @@ export class UserSetupService {
       email: payload.email.trim(),
       ...(payload.password?.trim() ? { password: payload.password.trim() } : {}),
       ...(payload.branch === undefined ? {} : { branch: payload.branch }),
-      ...(payload.employee_code?.trim() ? { employee_code: payload.employee_code.trim() } : {}),
+      ...(payload.employee_code === undefined
+        ? {}
+        : { employee_code: payload.employee_code?.trim() || null }),
       ...(payload.department === undefined ? {} : { department: payload.department }),
       authorization: [authorizationToApiObject(payload.authorization)],
     };

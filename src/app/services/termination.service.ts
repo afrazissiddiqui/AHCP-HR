@@ -28,10 +28,13 @@ export interface FinalSettlementDuesPayable {
   noOfDaysSalaryNotPaid: number;
   salaryPayable: number;
   gratuity: number;
+  overtimeHours: number;
   overtimeAmount: number;
   noticePay: number;
   leaveEncashmentDays: number;
   leaveEncashmentAmount: number;
+  monthlyFuelRate: string;
+  fuelAllowance: number;
   otherPayables: number;
   totalDuesPayable: number;
 }
@@ -42,6 +45,8 @@ export interface FinalSettlementRecoverableAmountSection {
   incomeTaxDeductions: number;
   recoverableNoticePay: number;
   leaveWithoutPay: number;
+  minimumWage: number;
+  eobi: number;
   assetsHandledOver: string;
   assetRecovered: string;
   assetRecoveryName: string;
@@ -68,10 +73,13 @@ export interface TerminationDuesPayable {
   noOfDaysSalaryNotPaid: string;
   salaryPayable: string;
   gratuity: string;
+  overtimeHours: string;
   overtimeAmount: string;
   noticePay: string;
   leaveEncashmentDays: string;
   leaveEncashmentAmount: string;
+  monthlyFuelRate: string;
+  fuelAllowance: string;
   otherPayables: string;
 }
 
@@ -81,6 +89,8 @@ export interface TerminationRecoverableAmount {
   incomeTaxDeductions: string;
   recoverableNoticePay: string;
   leaveWithoutPay: string;
+  minimumWage: string;
+  eobi: string;
   assetsHandledOver: string;
   assetRecovered: string;
   assetRecoveryName: string;
@@ -353,6 +363,7 @@ export class TerminationService {
       ]),
       salaryPayable: this.pickString([duesSource, item], ['salaryPayable', 'salary_payable']),
       gratuity: this.pickString([duesSource, item], ['gratuity', 'Gratuity']),
+      overtimeHours: this.pickString([duesSource, item], ['overtimeHours', 'overtime_hours']),
       overtimeAmount: this.pickString([duesSource, item], ['overtimeAmount', 'overtime_amount']),
       noticePay: this.pickString([duesSource, item], ['noticePay', 'notice_pay']),
       leaveEncashmentDays: this.pickString([duesSource, item], [
@@ -363,8 +374,19 @@ export class TerminationService {
         'leaveEncashmentAmount',
         'leave_encashment_amount',
       ]),
+      monthlyFuelRate: this.pickString([duesSource, item], ['monthlyFuelRate', 'monthly_fuel_rate']),
+      fuelAllowance: this.pickString([duesSource, item], ['fuelAllowance', 'fuel_allowance']),
       otherPayables: this.pickString([duesSource, item], ['otherPayables', 'other_payables']),
     };
+
+    const minimumWage = this.pickString([recoverableSource, item], ['minimumWage', 'minimum_wage']);
+    const parsedMinimumWage = Number(minimumWage);
+    const parsedEobi = this.pickString([recoverableSource, item], [
+      'eobi',
+      'EOBI',
+      'employeeContribution',
+      'employee_contribution',
+    ]);
 
     const recoverableAmount: TerminationRecoverableAmount = {
       salaryAdvances: this.pickString([recoverableSource, item], ['salaryAdvances', 'salary_advances']),
@@ -383,6 +405,12 @@ export class TerminationService {
         'notice_pay',
       ]),
       leaveWithoutPay: this.pickString([recoverableSource, item], ['leaveWithoutPay', 'leave_without_pay']),
+      minimumWage,
+      eobi:
+        parsedEobi ||
+        (minimumWage && Number.isFinite(parsedMinimumWage)
+          ? (parsedMinimumWage * 0.01).toFixed(2)
+          : ''),
       assetsHandledOver: this.pickString([recoverableSource, item], ['assetsHandledOver', 'assets_handled_over']),
       assetRecovered: this.pickString([recoverableSource, item], ['assetRecovered', 'asset_recovered']),
       assetRecoveryName: this.pickString([recoverableSource, item], ['assetRecoveryName', 'asset_recovery_name']),

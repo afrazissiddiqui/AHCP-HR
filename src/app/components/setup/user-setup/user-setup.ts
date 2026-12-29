@@ -935,9 +935,7 @@ export class UserSetupComponent implements OnInit {
     }
 
     const employeeCode = this.currentEmployeeCode();
-    if (employeeCode) {
-      payload.employee_code = employeeCode;
-    }
+    payload.employee_code = employeeCode || null;
 
     const password = read('password');
     if (password || this.formMode() === 'add') {

@@ -82,4 +82,47 @@ describe('UserSetupService', () => {
 
     req.flush({ success: true });
   });
+
+  it('sends a null employee code when creating a user without one', () => {
+    service.addUser({
+      name: 'Test-user',
+      email: 'testuser@gmail.com',
+      password: '123456',
+      employee_code: null,
+      authorization: [],
+    }).subscribe();
+
+    const req = httpMock.expectOne((request) => request.url.includes('user-add'));
+    expect(req.request.body['employee_code']).toBeNull();
+
+    req.flush({ success: true });
+  });
+
+  it('omits an unspecified employee code when updating a user', () => {
+    service.updateUser(61, {
+      name: 'Test-user',
+      email: 'testuser@gmail.com',
+      password: '123456',
+      authorization: [],
+    }).subscribe();
+
+    const req = httpMock.expectOne((request) => request.url.includes('user-update/61'));
+    expect(req.request.body['employee_code']).toBeUndefined();
+
+    req.flush({ success: true });
+  });
+
+  it('sends a null employee code when updating a user without one', () => {
+    service.updateUser(61, {
+      name: 'Test-user',
+      email: 'testuser@gmail.com',
+      employee_code: null,
+      authorization: [],
+    }).subscribe();
+
+    const req = httpMock.expectOne((request) => request.url.includes('user-update/61'));
+    expect(req.request.body['employee_code']).toBeNull();
+
+    req.flush({ success: true });
+  });
 });

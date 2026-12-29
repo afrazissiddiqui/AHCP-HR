@@ -169,8 +169,12 @@
             <input type="text" [ngModel]="workGradeLevel()" (ngModelChange)="workGradeLevel.set($event)" />
           </div>
           <div class="cjr-row">
+            <label>Date of Joining:</label>
+            <input type="date" [ngModel]="dateOfJoining()" readonly />
+          </div>
+          <div class="cjr-row">
             <label>Last Working Day:</label>
-            <input type="date" [ngModel]="lastWorkingDay()" (ngModelChange)="lastWorkingDay.set($event)"
+            <input type="date" [ngModel]="lastWorkingDay()" (ngModelChange)="onLastWorkingDayChange($event)"
               [class.cjr-invalid]="isInvalid('lastWorkingDay')" />
           </div>
           <div class="cjr-row">
@@ -183,6 +187,10 @@
               readonly
               [class.cjr-invalid]="isInvalid('yearOfService')"
             />
+          </div>
+          <div class="cjr-row">
+            <label>Gratuity Tenure:</label>
+            <input type="number" step="0.1" min="0" [ngModel]="gratuityTenure()" readonly />
           </div>
           <div class="cjr-row">
             <label>Releasing Date:</label>
@@ -255,6 +263,11 @@
 
         <div class="cjr-personal-col">
           <div class="cjr-row">
+            <label>Overtime hours:</label>
+            <input type="number" min="0" step="0.01" [ngModel]="overtimeHours()"
+              (ngModelChange)="overtimeHours.set($event)" />
+          </div>
+          <div class="cjr-row">
             <label>Overtime Amount:</label>
             <input type="number" min="0" step="0.01" [ngModel]="overtimeAmount()"
               (ngModelChange)="overtimeAmount.set($event)" />
@@ -270,6 +283,14 @@
           <div class="cjr-row">
             <label>Leave Encashment Amount:</label>
             <input type="number" min="0" step="0.01" [ngModel]="leaveEncashmentAmount()" readonly />
+          </div>
+          <div class="cjr-row">
+            <label>Monthly Fuel Rate:</label>
+            <input type="text" [ngModel]="monthlyFuelRate()" (ngModelChange)="onMonthlyFuelRateChange($event)" />
+          </div>
+          <div class="cjr-row">
+            <label>Fuel Allowance:</label>
+            <input type="number" min="0" step="0.01" [ngModel]="fuelAllowance()" readonly />
           </div>
           <div class="cjr-row">
             <label>Other Payables:</label>
@@ -319,6 +340,15 @@
             <label>Leave With-out Pay:</label>
             <input type="number" min="0" step="0.01" [ngModel]="leaveWithoutPay()"
               (ngModelChange)="leaveWithoutPay.set($event)" />
+          </div>
+          <div class="cjr-row">
+            <label>Minimum Wage:</label>
+            <input type="number" min="0" step="0.01" [ngModel]="minimumWage()"
+              (ngModelChange)="minimumWage.set($event)" />
+          </div>
+          <div class="cjr-row">
+            <label>EOBI:</label>
+            <input type="number" min="0" step="0.01" [ngModel]="eobi().toFixed(2)" readonly />
           </div>
         </div>
 

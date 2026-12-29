@@ -122,6 +122,41 @@ describe('UserSetupComponent', () => {
     );
   });
 
+  it('allows creating a user without an employee code', () => {
+    component.formFields.set(['name', 'email', 'password', 'employee_code', 'department']);
+    component.formModel.set({
+      name: 'Taylor User',
+      email: 'taylor@example.com',
+      password: 'secret',
+      employee_code: '',
+      department: '2',
+    });
+
+    component.submitUser();
+
+    expect(userSetupService.addUser).toHaveBeenCalledWith(
+      jasmine.objectContaining({ employee_code: null }),
+    );
+  });
+
+  it('allows updating a user without an employee code', () => {
+    component.formFields.set(['name', 'email', 'password', 'employee_code', 'department']);
+    component.startEdit({
+      id: 1,
+      name: 'Taylor User',
+      email: 'taylor@example.com',
+      employee_code: null,
+      department: '2',
+    });
+
+    component.submitUser();
+
+    expect(userSetupService.updateUser).toHaveBeenCalledWith(
+      1,
+      jasmine.objectContaining({ employee_code: null }),
+    );
+  });
+
   it('does not require or send the existing password when updating a user', () => {
     component.formFields.set(['name', 'email', 'password', 'department']);
     component.startEdit({

@@ -42,6 +42,8 @@ interface TerminationEmployeeOption {
   workGradeLevel: string;
   dateOfJoining: string;
   grossMonthlySalary: string;
+  fuelLimit: string;
+  gratuityBalance: string;
 }
 
 interface TerminationDraft {
@@ -65,16 +67,20 @@ interface TerminationDraft {
   noOfDaysSalaryNotPaid: string;
   salaryPayable: string;
   gratuity: string;
+  overtimeHours?: string;
   overtimeAmount: string;
   noticePay: string;
   leaveEncashmentDays: string;
   leaveEncashmentAmount: string;
+  monthlyFuelRate?: string;
+  fuelAllowance?: string;
   otherPayables: string;
   salaryAdvances: string;
   outstandingLoanBalance: string;
   incomeTaxDeductions: string;
   recoverableNoticePay: string;
   leaveWithoutPay: string;
+  minimumWage?: string;
   assetsHandledOver: 'Yes' | 'No' | '';
   assetRecovered: 'Yes' | 'No' | '';
   assetRecoveryName: string;
@@ -103,6 +109,7 @@ const EMPTY_TERMINATION_DRAFT: TerminationDraft = {
   noOfDaysSalaryNotPaid: '',
   salaryPayable: '',
   gratuity: '',
+  overtimeHours: '',
   overtimeAmount: '',
   noticePay: '',
   leaveEncashmentDays: '',
@@ -113,6 +120,7 @@ const EMPTY_TERMINATION_DRAFT: TerminationDraft = {
   incomeTaxDeductions: '',
   recoverableNoticePay: '',
   leaveWithoutPay: '',
+  minimumWage: '',
   assetsHandledOver: '',
   assetRecovered: '',
   assetRecoveryName: '',
@@ -145,6 +153,7 @@ function isTerminationDraft(value: unknown): value is TerminationDraft {
     'noOfDaysSalaryNotPaid',
     'salaryPayable',
     'gratuity',
+    'overtimeHours',
     'overtimeAmount',
     'noticePay',
     'leaveEncashmentDays',
@@ -222,8 +231,11 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly branchLocation = signal('');
   protected readonly costCenter = signal('');
   protected readonly workGradeLevel = signal('');
+  protected readonly dateOfJoining = signal('');
+  private readonly fuelLimit = signal('');
   protected readonly lastWorkingDay = signal('');
   protected readonly yearOfService = signal('');
+  protected readonly gratuityTenure = signal('');
   protected readonly releasingDate = signal('');
   protected readonly grossMonthlySalary = signal('');
   protected readonly committeeMeetingHeld = signal<'Yes' | 'No' | ''>('');
@@ -234,10 +246,13 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly noOfDaysSalaryNotPaid = signal('');
   protected readonly salaryPayable = signal('');
   protected readonly gratuity = signal('');
+  protected readonly overtimeHours = signal('');
   protected readonly overtimeAmount = signal('');
   protected readonly noticePay = signal('');
   protected readonly leaveEncashmentDays = signal('');
   protected readonly leaveEncashmentAmount = signal('');
+  protected readonly monthlyFuelRate = signal('');
+  protected readonly fuelAllowance = signal('');
   protected readonly otherPayables = signal('');
 
   protected readonly salaryAdvances = signal('');
@@ -245,6 +260,10 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
   protected readonly incomeTaxDeductions = signal('');
   protected readonly recoverableNoticePay = signal('');
   protected readonly leaveWithoutPay = signal('');
+  protected readonly minimumWage = signal('');
+  protected readonly eobi = computed(() =>
+    Number((this.toNumber(this.minimumWage()) * 0.01).toFixed(2)),
+  );
   protected readonly assetsHandledOver = signal<'Yes' | 'No' | ''>('');
   protected readonly assetRecovered = signal<'Yes' | 'No' | ''>('');
   protected readonly assetRecoveryName = signal('');
@@ -258,6 +277,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       this.overtimeAmount(),
       this.noticePay(),
       this.leaveEncashmentAmount(),
+      this.fuelAllowance(),
       this.otherPayables(),
     ]),
   );
@@ -269,6 +289,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       this.incomeTaxDeductions(),
       this.recoverableNoticePay(),
       this.leaveWithoutPay(),
+      String(this.eobi()),
       this.otherRecoverableAmounts(),
       this.sss(),
     ]),
@@ -292,6 +313,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.applicationFormService.fetchEmployeeProfiles({ includeInactive: true }).subscribe({
       next: () => {
         this.employeeOptions.set(this.buildEmployeeOptions());
+        this.refreshDateOfJoining();
         if (!this.draftRestored) {
           this.recalculateLeaveEncashmentAmount();
         }
@@ -349,16 +371,20 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       noOfDaysSalaryNotPaid: this.noOfDaysSalaryNotPaid(),
       salaryPayable: this.salaryPayable(),
       gratuity: this.gratuity(),
+      overtimeHours: this.overtimeHours(),
       overtimeAmount: this.overtimeAmount(),
       noticePay: this.noticePay(),
       leaveEncashmentDays: this.leaveEncashmentDays(),
       leaveEncashmentAmount: this.leaveEncashmentAmount(),
+      monthlyFuelRate: this.monthlyFuelRate(),
+      fuelAllowance: this.fuelAllowance(),
       otherPayables: this.otherPayables(),
       salaryAdvances: this.salaryAdvances(),
       outstandingLoanBalance: this.outstandingLoanBalance(),
       incomeTaxDeductions: this.incomeTaxDeductions(),
       recoverableNoticePay: this.recoverableNoticePay(),
       leaveWithoutPay: this.leaveWithoutPay(),
+      minimumWage: this.minimumWage(),
       assetsHandledOver: this.assetsHandledOver(),
       assetRecovered: this.assetRecovered(),
       assetRecoveryName: this.assetRecoveryName(),
@@ -388,16 +414,20 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.noOfDaysSalaryNotPaid.set(draft.noOfDaysSalaryNotPaid);
     this.salaryPayable.set(draft.salaryPayable);
     this.gratuity.set(draft.gratuity);
+    this.overtimeHours.set(typeof draft.overtimeHours === 'string' ? draft.overtimeHours : '');
     this.overtimeAmount.set(draft.overtimeAmount);
     this.noticePay.set(draft.noticePay);
     this.leaveEncashmentDays.set(draft.leaveEncashmentDays);
     this.leaveEncashmentAmount.set(draft.leaveEncashmentAmount);
+    this.monthlyFuelRate.set(typeof draft.monthlyFuelRate === 'string' ? draft.monthlyFuelRate : '');
+    this.fuelAllowance.set(typeof draft.fuelAllowance === 'string' ? draft.fuelAllowance : '');
     this.otherPayables.set(draft.otherPayables);
     this.salaryAdvances.set(draft.salaryAdvances);
     this.outstandingLoanBalance.set(draft.outstandingLoanBalance);
     this.incomeTaxDeductions.set(draft.incomeTaxDeductions);
     this.recoverableNoticePay.set(draft.recoverableNoticePay);
     this.leaveWithoutPay.set(draft.leaveWithoutPay);
+    this.minimumWage.set(typeof draft.minimumWage === 'string' ? draft.minimumWage : '');
     this.assetsHandledOver.set(draft.assetsHandledOver);
     this.assetRecovered.set(draft.assetRecovered);
     this.assetRecoveryName.set(draft.assetRecoveryName);
@@ -480,6 +510,10 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
   protected onEmployeeIdInput(value: string): void {
     this.employeeId.set(value);
     this.employeeNumericId.set(0);
+    this.dateOfJoining.set('');
+    this.fuelLimit.set('');
+    this.recalculateGratuityTenure();
+    this.recalculateFuelAllowance();
     if (this.editingId) {
       return;
     }
@@ -489,6 +523,10 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
 
   protected onEmployeeNameInput(value: string): void {
     this.employeeName.set(value);
+    this.dateOfJoining.set('');
+    this.fuelLimit.set('');
+    this.recalculateGratuityTenure();
+    this.recalculateFuelAllowance();
     if (this.editingId) {
       return;
     }
@@ -546,10 +584,19 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.recalculateNoOfDaysSalaryNotPaid();
   }
 
+  protected onLastWorkingDayChange(value: string): void {
+    this.lastWorkingDay.set(value);
+    this.recalculateGratuityTenure();
+  }
+
+  protected onMonthlyFuelRateChange(value: string): void {
+    this.monthlyFuelRate.set(value);
+    this.recalculateFuelAllowance();
+  }
+
   protected onGrossMonthlySalaryChange(value: string): void {
     this.grossMonthlySalary.set(value);
     this.recalculateSalaryPayable();
-    this.recalculateGratuity();
     this.recalculateLeaveEncashmentAmount();
   }
 
@@ -667,7 +714,23 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       workGradeLevel: emptyIfDash(personal?.workGradeLevel ?? personal?.roleSalary ?? ''),
       dateOfJoining: emptyIfDash(remuneration?.dateOfJoining ?? ''),
       grossMonthlySalary: emptyIfDash(remuneration?.basicSalary ?? ''),
+      fuelLimit: emptyIfDash(remuneration?.fuelLimit ?? ''),
+      gratuityBalance: emptyIfDash(remuneration?.gratuityBalance ?? remuneration?.grauity ?? ''),
     };
+  }
+
+  private refreshDateOfJoining(): void {
+    const employeeNumericId = this.employeeNumericId();
+    const employeeId = this.employeeId().trim();
+    const employee = this.employeeOptions().find(
+      (option) =>
+        (employeeNumericId > 0 && option.employeeNumericId === employeeNumericId) ||
+        (!!employeeId && option.employeeId === employeeId),
+    );
+    this.dateOfJoining.set(employee?.dateOfJoining ?? '');
+    this.fuelLimit.set(employee?.fuelLimit ?? '');
+    this.recalculateGratuityTenure();
+    this.recalculateFuelAllowance();
   }
 
   private resolveEmployeeCode(record: ApplicationFormRecord): string {
@@ -758,6 +821,10 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.employeeId.set(employee.employeeId);
     this.employeeNumericId.set(employee.employeeNumericId);
     this.employeeName.set(employee.employeeName);
+    this.dateOfJoining.set(employee.dateOfJoining);
+    this.fuelLimit.set(employee.fuelLimit);
+    this.recalculateGratuityTenure();
+    this.recalculateFuelAllowance();
     this.department.set(employee.department);
     this.employeeCategory.set(employee.employeeCategory);
     this.designation.set(employee.designation);
@@ -765,9 +832,9 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.costCenter.set(employee.costCenter);
     this.workGradeLevel.set(employee.workGradeLevel);
     this.grossMonthlySalary.set(employee.grossMonthlySalary);
+    this.gratuity.set(employee.gratuityBalance);
     this.yearOfService.set(this.calculateYearOfService(employee.dateOfJoining));
     this.recalculateSalaryPayable();
-    this.recalculateGratuity();
     this.recalculateLeaveEncashmentAmount();
   }
 
@@ -816,6 +883,30 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     return years > 0 ? years.toFixed(1) : '';
   }
 
+  private recalculateGratuityTenure(): void {
+    const joiningDate = this.dateOfJoining().trim();
+    const lastWorkingDay = this.lastWorkingDay().trim();
+    if (!joiningDate || !lastWorkingDay) {
+      this.gratuityTenure.set('');
+      return;
+    }
+
+    const joiningDateMs = new Date(joiningDate).getTime();
+    const lastWorkingDayMs = new Date(lastWorkingDay).getTime();
+    if (
+      !Number.isFinite(joiningDateMs) ||
+      !Number.isFinite(lastWorkingDayMs) ||
+      lastWorkingDayMs < joiningDateMs
+    ) {
+      this.gratuityTenure.set('');
+      return;
+    }
+
+    const years =
+      (lastWorkingDayMs - joiningDateMs) / (1000 * 60 * 60 * 24 * 365.25);
+    this.gratuityTenure.set(years.toFixed(1));
+  }
+
   private populateFromRecord(record: TerminationRecord): void {
     this.employeeNumericId.set(record.EmployeeId > 0 ? record.EmployeeId : 0);
     this.employeeId.set(record.EmployeeId > 0 ? String(record.EmployeeId) : '');
@@ -827,6 +918,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     this.costCenter.set(emptyIfDash(record.CostCenter));
     this.workGradeLevel.set(emptyIfDash(record.WorkGradeLevel));
     this.lastWorkingDay.set(emptyIfDash(record.LastWorkingDay));
+    this.refreshDateOfJoining();
     this.yearOfService.set(record.YearOfService > 0 ? String(record.YearOfService) : '');
     this.releasingDate.set(emptyIfDash(record.ReleasingDate));
     this.grossMonthlySalary.set(emptyIfDash(record.GrossMonthlySalary));
@@ -844,15 +936,18 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       this.noOfDaysSalaryNotPaid.set(dues.noOfDaysSalaryNotPaid);
       this.salaryPayable.set(dues.salaryPayable);
       this.gratuity.set(dues.gratuity);
+      this.overtimeHours.set(dues.overtimeHours);
       this.overtimeAmount.set(dues.overtimeAmount);
       this.noticePay.set(dues.noticePay);
       this.leaveEncashmentDays.set(dues.leaveEncashmentDays);
       this.leaveEncashmentAmount.set(dues.leaveEncashmentAmount);
+      this.monthlyFuelRate.set(dues.monthlyFuelRate);
+      this.fuelAllowance.set(dues.fuelAllowance);
       this.otherPayables.set(dues.otherPayables);
     }
 
     this.recalculateSalaryPayable();
-    this.recalculateGratuity();
+    this.recalculateFuelAllowance();
     this.recalculateLeaveEncashmentAmount();
 
     const recoverable = record.detail?.recoverableAmount;
@@ -862,6 +957,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
       this.incomeTaxDeductions.set(recoverable.incomeTaxDeductions);
       this.recoverableNoticePay.set(recoverable.recoverableNoticePay);
       this.leaveWithoutPay.set(recoverable.leaveWithoutPay);
+      this.minimumWage.set(recoverable.minimumWage);
       this.assetsHandledOver.set(
         recoverable.assetsHandledOver === 'Yes' || recoverable.assetsHandledOver === 'No'
           ? recoverable.assetsHandledOver
@@ -902,10 +998,13 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
         noOfDaysSalaryNotPaid: this.toNumber(this.noOfDaysSalaryNotPaid()),
         salaryPayable: this.toNumber(this.salaryPayable()),
         gratuity: this.toNumber(this.gratuity()),
+        overtimeHours: this.toNumber(this.overtimeHours()),
         overtimeAmount: this.toNumber(this.overtimeAmount()),
         noticePay: this.toNumber(this.noticePay()),
         leaveEncashmentDays: this.toNumber(this.leaveEncashmentDays()),
         leaveEncashmentAmount: this.toNumber(this.leaveEncashmentAmount()),
+        monthlyFuelRate: this.monthlyFuelRate().trim(),
+        fuelAllowance: this.toNumber(this.fuelAllowance()),
         otherPayables: this.toNumber(this.otherPayables()),
         totalDuesPayable: this.totalDuesPayable(),
       },
@@ -915,6 +1014,8 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
         incomeTaxDeductions: this.toNumber(this.incomeTaxDeductions()),
         recoverableNoticePay: this.toNumber(this.recoverableNoticePay()),
         leaveWithoutPay: this.toNumber(this.leaveWithoutPay()),
+        minimumWage: this.toNumber(this.minimumWage()),
+        eobi: this.eobi(),
         assetsHandledOver: this.assetsHandledOver() || '',
         assetRecovered: this.assetRecovered() || '',
         assetRecoveryName: this.assetRecoveryName().trim(),
@@ -935,6 +1036,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
 
     if (!fromDate || !toDate) {
       this.noOfDaysSalaryNotPaid.set('');
+      this.recalculateFuelAllowance();
       this.cdr.markForCheck();
       return;
     }
@@ -944,6 +1046,7 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
 
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
       this.noOfDaysSalaryNotPaid.set('');
+      this.recalculateFuelAllowance();
       this.cdr.markForCheck();
       return;
     }
@@ -952,6 +1055,41 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
     const diffDays = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1);
     this.noOfDaysSalaryNotPaid.set(String(diffDays));
     this.recalculateSalaryPayable();
+    this.recalculateFuelAllowance();
+    this.cdr.markForCheck();
+  }
+
+  private recalculateFuelAllowance(): void {
+    const fuelLimit = this.toNumber(this.fuelLimit());
+    const daysNotPaid = this.toNumber(this.noOfDaysSalaryNotPaid());
+    const monthlyFuelRateText = this.monthlyFuelRate().trim();
+    const monthlyFuelRate = Number(monthlyFuelRateText.replace(/,/g, ''));
+    if (
+      !this.fuelLimit().trim() ||
+      !monthlyFuelRateText ||
+      !this.noOfDaysSalaryNotPaid().trim() ||
+      !Number.isFinite(monthlyFuelRate)
+    ) {
+      this.fuelAllowance.set('');
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const referenceDate = this.duesToDate().trim() || this.duesFromDate().trim();
+    const parsedDate = new Date(referenceDate);
+    if (!referenceDate || Number.isNaN(parsedDate.getTime())) {
+      this.fuelAllowance.set('');
+      this.cdr.markForCheck();
+      return;
+    }
+
+    const daysInDuesMonth = new Date(
+      parsedDate.getFullYear(),
+      parsedDate.getMonth() + 1,
+      0,
+    ).getDate();
+    const allowance = (fuelLimit * monthlyFuelRate * daysNotPaid) / daysInDuesMonth;
+    this.fuelAllowance.set(String(allowance.toFixed(2)));
     this.cdr.markForCheck();
   }
 
@@ -988,21 +1126,6 @@ export class AddTerminationComponent implements OnInit, AfterViewInit, OnDestroy
 
     const payable = (grossSalary * daysNotPaid) / daysInMonth;
     this.salaryPayable.set(String(payable.toFixed(2)));
-    this.cdr.markForCheck();
-  }
-
-  private recalculateGratuity(): void {
-    const grossSalary = this.toNumber(this.grossMonthlySalary());
-    const yearsOfService = this.toNumber(this.yearOfService());
-
-    if (!grossSalary || !yearsOfService) {
-      this.gratuity.set('');
-      this.cdr.markForCheck();
-      return;
-    }
-
-    const gratuity = grossSalary * yearsOfService;
-    this.gratuity.set(String(gratuity.toFixed(2)));
     this.cdr.markForCheck();
   }
 
