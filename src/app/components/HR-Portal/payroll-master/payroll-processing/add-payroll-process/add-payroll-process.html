@@ -520,6 +520,16 @@
                                     role="status"
                                     aria-label="Loading DownTime"
                                   ></span>
+                                } @else if (col.key === 'totalWorkingDays' && loadingPayrollWorkingDays()) {
+                                  <span
+                                    class="comp-skeleton comp-skeleton--input"
+                                    role="status"
+                                    aria-label="Loading Total Present Days"
+                                  ></span>
+                                } @else if (col.key === 'totalWorkingDays' && payrollWorkingDaysLoadFailed()) {
+                                  <span class="comp-input comp-input--readonly" title="Total working days could not be loaded">
+                                    Unavailable
+                                  </span>
                                 } @else if (isLeaveDaysColumn(col.key) && loadingLeaveDays()) {
                                   <span
                                     class="comp-skeleton comp-skeleton--input"
@@ -619,7 +629,11 @@
                   <tr class="comp-total-row">
                     @for (col of payrollColumns; track col.key) {
                       <td class="comp-total-value" [class]="columnSectionClass(col)">
-                        @if ((col.key === 'overtimeHours' || col.key === 'downTime') && loadingOvertimeRecords()) {
+                        @if (col.key === 'totalWorkingDays' && loadingPayrollWorkingDays()) {
+                          <span class="comp-skeleton comp-skeleton--line comp-skeleton--line-sm" aria-label="Loading total present days"></span>
+                        } @else if (col.key === 'totalWorkingDays' && payrollWorkingDaysLoadFailed()) {
+                          Unavailable
+                        } @else if ((col.key === 'overtimeHours' || col.key === 'downTime') && loadingOvertimeRecords()) {
                           <span
                             class="comp-skeleton comp-skeleton--line comp-skeleton--line-sm"
                             [attr.aria-label]="'Loading ' + col.label"

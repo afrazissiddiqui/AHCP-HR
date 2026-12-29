@@ -101,7 +101,7 @@
                 title="Post draft payroll to SAP"
                 style="margin-left:8px;"
               >{{ postingId() === row.Id ? 'Posting…' : 'Post to SAP' }}</button>
-              <button class="export-btn" type="button" (click)="exportToExcel(row)" title="Export all payroll fields to Excel" style="margin-left:8px;">Export to Excel</button>
+              <button class="export-btn" type="button" (click)="exportToExcel(row)" title="Export draft payroll columns to Excel" style="margin-left:8px;">Export to Excel</button>
               <button
                 *ngIf="canDeletePayroll && isDraft(row.Status)"
                 class="delete-btn"

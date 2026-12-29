@@ -27,6 +27,10 @@ import {
 import { PayrollMasterLayoutService } from '../payroll-master-layout.service';
 import { PermissionService } from '../../../../services/permission.service';
 import { SystemLogsService } from '../../../../services/system-logs.service';
+import {
+  AttendanceManagementService,
+  canonicalAttendanceKey,
+} from '../../../../services/attendance-management.service';
 
 const PAYROLL_PROCESSING_MODULE = 'payroll_processing_form';
 
@@ -37,6 +41,22 @@ interface PayrollDetailColumn {
   key: keyof PayrollProcessingDetailPayload;
   label: string;
   kind: PayrollDetailColumnKind;
+}
+
+type PayrollExportColumnKey =
+  | keyof PayrollProcessingDetailPayload
+  | 'legacyCode'
+  | 'totalPresentDays';
+
+interface PayrollExportColumn {
+  key: PayrollExportColumnKey;
+  label: string;
+  kind: PayrollDetailColumnKind;
+}
+
+interface PayrollExportGroup {
+  label: string;
+  columns: PayrollExportColumn[];
 }
 
 const PAYROLL_DETAIL_COLUMNS: PayrollDetailColumn[] = [
@@ -100,11 +120,98 @@ const PAYROLL_DETAIL_COLUMNS: PayrollDetailColumn[] = [
   { key: 'approved', label: 'Approved', kind: 'boolean' },
 ];
 
-const PAYROLL_EXPORT_COLUMNS = PAYROLL_DETAIL_COLUMNS.flatMap((column) =>
-  column.key === 'employeeCode'
-    ? [column, { key: 'legacyCode' as const, label: 'Legacy Code', kind: 'text' as const }]
-    : [column],
-);
+const PAYROLL_EXPORT_GROUPS: PayrollExportGroup[] = [
+  {
+    label: 'Employee',
+    columns: [
+      { key: 'employeeCode', label: 'Employee Code', kind: 'text' },
+      { key: 'legacyCode', label: 'Legacy Code', kind: 'text' },
+      { key: 'personName', label: 'Employee Name', kind: 'text' },
+    ],
+  },
+  {
+    label: 'Salary',
+    columns: [
+      { key: 'totalPresentDays', label: 'Total Present Days', kind: 'number' },
+      { key: 'basicSalary', label: 'Basic Salary', kind: 'amount' },
+      { key: 'grossSalary', label: 'Gross Salary', kind: 'amount' },
+      { key: 'grossSalaryInCash', label: 'Gross Salary in Cash', kind: 'amount' },
+      { key: 'grossSalaryInBank', label: 'Gross Salary in Bank', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'Allowances',
+    columns: [
+      { key: 'medicalAllowance', label: 'Medical', kind: 'amount' },
+      { key: 'allowedLiters', label: 'Petrol Liters', kind: 'number' },
+      { key: 'fuelAllowance', label: 'Fuel', kind: 'amount' },
+      { key: 'mobileAllowance', label: 'Mobile', kind: 'amount' },
+      { key: 'carAllowance', label: 'Car', kind: 'amount' },
+      { key: 'otherAllowances', label: 'Other', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'Bonuses',
+    columns: [
+      { key: 'bonus', label: 'Bonus', kind: 'amount' },
+      { key: 'overtimeHours', label: 'Overtime Hours (Month Total)', kind: 'number' },
+      { key: 'overtime', label: 'Overtime', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'Provident Fund',
+    columns: [
+      { key: 'providentFundEmployer', label: 'P.Fund (Employer)', kind: 'amount' },
+      { key: 'providentFund', label: 'P.Fund (Employee)', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'Social Security',
+    columns: [
+      { key: 'socialSecurityPunjab', label: 'Punjab', kind: 'amount' },
+      { key: 'socialSecurityKpk', label: 'KPK', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'EOBI',
+    columns: [
+      { key: 'eobiEmployer', label: 'EOBI (Employer)', kind: 'amount' },
+      { key: 'eobiEmployee', label: 'EOBI (Employee)', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'End Of Service Benefits',
+    columns: [
+      { key: 'arrears', label: 'Arrears', kind: 'amount' },
+      { key: 'gratuity', label: 'Gratuity', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'Adjustments',
+    columns: [
+      { key: 'paidLeaveDays', label: 'Paid', kind: 'number' },
+      { key: 'unpaidLeaveDays', label: 'Unpaid Leave', kind: 'number' },
+      { key: 'downTime', label: 'DownTime', kind: 'number' },
+      { key: 'loanAdjustment', label: 'Loan Deduction', kind: 'amount' },
+      { key: 'loanAdvForm', label: 'Advance Deduction', kind: 'amount' },
+      { key: 'lateAttendDeduction', label: 'Leaves Deduction', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'Final Totals',
+    columns: [
+      { key: 'netPayable', label: 'Gross Payable Bank', kind: 'amount' },
+      { key: 'grossPayableCash', label: 'Gross Payable Cash', kind: 'amount' },
+      { key: 'taxDeduction', label: 'Tax Deduction', kind: 'amount' },
+      { key: 'netPayableAfterTax', label: 'Net Payable (TAX)', kind: 'amount' },
+      { key: 'netPayableManagement', label: 'Net Payable (Management)', kind: 'amount' },
+    ],
+  },
+  {
+    label: 'Approval',
+    columns: [{ key: 'approved', label: 'Accept / Reject', kind: 'boolean' }],
+  },
+];
 
 @Component({
   selector: 'app-payroll-processing',
@@ -176,6 +283,7 @@ export class PayrollProcessingComponent implements OnInit {
   private readonly alertService = inject(AlertService);
   private readonly permissionService = inject(PermissionService);
   private readonly systemLogsService = inject(SystemLogsService);
+  private readonly attendanceManagementService = inject(AttendanceManagementService);
 
   readonly loading = signal(false);
   readonly showViewDialog = signal(false);
@@ -541,12 +649,26 @@ export class PayrollProcessingComponent implements OnInit {
     this.payrollProcessingService.fetchPayrollProcessingDetail(record.Id).pipe(
       switchMap((detail) =>
         this.applicationFormService.fetchEmployeeProfiles().pipe(
-          map((profiles) => ({ detail, profiles })),
+          switchMap((profiles) => {
+            const year = Number(detail.Header.year);
+            const month = Number(detail.Header.month);
+            if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+              throw new Error('Payroll period is invalid; attendance days cannot be exported.');
+            }
+
+            const yearText = String(year);
+            const monthText = String(month).padStart(2, '0');
+            const fromDate = `${yearText}-${monthText}-01`;
+            const toDate = `${yearText}-${monthText}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+            return this.attendanceManagementService
+              .fetchRosterAttendance(profiles, fromDate, toDate)
+              .pipe(map((attendanceByEmployeeDay) => ({ detail, profiles, attendanceByEmployeeDay })));
+          }),
         ),
       ),
       finalize(() => this.viewLoading.set(false)),
     ).subscribe({
-      next: ({ detail, profiles }) => {
+      next: ({ detail, profiles, attendanceByEmployeeDay }) => {
         try {
           const rows = Array.isArray(detail.Details) ? detail.Details.slice() : [];
           rows.sort((a, b) => String(a.employeeCode).localeCompare(String(b.employeeCode), undefined, { sensitivity: 'base' }));
@@ -556,12 +678,50 @@ export class PayrollProcessingComponent implements OnInit {
               profile.detail?.loginDetails.legacyCode || profile.ExtEmpNo || '',
             ]),
           );
+          const presentDaysByEmployee = new Map<string, number>();
+          for (const employeeDay of attendanceByEmployeeDay.keys()) {
+            const separator = employeeDay.lastIndexOf('|');
+            if (separator <= 0) {
+              continue;
+            }
+            const employeeKey = canonicalAttendanceKey(employeeDay.slice(0, separator));
+            presentDaysByEmployee.set(
+              employeeKey,
+              (presentDaysByEmployee.get(employeeKey) ?? 0) + 1,
+            );
+          }
+
+          const exportColumns = PAYROLL_EXPORT_GROUPS.flatMap((group) => group.columns);
+          const groupHeaders: string[] = [];
+          const subHeaders: string[] = [];
+          const groupMerges: XLSX.Range[] = [];
+          for (const group of PAYROLL_EXPORT_GROUPS) {
+            const start = subHeaders.length;
+            for (const column of group.columns) {
+              groupHeaders.push('');
+              subHeaders.push(column.label);
+            }
+            groupHeaders[start] = group.label;
+            if (group.columns.length > 1) {
+              groupMerges.push({
+                s: { r: 0, c: start },
+                e: { r: 0, c: start + group.columns.length - 1 },
+              });
+            }
+          }
 
           const worksheetRows = rows.map((row) =>
-            PAYROLL_EXPORT_COLUMNS.map((column) => {
+            exportColumns.map((column) => {
               const value = column.key === 'legacyCode'
                 ? legacyCodeByEmployeeCode.get(canonicalizeEmployeeCodeValue(row.employeeCode)) ?? ''
-                : row[column.key];
+                : column.key === 'totalPresentDays'
+                  ? presentDaysByEmployee.get(canonicalAttendanceKey(row.employeeCode)) ?? 0
+                  : column.key === 'approved'
+                    ? row.approved ? 'Accept' : 'Reject'
+                    : row[column.key];
+              if (column.key === 'approved') {
+                return value;
+              }
               if (column.kind === 'boolean') {
                 return value ? 'Yes' : 'No';
               }
@@ -572,10 +732,17 @@ export class PayrollProcessingComponent implements OnInit {
               return value === null || value === undefined ? '' : String(value);
             }),
           );
-          const worksheet = XLSX.utils.aoa_to_sheet([
-            PAYROLL_EXPORT_COLUMNS.map((column) => column.label),
-            ...worksheetRows,
-          ]);
+          const worksheet = XLSX.utils.aoa_to_sheet([groupHeaders, subHeaders, ...worksheetRows]);
+          worksheet['!merges'] = groupMerges;
+          worksheet['!cols'] = exportColumns.map((column) => ({
+            wch: Math.max(column.label.length + 2, column.kind === 'text' ? 16 : 14),
+          }));
+          worksheet['!autofilter'] = {
+            ref: XLSX.utils.encode_range({
+              s: { r: 1, c: 0 },
+              e: { r: Math.max(1, rows.length + 1), c: exportColumns.length - 1 },
+            }),
+          };
           const workbook = XLSX.utils.book_new();
           XLSX.utils.book_append_sheet(workbook, worksheet, 'Payroll Details');
           const monthLabel = this.formatMonth(detail.Header.month) || String(detail.Header.month || '');
@@ -601,7 +768,7 @@ export class PayrollProcessingComponent implements OnInit {
       error: (error: unknown) => {
         void this.alertService.error(
           'Load Failed',
-          formatApiErrorMessage(error, 'Failed to load payroll details and employee codes for export.'),
+          formatApiErrorMessage(error, 'Failed to load payroll details, employee codes, or attendance for export.'),
         );
       },
     });

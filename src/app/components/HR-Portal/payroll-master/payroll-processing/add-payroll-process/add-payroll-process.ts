@@ -55,7 +55,10 @@ import {
   extractPayrollSapDocEntries,
 } from '../../../../../services/payroll-processing.service';
 import { SystemLogsService } from '../../../../../services/system-logs.service';
-import { canonicalAttendanceKey } from '../../../../../services/attendance-management.service';
+import {
+  AttendanceManagementService,
+  canonicalAttendanceKey,
+} from '../../../../../services/attendance-management.service';
 import {
   latestSubmittedCumulativeOvertimeHours,
   sumSubmittedTotalDownTimeAmount,
@@ -247,6 +250,7 @@ export class AddPayrollProcessComponent implements OnInit {
   private readonly overtimeListService = inject(OvertimeListService);
   private readonly payrollSetupService = inject(PayrollSetupService);
   private readonly payrollProcessingService = inject(PayrollProcessingService);
+  private readonly attendanceManagementService = inject(AttendanceManagementService);
   private readonly systemLogsService = inject(SystemLogsService);
   private readonly route = inject(ActivatedRoute);
   private readonly withholdingTaxService = inject(WithholdingTaxService);
@@ -263,6 +267,8 @@ export class AddPayrollProcessComponent implements OnInit {
   readonly loadingOvertimeRecords = signal(true);
   readonly loadingLeaveDays = signal(false);
   readonly leaveDaysLoadFailed = signal(false);
+  readonly loadingPayrollWorkingDays = signal(false);
+  readonly payrollWorkingDaysLoadFailed = signal(false);
   readonly exporting = signal(false);
   readonly saving = signal(false);
   readonly postingToSap = signal(false);
@@ -310,10 +316,14 @@ export class AddPayrollProcessComponent implements OnInit {
   private syncingScroll = false;
   private pageDetailsSub?: Subscription;
   private leaveDaysSub?: Subscription;
+  private workingDaysSub?: Subscription;
   private pageDetailsGeneration = 0;
   private readonly payrollDetailsLoaded = new Set<string>();
   private leaveDaysByEmployee = new Map<string, PayrollLeaveDayCounts>();
   private leaveDaysMonth = '';
+  private readonly payrollWorkingDaysByEmployee = signal(new Map<string, number>());
+  private payrollWorkingDaysMonth = '';
+  private payrollWorkingDaysLoaded = false;
   private readonly lastMonthGrossSalaryCache = new Map<string, number>();
   private readonly approvalOverrides = signal<Map<string, boolean>>(new Map());
   private readonly savedPayrollDetails = new Map<string, PayrollProcessingDetailPayload>();
@@ -339,6 +349,7 @@ export class AddPayrollProcessComponent implements OnInit {
   ];
 
   readonly payrollColumns: PayrollColumnDef[] = [
+    { key: 'totalWorkingDays', label: 'Total Present Days', groupId: 'salary', type: 'readonly', minWidth: 168 },
     { key: 'basicSalary', label: 'Basic Salary', groupId: 'salary', type: 'readonly', minWidth: 152 },
     { key: 'grossSalary', label: 'Gross Salary', groupId: 'salary', type: 'readonly', minWidth: 152 },
     { key: 'grossSalaryInCash', label: 'Gross Salary in Cash', groupId: 'salary', type: 'readonly', minWidth: 176 },
@@ -482,6 +493,7 @@ export class AddPayrollProcessComponent implements OnInit {
       this.loadingPageDetails() ||
       this.loadingOvertimeRecords() ||
       this.loadingLeaveDays() ||
+      this.loadingPayrollWorkingDays() ||
       this.displayedEmployeeCount() === 0 ||
       this.exporting();
   }
@@ -523,6 +535,7 @@ export class AddPayrollProcessComponent implements OnInit {
       netPayableManagement: 0,
       totalEarnings: 0,
       finalGrossSalary: 0,
+      totalWorkingDays: 0,
     };
 
     for (const row of this.paginatedRows()) {
@@ -530,6 +543,9 @@ export class AddPayrollProcessComponent implements OnInit {
         continue;
       }
       totals.basicSalary += row.basicSalary;
+      totals.totalWorkingDays += this.payrollWorkingDaysByEmployee().get(
+        canonicalAttendanceKey(row.employeeCode),
+      ) ?? 0;
       totals.grossSalary += row.grossSalary;
       totals.grossSalaryInCash += row.grossSalaryInCash;
       totals.grossSalaryInBank += row.grossSalaryInBank;
@@ -583,7 +599,10 @@ export class AddPayrollProcessComponent implements OnInit {
       this.restoreDraft();
     }
     this.destroyRef.onDestroy(() => this.pageDetailsSub?.unsubscribe());
-    this.destroyRef.onDestroy(() => this.leaveDaysSub?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.leaveDaysSub?.unsubscribe();
+      this.workingDaysSub?.unsubscribe();
+    });
     this.loadWithholdingTaxes();
     if (editId === null) {
       this.loadLoanAdvances();
@@ -906,6 +925,7 @@ export class AddPayrollProcessComponent implements OnInit {
     this.rowDraftOverrides.clear();
     this.refreshPayrollRows();
     this.loadPayrollMonthLeaveDays();
+    this.loadPayrollMonthWorkingDays();
     this.scheduleDraftSave();
   }
 
@@ -914,6 +934,7 @@ export class AddPayrollProcessComponent implements OnInit {
     this.rowDraftOverrides.clear();
     this.refreshPayrollRows();
     this.loadPayrollMonthLeaveDays();
+    this.loadPayrollMonthWorkingDays();
     this.scheduleDraftSave();
   }
 
@@ -1354,6 +1375,12 @@ export class AddPayrollProcessComponent implements OnInit {
     if (column.key === 'netPayable') {
       return row.netPayable ?? this.grossPayableForRow(row);
     }
+    if (column.key === 'totalWorkingDays') {
+      if (this.payrollWorkingDaysLoadFailed()) {
+        return 'Unavailable';
+      }
+      return this.payrollWorkingDaysByEmployee().get(canonicalAttendanceKey(row.employeeCode)) ?? 0;
+    }
     if (column.key === 'netPayableAfterTax') {
       return row.netPayableAfterTax ?? this.netPayableAfterTaxForRow(row);
     }
@@ -1403,6 +1430,9 @@ export class AddPayrollProcessComponent implements OnInit {
 
   formatColumnDisplay(row: PayrollProcessRow, column: PayrollColumnDef): string {
     const value = this.getColumnValue(row, column);
+    if (column.key === 'totalWorkingDays') {
+      return typeof value === 'number' ? `${value} days` : value;
+    }
     if (this.isLeaveDaysColumn(column.key)) {
       return `${typeof value === 'number' ? value : this.parseAmount(value)} days`;
     }
@@ -1441,6 +1471,9 @@ export class AddPayrollProcessComponent implements OnInit {
     if (column.key === 'approved' || column.key === 'paySlip') {
       return null;
     }
+    if (column.key === 'totalWorkingDays' && this.payrollWorkingDaysLoadFailed()) {
+      return null;
+    }
     if (column.key === 'netPayable') {
       return this.groupTotals().netPayable;
     }
@@ -1472,6 +1505,9 @@ export class AddPayrollProcessComponent implements OnInit {
       return '';
     }
     if (this.isLeaveDaysColumn(column.key)) {
+      return `${total} days`;
+    }
+    if (column.key === 'totalWorkingDays') {
       return `${total} days`;
     }
     if (column.key === 'allowedLiters' || column.key === 'overtimeHours' || column.key === 'downTime') {
@@ -2212,6 +2248,7 @@ export class AddPayrollProcessComponent implements OnInit {
         this.currentPage.set(1);
         this.loading.set(false);
         this.loadPayrollMonthLeaveDays();
+        this.loadPayrollMonthWorkingDays();
 
         if (withApiId.length === 0) {
           this.cdr.markForCheck();
@@ -2355,6 +2392,66 @@ export class AddPayrollProcessComponent implements OnInit {
       }
       this.cdr.markForCheck();
     });
+  }
+
+  private loadPayrollMonthWorkingDays(): void {
+    const payrollMonth = this.getSelectedPayrollMonth();
+    if (this.payrollWorkingDaysLoaded && this.payrollWorkingDaysMonth === payrollMonth) {
+      return;
+    }
+
+    this.workingDaysSub?.unsubscribe();
+    this.payrollWorkingDaysMonth = payrollMonth;
+    this.payrollWorkingDaysLoaded = false;
+    this.payrollWorkingDaysByEmployee.set(new Map());
+    this.payrollWorkingDaysLoadFailed.set(false);
+    const employees = this.employeeSummaries();
+    if (employees.length === 0) {
+      this.loadingPayrollWorkingDays.set(false);
+      return;
+    }
+
+    const [yearText, monthText] = payrollMonth.split('-');
+    const year = Number(yearText);
+    const month = Number(monthText);
+    const fromDate = `${yearText}-${monthText}-01`;
+    const toDate = `${yearText}-${monthText}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
+
+    this.loadingPayrollWorkingDays.set(true);
+    this.workingDaysSub = this.attendanceManagementService
+      .fetchRosterAttendance(employees, fromDate, toDate)
+      .subscribe({
+        next: (attendanceByEmployeeDay) => {
+          const workingDaysByEmployee = new Map<string, number>();
+          for (const employee of employees) {
+            workingDaysByEmployee.set(
+              canonicalAttendanceKey(employee.EmployeeCode),
+              0,
+            );
+          }
+          for (const employeeDay of attendanceByEmployeeDay.keys()) {
+            const separator = employeeDay.lastIndexOf('|');
+            const employeeKey = canonicalAttendanceKey(employeeDay.slice(0, separator));
+            workingDaysByEmployee.set(
+              employeeKey,
+              (workingDaysByEmployee.get(employeeKey) ?? 0) + 1,
+            );
+          }
+          this.payrollWorkingDaysByEmployee.set(workingDaysByEmployee);
+          this.payrollWorkingDaysLoaded = true;
+          this.loadingPayrollWorkingDays.set(false);
+          this.cdr.markForCheck();
+        },
+        error: (error: unknown) => {
+          this.payrollWorkingDaysLoadFailed.set(true);
+          this.loadingPayrollWorkingDays.set(false);
+          void this.alertService.error(
+            'Working Days Unavailable',
+            formatApiErrorMessage(error, 'Total working days could not be loaded for this payroll month.'),
+          );
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   private applyPayrollLeaveDays(
