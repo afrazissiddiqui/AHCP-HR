@@ -35,6 +35,14 @@ describe('ReceiptFromProduction', () => {
     expect(button?.textContent).toContain('Add Receipt from Production');
   });
 
+  it('defaults the receipt date range to the current date', () => {
+    const today = new Date();
+    const expected = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    expect(component.fromDate()).toBe(expected);
+    expect(component.toDate()).toBe(expected);
+  });
+
   it('displays distinct batch values from receipt lines and supports searching by batch', () => {
     const row = {
       docEntry: '1',
@@ -170,7 +178,7 @@ describe('ReceiptFromProduction', () => {
       transporterName: '',
       shift: '',
       machineId: '',
-      machineName: 'H-1',
+      machineName: 'H1- HyPET-225, 48 Cavity, Serial# 3406566',
       productionTime: '09:30',
       items: [
         {
@@ -234,7 +242,8 @@ describe('ReceiptFromProduction', () => {
     expect(printedHtml).toContain('window.print();');
     expect(printedHtml).toContain('Preform 41.50 GMS PCO 1881');
     expect(printedHtml).toContain('Flint');
-    expect(printedHtml).toContain('H-1');
+    expect(printedHtml).toContain('<div class="sticker-field"><label>Machine</label><strong>H1</strong></div>');
+    expect(qrPayloads.every((payload) => payload.machine === 'H1')).toBe(true);
     expect(printedHtml).toContain('<label>Item Gram</label>');
     expect(printedHtml).toContain('IR');
     expect(printedHtml).toContain('<label>Production Date</label><strong>01-07-2026</strong>');

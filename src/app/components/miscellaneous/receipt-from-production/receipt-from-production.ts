@@ -38,7 +38,7 @@ export class ReceiptFromProduction implements OnInit {
 
   readonly searchText = signal('');
   readonly selectedBranch = signal('');
-  readonly fromDate = signal('2026-10-01');
+  readonly fromDate = signal(localDateString(new Date()));
   readonly toDate = signal(localDateString(new Date()));
   readonly currentPage = signal(1);
   readonly showDialog = signal(false);
@@ -183,6 +183,7 @@ export class ReceiptFromProduction implements OnInit {
         .replace(/'/g, '&#039;');
     const displayValue = (value: string | number | null | undefined): string =>
       escapeHtml(value === null || value === undefined || value === '' ? '—' : value);
+    const machineCode = this.extractMachineCodeForPrint(row.machineName);
     const stickers = (await Promise.all(row.items.map(async (item, index) => {
       const stickerId = item.batchNumber || `P-${row.docNum}-${String(index + 1).padStart(3, '0')}`;
       const productionDate = item.manufacturingDate || row.docDate;
@@ -195,7 +196,7 @@ export class ReceiptFromProduction implements OnInit {
         productDescription: item.itemDescription,
         colour: item.itemColor,
         material: item.material,
-        machine: row.machineName,
+        machine: machineCode,
         productionDate,
         productionTime: row.productionTime,
         shift: row.shift,
@@ -215,7 +216,7 @@ export class ReceiptFromProduction implements OnInit {
             <div class="sticker-details">
               <div class="sticker-field"><label>Product Description</label><strong>${displayValue(item.itemDescription || item.itemCode)}</strong></div>
               <div class="sticker-field"><label>Colour</label><strong>${displayValue(item.itemColor)}</strong></div>
-              <div class="sticker-field"><label>Machine</label><strong>${displayValue(row.machineName)}</strong></div>
+              <div class="sticker-field"><label>Machine</label><strong>${displayValue(machineCode)}</strong></div>
               <div class="sticker-field"><label>Item Gram</label><strong>${displayValue(item.material)}</strong></div>
               <div class="sticker-field"><label>Production Date</label><strong>${displayValue(this.formatStickerDate(productionDate))}</strong></div>
               <div class="sticker-field"><label>Shift</label><strong>${displayValue(row.shift)}</strong></div>
@@ -323,6 +324,18 @@ export class ReceiptFromProduction implements OnInit {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
+  }
+
+  private extractMachineCodeForPrint(machineName: string | undefined): string {
+    const name = machineName?.trim();
+    if (!name) {
+      return '';
+    }
+
+    return name.match(/^([A-Za-z]+\d+)(?=\s*(?:-|,))/)?.[1]
+      ?? name.match(/^([A-Za-z]+-\d+)(?=\s*(?:,|$))/)?.[1]
+      ?? name.match(/^([^,\s]+)(?=\s*,)/)?.[1]
+      ?? name;
   }
 
   loadRows(): void {
