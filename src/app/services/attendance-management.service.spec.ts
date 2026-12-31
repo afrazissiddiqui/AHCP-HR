@@ -668,6 +668,84 @@ describe('AttendanceManagementService calculated working hours', () => {
     expect(service.slots().every((slot) => slot.date === '2026-09-01')).toBe(true);
   });
 
+  it('refreshes one employee day without replacing the rest of the date-range session', () => {
+    employeeRecords = [
+      {
+        EmployeeCode: '00000007',
+        EmployeeName: 'Test Employee',
+        ExtEmpNo: '00001161',
+        Department: '',
+        EmployeeNature: '',
+        Designation: '',
+        ReportingManager: '',
+        EmploymentType: '',
+        EmploymentStatus: '',
+        EmploymentCategory: '',
+        status: 'Active',
+        userId: '00000007',
+      },
+      {
+        EmployeeCode: '00000008',
+        EmployeeName: 'Other Employee',
+        ExtEmpNo: '00002345',
+        Department: '',
+        EmployeeNature: '',
+        Designation: '',
+        ReportingManager: '',
+        EmploymentType: '',
+        EmploymentStatus: '',
+        EmploymentCategory: '',
+        status: 'Active',
+        userId: '00000008',
+      },
+    ];
+    service.loadSession({
+      mode: 'dateRange',
+      fromDate: '2026-09-01',
+      toDate: '2026-09-02',
+    }).subscribe();
+
+    const initialRequest = httpMock.expectOne((req) => req.url.includes('/api/attendance-raw-punch-list'));
+    initialRequest.flush(JSON.stringify({
+      data: [
+        {
+          card_no: '00001161',
+          punch_in: '2026-09-01T09:00:00',
+          punch_out: '2026-09-01T17:00:00',
+        },
+        {
+          card_no: '00002345',
+          punch_in: '2026-09-01T08:00:00',
+          punch_out: '2026-09-01T16:00:00',
+        },
+      ],
+    }));
+
+    const target = service.slots().find((slot) => slot.employeeName === 'Test Employee');
+    if (!target) {
+      throw new Error('Expected the target employee attendance slot to be loaded.');
+    }
+    service.refreshDateRangeEmployeeDay(target.employeeKey, '2026-09-01').subscribe();
+
+    const refreshRequest = httpMock.expectOne((req) => req.url.includes('/api/attendance-raw-punch-list'));
+    const refreshParams = new URL(refreshRequest.request.urlWithParams).searchParams;
+    expect(refreshParams.get('date')).toBe('2026-09-01');
+    expect(refreshParams.get('card_no')).toBe('00001161');
+    refreshRequest.flush(JSON.stringify({
+      data: [{
+        card_no: '00001161',
+        punch_in: '2026-09-01T10:00:00',
+        punch_out: '2026-09-01T18:00:00',
+      }],
+    }));
+
+    expect(service.slots()).toHaveLength(4);
+    expect(service.slots().find((slot) => slot.employeeName === 'Test Employee' && slot.date === '2026-09-01'))
+      .toMatchObject({ punchIn: '2026-09-01T10:00:00', punchOut: '2026-09-01T18:00:00' });
+    expect(service.slots().find((slot) => slot.employeeName === 'Other Employee' && slot.date === '2026-09-01'))
+      .toMatchObject({ punchIn: '2026-09-01T08:00:00', punchOut: '2026-09-01T16:00:00' });
+  });
+
   it('uses the calculated hours_worked value even when it differs from the punch-time difference', () => {
     service.loadSession({ mode: 'date', userId: '00000007', date: '2026-09-01' }).subscribe();
     const request = httpMock.expectOne((req) => req.url.includes('/api/attendance-raw-punch-list'));

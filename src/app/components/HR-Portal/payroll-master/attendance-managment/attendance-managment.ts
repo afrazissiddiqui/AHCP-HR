@@ -1024,6 +1024,11 @@ export class AttendanceManagmentComponent implements OnInit {
     this.updatingAttendance.set(true);
     const onSave = {
       next: () => {
+        if (this.queryMode === 'dateRange' && this.selectedDateRangeEmployeeKey) {
+          this.refreshDateRangeAttendanceAfterSave(isNewRecord);
+          return;
+        }
+
         this.updatingAttendance.set(false);
         this.showAttendanceUpdateDialog = false;
         this.attendanceUpdateRecordId = null;
@@ -1061,6 +1066,54 @@ export class AttendanceManagmentComponent implements OnInit {
       this.updatingAttendance.set(false);
       void this.alertService.validation('The attendance record is missing.');
     }
+  }
+
+  private refreshDateRangeAttendanceAfterSave(isNewRecord: boolean): void {
+    const employeeKey = this.selectedDateRangeEmployeeKey;
+    const date = this.attendanceUpdateForm.attendance_date.slice(0, 10);
+
+    this.attendanceService.refreshDateRangeEmployeeDay(employeeKey, date).subscribe({
+      next: (record) => {
+        this.finishAttendanceUpdate();
+        if (!record) {
+          void this.alertService.error(
+            'Attendance Saved, Refresh Failed',
+            'The attendance record was saved, but the updated day could not be found. Reload attendance to see the latest data.',
+          );
+          return;
+        }
+
+        this.selectedDateRangeRecords.update((records) =>
+          records.map((existing) => existing.AttendanceDate === date ? record : existing),
+        );
+        this.renderCurrentPage();
+        this.alertService.success(
+          isNewRecord ? 'Attendance Added' : 'Attendance Updated',
+          isNewRecord
+            ? 'The attendance record was added successfully.'
+            : 'The attendance record was updated successfully.',
+        );
+      },
+      error: (error: unknown) => {
+        this.finishAttendanceUpdate();
+        void this.alertService.error(
+          'Attendance Saved, Refresh Failed',
+          formatApiErrorMessage(
+            error,
+            'The attendance record was saved, but the updated day could not be refreshed. Reload attendance to see the latest data.',
+          ),
+        );
+      },
+    });
+  }
+
+  private finishAttendanceUpdate(): void {
+    this.updatingAttendance.set(false);
+    this.showAttendanceUpdateDialog = false;
+    this.attendanceUpdateRecordId = null;
+    this.attendanceUpdatePunchIn = '';
+    this.attendanceUpdatePunchOut = '';
+    this.attendanceUpdateIsNewRecord = false;
   }
 
   viewDateRangeRecord(row: DateRangeAttendanceRow): void {

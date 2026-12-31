@@ -307,6 +307,65 @@ export class AttendanceManagementService {
     });
   }
 
+  refreshDateRangeEmployeeDay(employeeKey: string, date: string): Observable<AttendanceDailyRecord | null> {
+    const session = this.sessionState();
+    if (!session || session.query.mode !== 'dateRange') {
+      return throwError(() => new Error('The date-range attendance results are no longer available.'));
+    }
+
+    const employee = this.getEmployeeSummariesForKeys([employeeKey])[0];
+    if (!employee) {
+      return throwError(() => new Error('The employee could not be found in the attendance results.'));
+    }
+
+    const userId =
+      resolveAttendanceUserId(employee) ||
+      employee.ExtEmpNo?.trim() ||
+      employee.detail?.loginDetails.legacyCode?.trim() ||
+      employee.EmployeeCode;
+    if (!userId.trim()) {
+      return throwError(() => new Error('The employee attendance ID is missing.'));
+    }
+
+    return this.fetchPunches({ mode: 'date', userId, date }, session.employees).pipe(
+      map((punches) => {
+        const activeSession = this.sessionState();
+        if (
+          !activeSession ||
+          !sameAttendanceQuery(activeSession.query, session.query) ||
+          !sameAttendanceQuery(this.lastQuery, session.query)
+        ) {
+          throw new Error('The attendance results changed before the edited record could be refreshed.');
+        }
+
+        const groupKey = attendanceGroupKey(employeeKey, date);
+        const refreshedPunches = punches.filter(
+          (punch) => resolvePunchKey(punch.EmployeeId, activeSession.index.aliasToCanonical) === employeeKey,
+        );
+        const punchGroups = new Map(activeSession.punchGroups);
+        if (refreshedPunches.length > 0) {
+          punchGroups.set(groupKey, refreshedPunches);
+        } else {
+          punchGroups.delete(groupKey);
+        }
+
+        const refreshedSession = this.createSessionFromEmployees(
+          activeSession.query,
+          activeSession.employees,
+          punchGroups,
+        );
+        this.sessionState.set(refreshedSession);
+        const slot = refreshedSession.slots.find(
+          (candidate) => candidate.employeeKey === employeeKey && candidate.date === date,
+        );
+
+        return slot
+          ? this.slotToDailyRecord(slot, punchGroups.get(groupKey) ?? [])
+          : null;
+      }),
+    );
+  }
+
   /** Fetches profile detail only for the given summaries (current page). */
   enrichEmployeeSummaries(summaries: ApplicationFormRecord[]): Observable<void> {
     const session = this.sessionState();
@@ -326,14 +385,19 @@ export class AttendanceManagementService {
           return;
         }
 
+        const activeSession = this.sessionState();
+        if (!activeSession || !sameAttendanceQuery(activeSession.query, session.query)) {
+          return;
+        }
+
         const merged = this.applicationFormService.mergeEmployeeProfileRecordsForAttendance(
-          session.employees,
+          activeSession.employees,
           detailed,
         );
         const refreshed = this.createSessionFromEmployees(
-          session.query,
+          activeSession.query,
           merged,
-          session.punchGroups,
+          activeSession.punchGroups,
         );
         this.sessionState.set(refreshed);
       }),
@@ -1097,6 +1161,14 @@ function resolveAttendanceRequestDates(query: AttendanceQuery): { fromDate: stri
 
   const today = formatIsoDate(new Date());
   return { fromDate: today, toDate: today };
+}
+
+function sameAttendanceQuery(left: AttendanceQuery, right: AttendanceQuery): boolean {
+  return left.mode === right.mode &&
+    left.userId === right.userId &&
+    left.date === right.date &&
+    left.fromDate === right.fromDate &&
+    left.toDate === right.toDate;
 }
 
 function pickFirstNonEmptyString(...values: unknown[]): string {
