@@ -125,32 +125,8 @@
   text-align: center;
 }
 
-.tax-allowance-table .col-gl {
-  width: auto;
-}
-
 .tax-allowance-table .col-checkbox input[type='checkbox'] {
   width: 16px;
   height: 16px;
   cursor: pointer;
-}
-
-.tax-allowance-gl-input {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  font-size: 14px;
-  box-sizing: border-box;
-  background: #ffffff;
-}
-
-.tax-allowance-gl-input:focus {
-  outline: none;
-  border-color: #0070f2;
-  box-shadow: 0 0 0 2px rgba(0, 112, 242, 0.15);
-}
-
-.tax-allowance-gl-input::placeholder {
-  color: #94a3b8;
 }

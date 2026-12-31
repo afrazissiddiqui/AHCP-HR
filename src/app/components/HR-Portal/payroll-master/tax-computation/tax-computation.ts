@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApplicationFormService } from '../../../../services/application-form.service';
@@ -75,11 +75,15 @@ const EMPTY_PAYROLL_AMOUNTS: PayrollSetupAmounts = {
   templateUrl: './tax-computation.html',
   styleUrl: './tax-computation.css',
 })
-export class TaxComputationComponent {
+export class TaxComputationComponent implements OnInit {
   private readonly layout = inject(PayrollMasterLayoutService);
   private readonly applicationFormService = inject(ApplicationFormService);
   private readonly payrollSetupService = inject(PayrollSetupService);
   private readonly taxAllowanceService = inject(TaxAllowanceService);
+
+  ngOnInit(): void {
+    void this.taxAllowanceService.load();
+  }
 
   readonly bodyFields = computed(() => {
     const enabled = this.taxAllowanceService.enabledKeySet();

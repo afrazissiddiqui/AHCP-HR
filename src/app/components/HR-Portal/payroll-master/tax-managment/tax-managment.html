@@ -7,7 +7,6 @@
         <tr>
           <th class="col-field">Field</th>
           <th class="col-checkbox">Checkbox</th>
-          <th class="col-gl">GL Code</th>
         </tr>
       </thead>
       <tbody>
@@ -19,16 +18,7 @@
               [checked]="row.enabled"
               (change)="onCheckboxChange(row, $event)"
               [attr.aria-label]="'Enable ' + row.label"
-            />
-          </td>
-          <td class="col-gl">
-            <input
-              type="text"
-              class="tax-allowance-gl-input"
-              [ngModel]="row.glCode"
-              (ngModelChange)="onGlCodeChange(row.key, $event)"
-              placeholder="Enter GL code"
-              [attr.aria-label]="'GL Code for ' + row.label"
+              [disabled]="taxAllowance.loading() || taxAllowance.savingKey() !== null"
             />
           </td>
         </tr>
